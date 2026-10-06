@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { esquemaComuna } from '../../utils/comunas.js';
 
 // Contraseña: mínimo 8 caracteres con al menos una letra y un número.
 // Máximo 72 porque Bcrypt ignora lo que sigue a los 72 bytes.
@@ -23,7 +24,7 @@ export const esquemaRegistro = z.object({
   email,
   password: esquemaPassword,
   telefono: telefono.optional(),
-  comuna: z.string().trim().min(2).max(60).optional(),
+  comuna: esquemaComuna.optional(),
 });
 
 export const esquemaLogin = z.object({

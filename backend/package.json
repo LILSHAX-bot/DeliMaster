@@ -12,6 +12,7 @@
     "start": "node src/server.js",
     "db:crear": "node --env-file=.env src/db/crear-bases.js",
     "migrate": "node --env-file=.env src/db/migrate.js",
+    "db:demo": "node --env-file=.env src/db/datos-demo.js",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 \"tests/**/*.test.js\""
   },
   "dependencies": {

@@ -1,0 +1,150 @@
+import { describe, test, before, beforeEach, after } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { randomUUID } from 'node:crypto';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+
+describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !hayBaseDeDatos && motivoOmision }, () => {
+  let app;
+  let pool;
+  let n = 0;
+
+  before(async () => {
+    pool = await prepararBase();
+    const { crearApp } = await import('../src/app.js');
+    app = crearApp();
+  });
+  beforeEach(() => limpiarBase(pool));
+  after(() => pool.end());
+
+  // Registra un prestador y completa su ficha. Devuelve { id, token }.
+  async function crearPrestador(nombre, ficha) {
+    n++;
+    const { body } = await request(app).post('/api/auth/registro').send({
+      rol: 'prestador', nombre, email: `p${n}@test.cl`, password: 'clave1234', telefono: '912345678',
+    });
+    const res = await request(app).put('/api/prestadores/yo')
+      .set('Authorization', `Bearer ${body.token}`).send(ficha);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    return { id: body.usuario.id, token: body.token };
+  }
+
+  const reputacion = (id, promedio, resenas) => pool.query(
+    'UPDATE prestadores SET calificacion_promedio = $2, total_resenas = $3, trabajos_cerrados = $3 WHERE usuario_id = $1',
+    [id, promedio, resenas]);
+
+  async function aprobarVerificacion(prestadorId, slug) {
+    await pool.query(
+      `INSERT INTO verificaciones (prestador_id, categoria_id, organismo, numero_registro, estado, revisado_en)
+       SELECT $1, id, organismo, 'SEC-123', 'aprobada', now() FROM categorias WHERE slug = $2`,
+      [prestadorId, slug]);
+  }
+
+  test('lista solo las categorías habilitadas en la fase actual', async () => {
+    const res = await request(app).get('/api/categorias');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.categorias.map((c) => c.slug).sort(), ['electricidad', 'poda-altura']);
+  });
+
+  test('el prestador edita su ficha y las comunas se normalizan', async () => {
+    const { token } = await crearPrestador('Juan Soto', { descripcion: 'Poda segura', comunas_atendidas: ['chillan', 'CHILLAN VIEJO'], categorias: ['poda-altura'] });
+    const res = await request(app).get('/api/prestadores/yo').set('Authorization', `Bearer ${token}`);
+    assert.deepEqual(res.body.ficha.comunas_atendidas, ['Chillán', 'Chillán Viejo']);
+    assert.equal(res.body.ficha.categorias[0].slug, 'poda-altura');
+  });
+
+  test('rechaza comunas fuera de Ñuble y categorías no habilitadas', async () => {
+    const { token } = await crearPrestador('Pedro', { categorias: ['poda-altura'] });
+    const comuna = await request(app).put('/api/prestadores/yo')
+      .set('Authorization', `Bearer ${token}`).send({ comunas_atendidas: ['Santiago'] });
+    assert.equal(comuna.status, 422);
+    const categoria = await request(app).put('/api/prestadores/yo')
+      .set('Authorization', `Bearer ${token}`).send({ categorias: ['gasfiteria'] });
+    assert.equal(categoria.status, 422);
+    assert.match(categoria.body.error.campos.categorias, /gasfiteria/);
+  });
+
+  test('un cliente no puede editar una ficha de prestador', async () => {
+    const { body } = await request(app).post('/api/auth/registro').send({
+      rol: 'cliente', nombre: 'Ana', email: 'ana@test.cl', password: 'clave1234',
+    });
+    const res = await request(app).put('/api/prestadores/yo')
+      .set('Authorization', `Bearer ${body.token}`).send({ disponible: false });
+    assert.equal(res.status, 403);
+  });
+
+  test('categoría regulada: solo aparecen electricistas con verificación SEC aprobada', async () => {
+    const sinVerificar = await crearPrestador('Sin Verificar', { comunas_atendidas: ['Chillán'], categorias: ['electricidad'] });
+    const verificado = await crearPrestador('Verificado', { comunas_atendidas: ['Chillán'], categorias: ['electricidad'] });
+    await aprobarVerificacion(verificado.id, 'electricidad');
+
+    const res = await request(app).get('/api/prestadores?categoria=electricidad');
+    assert.equal(res.status, 200);
+    const ids = res.body.prestadores.map((p) => p.id);
+    assert.deepEqual(ids, [verificado.id]);
+    assert.ok(!ids.includes(sinVerificar.id));
+    assert.equal(res.body.prestadores[0].categorias[0].verificada, true);
+  });
+
+  test('categoría no regulada: aparece sin verificación; filtra por comuna sin importar tildes', async () => {
+    const chillan = await crearPrestador('En Chillán', { comunas_atendidas: ['Chillán'], categorias: ['poda-altura'] });
+    await crearPrestador('En Coihueco', { comunas_atendidas: ['Coihueco'], categorias: ['poda-altura'] });
+
+    const res = await request(app).get('/api/prestadores?categoria=poda-altura&comuna=chillan');
+    assert.deepEqual(res.body.prestadores.map((p) => p.id), [chillan.id]);
+    assert.equal(res.body.paginacion.total, 1);
+  });
+
+  test('HU-07: ordena por reputación ponderada, no solo por promedio', async () => {
+    const unaResena = await crearPrestador('Una reseña 5★', { categorias: ['poda-altura'] });
+    const experto = await crearPrestador('40 reseñas 4,8★', { categorias: ['poda-altura'] });
+    const nuevo = await crearPrestador('Nuevo', { categorias: ['poda-altura'] });
+    const malo = await crearPrestador('10 reseñas 3★', { categorias: ['poda-altura'] });
+    await reputacion(unaResena.id, 5, 1);
+    await reputacion(experto.id, 4.8, 40);
+    await reputacion(malo.id, 3, 10);
+
+    const res = await request(app).get('/api/prestadores?categoria=poda-altura');
+    assert.deepEqual(res.body.prestadores.map((p) => p.nombre),
+      ['40 reseñas 4,8★', 'Una reseña 5★', 'Nuevo', '10 reseñas 3★']);
+    assert.ok(nuevo.id);
+  });
+
+  test('no muestra prestadores marcados como no disponibles', async () => {
+    const { token } = await crearPrestador('Ocupado', { categorias: ['poda-altura'] });
+    await request(app).put('/api/prestadores/yo').set('Authorization', `Bearer ${token}`).send({ disponible: false });
+    const res = await request(app).get('/api/prestadores');
+    assert.equal(res.body.prestadores.length, 0);
+  });
+
+  test('pagina los resultados', async () => {
+    for (let i = 0; i < 3; i++) await crearPrestador(`P${i}`, { categorias: ['poda-altura'] });
+    const res = await request(app).get('/api/prestadores?limite=2&pagina=2');
+    assert.equal(res.body.prestadores.length, 1);
+    assert.deepEqual(res.body.paginacion, { pagina: 2, limite: 2, total: 3, paginas: 2 });
+  });
+
+  test('HU-02: el perfil público no expone teléfono ni correo', async () => {
+    const { id } = await crearPrestador('Juan Soto', { descripcion: 'Poda en altura', categorias: ['poda-altura'] });
+    const res = await request(app).get(`/api/prestadores/${id}`);
+    assert.equal(res.status, 200);
+    const p = res.body.prestador;
+    assert.equal(p.nombre, 'Juan Soto');
+    assert.deepEqual(p.resenas, []);
+    for (const prohibido of ['telefono', 'email', 'password_hash', 'numero_cuenta']) {
+      assert.equal(JSON.stringify(p).includes(prohibido), false, `expone ${prohibido}`);
+    }
+  });
+
+  test('HU-02: perfil inexistente o id inválido responde 404', async () => {
+    assert.equal((await request(app).get(`/api/prestadores/${randomUUID()}`)).status, 404);
+    assert.equal((await request(app).get('/api/prestadores/no-es-un-id')).status, 404);
+  });
+
+  test('filtros inválidos responden 422', async () => {
+    const res = await request(app).get('/api/prestadores?comuna=Santiago&limite=500');
+    assert.equal(res.status, 422);
+    assert.ok(res.body.error.campos.comuna);
+    assert.ok(res.body.error.campos.limite);
+  });
+});

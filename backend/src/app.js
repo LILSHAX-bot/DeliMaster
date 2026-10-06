@@ -3,6 +3,8 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { rutasSalud } from './routes/salud.js';
 import { rutasAuth } from './modules/auth/auth.rutas.js';
+import { rutasCategorias, rutasComunas } from './modules/categorias/categorias.rutas.js';
+import { rutasPrestadores } from './modules/prestadores/prestadores.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 
 // La app se construye por separado del servidor para poder probarla sin abrir un puerto.
@@ -17,18 +19,27 @@ export function crearApp() {
   app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
-      version: '0.1.0',
+      version: '0.2.0',
       rutas: {
         'GET /api/salud': 'Estado del servicio',
         'POST /api/auth/registro': 'Crear cuenta de cliente o prestador (HU-10)',
         'POST /api/auth/login': 'Iniciar sesión (HU-10)',
         'GET /api/auth/yo': 'Datos del usuario con sesión (requiere token)',
+        'GET /api/categorias': 'Categorías habilitadas',
+        'GET /api/comunas': 'Comunas de Ñuble',
+        'GET /api/prestadores?categoria=&comuna=&pagina=': 'Catálogo de prestadores (HU-01, HU-07)',
+        'GET /api/prestadores/:id': 'Perfil público del prestador (HU-02)',
+        'GET /api/prestadores/yo': 'Ficha del prestador con sesión (requiere token)',
+        'PUT /api/prestadores/yo': 'Editar ficha: descripción, comunas, categorías, disponibilidad',
       },
     });
   });
 
   app.use('/api/salud', rutasSalud);
   app.use('/api/auth', rutasAuth);
+  app.use('/api/categorias', rutasCategorias);
+  app.use('/api/comunas', rutasComunas);
+  app.use('/api/prestadores', rutasPrestadores);
 
   app.use(rutaNoEncontrada);
   app.use(manejadorErrores);
