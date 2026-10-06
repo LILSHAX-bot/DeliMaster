@@ -34,6 +34,8 @@ export const config = {
   jwtSecret: esTest ? (process.env.JWT_SECRET ?? 'secreto-de-pruebas') : requerida('JWT_SECRET'),
   jwtExpira: process.env.JWT_EXPIRA ?? '7d',
   comisionPorcentaje: Number(process.env.COMISION_PORCENTAJE ?? 12),
+  // HU-05: minutos que tiene el prestador para aceptar o rechazar una asignación
+  plazoRespuestaMin: Number(process.env.PLAZO_RESPUESTA_MIN ?? 30),
 };
 
 if (config.comisionPorcentaje < 10 || config.comisionPorcentaje > 15) {

@@ -6,6 +6,7 @@ import { rutasAuth } from './modules/auth/auth.rutas.js';
 import { rutasCategorias, rutasComunas } from './modules/categorias/categorias.rutas.js';
 import { rutasPrestadores } from './modules/prestadores/prestadores.rutas.js';
 import { rutasVerificacionPrestador, rutasVerificacionAdmin } from './modules/verificaciones/verificaciones.rutas.js';
+import { rutasSolicitudes } from './modules/solicitudes/solicitudes.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 
 // La app se construye por separado del servidor para poder probarla sin abrir un puerto.
@@ -20,7 +21,7 @@ export function crearApp() {
   app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
-      version: '0.3.0',
+      version: '0.4.0',
       rutas: {
         'GET /api/salud': 'Estado del servicio',
         'POST /api/auth/registro': 'Crear cuenta de cliente o prestador (HU-10)',
@@ -36,6 +37,13 @@ export function crearApp() {
         'POST /api/prestadores/yo/verificaciones': 'Solicitar verificación SEC/SAG (HU-11)',
         'GET /api/admin/verificaciones?estado=pendiente': 'Solicitudes por revisar (admin)',
         'PATCH /api/admin/verificaciones/:id': 'Aprobar o rechazar una verificación (admin)',
+        'POST /api/solicitudes/interpretar': 'Vista previa de lo que entendió el sistema (HU-08)',
+        'POST /api/solicitudes': 'Crear solicitud en lenguaje natural; idempotente por id (HU-08, HU-12)',
+        'GET /api/solicitudes': 'Mis solicitudes (cliente o prestador)',
+        'GET /api/solicitudes/:id': 'Detalle e historial de una solicitud',
+        'POST /api/solicitudes/:id/asignar': 'El cliente elige un prestador',
+        'POST /api/solicitudes/:id/responder': 'El prestador acepta (con precio) o rechaza (HU-05)',
+        'POST /api/solicitudes/:id/cancelar': 'El cliente cancela antes del pago',
       },
     });
   });
@@ -47,6 +55,7 @@ export function crearApp() {
   app.use('/api/prestadores/yo/verificaciones', rutasVerificacionPrestador);
   app.use('/api/prestadores', rutasPrestadores);
   app.use('/api/admin/verificaciones', rutasVerificacionAdmin);
+  app.use('/api/solicitudes', rutasSolicitudes);
 
   app.use(rutaNoEncontrada);
   app.use(manejadorErrores);
