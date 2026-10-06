@@ -8,7 +8,9 @@ export function rutaNoEncontrada(req, _res, next) {
 // eslint-disable-next-line no-unused-vars
 export function manejadorErrores(err, _req, res, _next) {
   if (err instanceof AppError) {
-    return res.status(err.status).json({ error: { codigo: err.codigo, mensaje: err.message } });
+    const error = { codigo: err.codigo, mensaje: err.message };
+    if (err.campos) error.campos = err.campos;
+    return res.status(err.status).json({ error });
   }
   // JSON mal formado en el cuerpo de la petición
   if (err.type === 'entity.parse.failed') {

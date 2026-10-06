@@ -11,12 +11,28 @@ function requerida(nombre) {
 
 const esTest = process.env.NODE_ENV === 'test';
 
+// En producción (PaaS) el proveedor entrega DATABASE_URL; en local se usan las variables DB_*.
+function configBaseDatos(nombreBase) {
+  if (process.env.DATABASE_URL && !esTest) {
+    return { connectionString: process.env.DATABASE_URL };
+  }
+  return {
+    host: process.env.DB_HOST ?? 'localhost',
+    port: Number(process.env.DB_PORT ?? 5432),
+    user: process.env.DB_USER ?? 'postgres',
+    password: process.env.DB_PASSWORD,
+    database: nombreBase,
+  };
+}
+
 export const config = {
   entorno: process.env.NODE_ENV ?? 'development',
+  esTest,
   puerto: Number(process.env.PORT ?? 3000),
-  // En pruebas unitarias la base de datos puede no existir; las pruebas que la usen la exigirán.
-  databaseUrl: esTest ? process.env.DATABASE_URL : requerida('DATABASE_URL'),
+  // Las pruebas usan una base separada para no borrar datos de desarrollo.
+  db: configBaseDatos(esTest ? (process.env.DB_NAME_TEST ?? 'delimaster_test') : (process.env.DB_NAME ?? 'delimaster')),
   jwtSecret: esTest ? (process.env.JWT_SECRET ?? 'secreto-de-pruebas') : requerida('JWT_SECRET'),
+  jwtExpira: process.env.JWT_EXPIRA ?? '7d',
   comisionPorcentaje: Number(process.env.COMISION_PORCENTAJE ?? 12),
 };
 
