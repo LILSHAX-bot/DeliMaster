@@ -13,6 +13,12 @@ test('GET /api/salud responde ok', async () => {
   assert.equal(res.body.estado, 'ok');
 });
 
+test('GET / muestra el índice de rutas', async () => {
+  const res = await request(app).get('/');
+  assert.equal(res.status, 200);
+  assert.ok(res.body.rutas['POST /api/auth/login']);
+});
+
 test('una ruta inexistente responde 404 con formato de error', async () => {
   const res = await request(app).get('/api/no-existe');
   assert.equal(res.status, 404);
