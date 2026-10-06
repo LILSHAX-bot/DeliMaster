@@ -5,6 +5,7 @@ import { rutasSalud } from './routes/salud.js';
 import { rutasAuth } from './modules/auth/auth.rutas.js';
 import { rutasCategorias, rutasComunas } from './modules/categorias/categorias.rutas.js';
 import { rutasPrestadores } from './modules/prestadores/prestadores.rutas.js';
+import { rutasVerificacionPrestador, rutasVerificacionAdmin } from './modules/verificaciones/verificaciones.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 
 // La app se construye por separado del servidor para poder probarla sin abrir un puerto.
@@ -19,7 +20,7 @@ export function crearApp() {
   app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
-      version: '0.2.0',
+      version: '0.3.0',
       rutas: {
         'GET /api/salud': 'Estado del servicio',
         'POST /api/auth/registro': 'Crear cuenta de cliente o prestador (HU-10)',
@@ -31,6 +32,10 @@ export function crearApp() {
         'GET /api/prestadores/:id': 'Perfil público del prestador (HU-02)',
         'GET /api/prestadores/yo': 'Ficha del prestador con sesión (requiere token)',
         'PUT /api/prestadores/yo': 'Editar ficha: descripción, comunas, categorías, disponibilidad',
+        'GET /api/prestadores/yo/verificaciones': 'Mis solicitudes de verificación (HU-11)',
+        'POST /api/prestadores/yo/verificaciones': 'Solicitar verificación SEC/SAG (HU-11)',
+        'GET /api/admin/verificaciones?estado=pendiente': 'Solicitudes por revisar (admin)',
+        'PATCH /api/admin/verificaciones/:id': 'Aprobar o rechazar una verificación (admin)',
       },
     });
   });
@@ -39,7 +44,9 @@ export function crearApp() {
   app.use('/api/auth', rutasAuth);
   app.use('/api/categorias', rutasCategorias);
   app.use('/api/comunas', rutasComunas);
+  app.use('/api/prestadores/yo/verificaciones', rutasVerificacionPrestador);
   app.use('/api/prestadores', rutasPrestadores);
+  app.use('/api/admin/verificaciones', rutasVerificacionAdmin);
 
   app.use(rutaNoEncontrada);
   app.use(manejadorErrores);

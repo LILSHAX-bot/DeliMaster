@@ -11,7 +11,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 
 ## Sprint 2 · Base (semanas 5–6) — OE3
 - [x] HU-10 Registro e inicio de sesión (JWT + Bcrypt)
-- [ ] HU-11 Verificación de prestadores (SEC) desde el panel de administración
+- [x] HU-11 Verificación de prestadores (SEC/SAG): solicitud del prestador y resolución del administrador (API)
 - [x] HU-01 / HU-02 / HU-07 Catálogo filtrable, perfil del prestador y orden por reputación
 - [ ] Proyecto Expo de DeliMaster Lite y Pro
 

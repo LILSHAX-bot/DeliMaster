@@ -51,3 +51,47 @@ Content-Type: application/json
   "categorias": ["electricidad", "poda-altura"],
   "comunas_atendidas": ["Chillán", "Bulnes"]
 }
+
+# ======================== HU-11 · Verificación de prestadores ========================
+
+### 1. Pedro solicita verificación SEC (usa el token del login de Pedro de más arriba)
+# @name solicitud
+POST {{api}}/prestadores/yo/verificaciones
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{
+  "categoria": "electricidad",
+  "numero_registro": "SEC-458210"
+}
+
+### 2. Pedro revisa el estado de sus solicitudes
+GET {{api}}/prestadores/yo/verificaciones
+Authorization: Bearer {{login.response.body.token}}
+
+### 3. Inicio de sesión del administrador de demostración
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@demo.cl",
+  "password": "demo1234"
+}
+
+### 4. El administrador ve las solicitudes pendientes (incluye la URL del buscador oficial)
+GET {{api}}/admin/verificaciones?estado=pendiente
+Authorization: Bearer {{loginAdmin.response.body.token}}
+
+### 5. El administrador aprueba la solicitud de Pedro
+PATCH {{api}}/admin/verificaciones/{{solicitud.response.body.verificacion.id}}
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{
+  "decision": "aprobada",
+  "fuente_url": "https://www.sec.cl"
+}
+
+### 6. Ahora Pedro aparece en el catálogo de electricidad
+GET {{api}}/prestadores?categoria=electricidad
