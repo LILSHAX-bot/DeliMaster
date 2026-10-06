@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { useSesion } from '../context/sesion';
+import { Boton } from '../components/Boton';
+import { Campo } from '../components/Campo';
+import { Aviso } from '../components/Aviso';
+import { colores, espacio } from '../theme';
+
+// DeliMaster Lite: registro de clientes. El registro de prestadores irá en DeliMaster Pro.
+export default function Registro() {
+  const { registrar } = useSesion();
+  const [datos, setDatos] = useState({ nombre: '', email: '', telefono: '', comuna: '', password: '' });
+  const [errores, setErrores] = useState({});
+  const [error, setError] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+
+  const cambiar = (campo) => (valor) => setDatos((d) => ({ ...d, [campo]: valor }));
+
+  async function enviar() {
+    setError(null);
+    setErrores({});
+    setEnviando(true);
+    try {
+      // Los campos opcionales vacíos no se envían
+      const cuerpo = Object.fromEntries(Object.entries(datos).filter(([, v]) => v.trim() !== ''));
+      await registrar({ ...cuerpo, rol: 'cliente' });
+    } catch (e) {
+      setErrores(e.campos);
+      setError(Object.keys(e.campos).length ? 'Revisa los campos marcados.' : e.message);
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
+        <Text style={estilos.intro}>Crea tu cuenta para contratar maestros verificados con pago protegido.</Text>
+        <Aviso mensaje={error} />
+        <Campo etiqueta="Nombre completo" value={datos.nombre} onChangeText={cambiar('nombre')}
+          error={errores.nombre} autoComplete="name" textContentType="name" />
+        <Campo etiqueta="Correo" value={datos.email} onChangeText={cambiar('email')} error={errores.email}
+          keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
+        <Campo etiqueta="Celular (opcional)" value={datos.telefono} onChangeText={cambiar('telefono')}
+          error={errores.telefono} placeholder="9 1234 5678" keyboardType="phone-pad"
+          ayuda="Nunca se muestra a los prestadores." />
+        <Campo etiqueta="Comuna (opcional)" value={datos.comuna} onChangeText={cambiar('comuna')}
+          error={errores.comuna} placeholder="Chillán" />
+        <Campo etiqueta="Contraseña" value={datos.password} onChangeText={cambiar('password')}
+          error={errores.password} secureTextEntry autoComplete="new-password" textContentType="newPassword"
+          ayuda="Mínimo 8 caracteres, con letras y números." />
+        <Boton titulo="Crear cuenta" onPress={enviar} cargando={enviando} />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const estilos = StyleSheet.create({
+  contenido: { padding: espacio.l, maxWidth: 480, width: '100%', alignSelf: 'center' },
+  intro: { fontSize: 15, color: colores.textoSuave, marginBottom: espacio.l },
+});

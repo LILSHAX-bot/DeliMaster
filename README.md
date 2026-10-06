@@ -7,30 +7,35 @@ Proyecto de Título TIHI84 — INACAP Chillán · Mario Quiroga, Vicente Suárez
 
 ```
 DeliMaster/
-├── backend/        API REST + WebSocket (Node.js, Express, PostgreSQL)   ← en construcción
-├── mobile/         DeliMaster Lite y DeliMaster Pro (React Native/Expo)  ← Sprint 2
-├── admin-web/      Panel Web de Administración (React.js)                ← Sprint 5
-└── docs/           Plan de desarrollo y decisiones técnicas
+├── backend/        API REST (Node.js, Express 5, PostgreSQL)              ← en construcción
+├── mobile/         DeliMaster Lite / Pro (React Native, Expo SDK 57)      ← en construcción
+├── admin-web/      Panel Web de Administración (React.js)                 ← Sprint 5
+└── docs/           Plan de desarrollo, ejemplos de la API (api.http) y diagramas
 ```
 
 ## Requisitos
 
-- Node.js 20 LTS o superior
-- PostgreSQL 15 o superior
+- Node.js 22 LTS o superior
+- PostgreSQL 16 o superior
 - Git
+- En Windows PowerShell usar `npm.cmd` en vez de `npm` (o habilitar scripts para el usuario)
 
 ## Puesta en marcha del backend
 
 ```bash
 cd backend
-npm install
-cp .env.example .env        # completar DATABASE_URL y JWT_SECRET
-npm run migrate             # crea las tablas
-npm run dev                 # levanta la API en http://localhost:3000
-npm test                    # ejecuta las pruebas
+npm.cmd install
+copy .env.example .env      # completar DB_PASSWORD (JWT_SECRET: cadena larga y aleatoria)
+npm.cmd run db:crear        # crea las bases delimaster y delimaster_test
+npm.cmd run migrate         # crea las tablas
+npm.cmd run db:demo         # (opcional) datos de demostración
+npm.cmd run dev             # API en http://localhost:3000
+npm.cmd test                # pruebas automáticas
 ```
 
-Verificación rápida: `GET http://localhost:3000/api/salud` debe responder `{"estado":"ok", ...}`.
+## Puesta en marcha de la app
+
+Ver [mobile/README.md](mobile/README.md).
 
 ## Avance por sprint
 
