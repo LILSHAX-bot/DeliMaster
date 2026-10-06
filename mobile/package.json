@@ -17,10 +17,15 @@
     "react-native-web": "^0.21.2"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --clear",
+    "start:pro": "cross-env APP_VARIANTE=pro expo start --port 8082 --clear",
+    "web": "expo start --web --clear",
+    "web:pro": "cross-env APP_VARIANTE=pro expo start --web --port 8082 --clear",
     "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web"
+    "ios": "expo start --ios"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "cross-env": "^10.1.0"
+  }
 }

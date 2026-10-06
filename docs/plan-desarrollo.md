@@ -14,7 +14,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] HU-11 Verificación de prestadores (SEC/SAG): solicitud del prestador y resolución del administrador (API)
 - [x] HU-01 / HU-02 / HU-07 Catálogo filtrable, perfil del prestador y orden por reputación
 - [x] Proyecto Expo de DeliMaster Lite: login, registro, catálogo y perfil del prestador
-- [ ] DeliMaster Pro (variante del mismo proyecto): ficha y verificación del prestador
+- [x] DeliMaster Pro (variante del mismo proyecto): panel, ficha y verificación del prestador
 
 ## Sprint 3 · Comunicación (semanas 7–8) — OE3
 - [ ] HU-04 Chat en tiempo real (Socket.io) con filtro anti-fuga

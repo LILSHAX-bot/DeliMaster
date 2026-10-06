@@ -4,9 +4,10 @@ import { useSesion } from '../context/sesion';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { Aviso } from '../components/Aviso';
+import { ES_PRO, ROL_APP } from '../lib/variante';
 import { colores, espacio } from '../theme';
 
-// DeliMaster Lite: registro de clientes. El registro de prestadores irá en DeliMaster Pro.
+// Lite registra clientes; Pro registra prestadores (que luego completan su ficha).
 export default function Registro() {
   const { registrar } = useSesion();
   const [datos, setDatos] = useState({ nombre: '', email: '', telefono: '', comuna: '', password: '' });
@@ -23,7 +24,7 @@ export default function Registro() {
     try {
       // Los campos opcionales vacíos no se envían
       const cuerpo = Object.fromEntries(Object.entries(datos).filter(([, v]) => v.trim() !== ''));
-      await registrar({ ...cuerpo, rol: 'cliente' });
+      await registrar({ ...cuerpo, rol: ROL_APP });
     } catch (e) {
       setErrores(e.campos);
       setError(Object.keys(e.campos).length ? 'Revisa los campos marcados.' : e.message);
@@ -34,15 +35,19 @@ export default function Registro() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
-        <Text style={estilos.intro}>Crea tu cuenta para contratar maestros verificados con pago protegido.</Text>
+        <Text style={estilos.intro}>
+          {ES_PRO
+            ? 'Crea tu cuenta de prestador. Después completarás tu ficha y, si tu oficio es regulado, tu verificación.'
+            : 'Crea tu cuenta para contratar maestros verificados con pago protegido.'}
+        </Text>
         <Aviso mensaje={error} />
-        <Campo etiqueta="Nombre completo" value={datos.nombre} onChangeText={cambiar('nombre')}
-          error={errores.nombre} autoComplete="name" textContentType="name" />
+        <Campo etiqueta={ES_PRO ? 'Nombre completo o de tu empresa' : 'Nombre completo'} value={datos.nombre}
+          onChangeText={cambiar('nombre')} error={errores.nombre} autoComplete="name" textContentType="name" />
         <Campo etiqueta="Correo" value={datos.email} onChangeText={cambiar('email')} error={errores.email}
           keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
         <Campo etiqueta="Celular (opcional)" value={datos.telefono} onChangeText={cambiar('telefono')}
           error={errores.telefono} placeholder="9 1234 5678" keyboardType="phone-pad"
-          ayuda="Nunca se muestra a los prestadores." />
+          ayuda={ES_PRO ? 'Nunca se muestra a los clientes.' : 'Nunca se muestra a los prestadores.'} />
         <Campo etiqueta="Comuna (opcional)" value={datos.comuna} onChangeText={cambiar('comuna')}
           error={errores.comuna} placeholder="Chillán" />
         <Campo etiqueta="Contraseña" value={datos.password} onChangeText={cambiar('password')}

@@ -6,6 +6,7 @@ import { useSesion } from '../context/sesion';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { Aviso } from '../components/Aviso';
+import { ES_PRO, NOMBRE_APP } from '../lib/variante';
 import { colores, espacio } from '../theme';
 
 export default function Login() {
@@ -36,9 +37,15 @@ export default function Login() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
           <View style={estilos.marca}>
-            <View style={estilos.logo}><Text style={estilos.logoTexto}>D</Text></View>
-            <Text style={estilos.titulo}>DeliMaster</Text>
-            <Text style={estilos.subtitulo}>Maestros y trabajos de campo verificados en Ñuble</Text>
+            <View style={[estilos.logo, ES_PRO && { backgroundColor: colores.texto }]}>
+              <Text style={estilos.logoTexto}>D</Text>
+            </View>
+            <Text style={estilos.titulo}>{NOMBRE_APP}</Text>
+            <Text style={estilos.subtitulo}>
+              {ES_PRO
+                ? 'Más clientes, cobro asegurado y tus finanzas en orden'
+                : 'Maestros y trabajos de campo verificados en Ñuble'}
+            </Text>
           </View>
 
           <Aviso mensaje={error} />

@@ -1,29 +1,42 @@
-# DeliMaster Lite (app del cliente)
+# DeliMaster Lite y DeliMaster Pro
 
-App en React Native con Expo SDK 57 y Expo Router. Las pantallas están en `src/app/`.
+Una sola base de código (React Native, Expo SDK 57, Expo Router) que genera dos apps,
+definidas en `app.config.js`:
 
-## Pantallas actuales
-| Ruta | Pantalla | Historia |
+| App | Para quién | Comandos |
 |---|---|---|
-| `/login` | Inicio de sesión | HU-10 |
-| `/registro` | Registro de cliente | HU-10 |
-| `/` | Catálogo filtrable por categoría y comuna | HU-01, HU-07 |
-| `/prestador/[id]` | Perfil del prestador | HU-02 |
+| **DeliMaster Lite** | Clientes | `npm.cmd start` · `npm.cmd run web` (puerto 8081) |
+| **DeliMaster Pro** | Prestadores | `npm.cmd run start:pro` · `npm.cmd run web:pro` (puerto 8082) |
 
-## Probar en el celular
-1. Instala **Expo Go** (Play Store / App Store).
-2. Celular y computador en la **misma red**.
-3. Copia `.env.example` como `.env.local` y pon la IP de tu computador.
-4. Con el backend corriendo (`cd ../backend` → `npm.cmd run dev`):
-   ```bash
-   npm.cmd start
-   ```
-5. Escanea el código QR con Expo Go (Android) o con la cámara (iOS).
+Cada app acepta solo su tipo de cuenta: si un cliente entra a Pro (o un prestador a Lite), se le indica qué app usar.
 
-Si el celular no conecta, Windows probablemente está bloqueando Node.js: en
-"Firewall de Windows Defender → Permitir una aplicación" habilita **Node.js** en redes **privadas**.
+## Pantallas
+| App | Ruta | Pantalla | Historia |
+|---|---|---|---|
+| Ambas | `/login`, `/registro` | Inicio de sesión y registro | HU-10 |
+| Lite | `/` | Catálogo filtrable por categoría y comuna | HU-01, HU-07 |
+| Lite | `/prestador/[id]` | Perfil del prestador | HU-02 |
+| Pro | `/panel` | Disponibilidad, visibilidad en el catálogo, reputación y ficha | — |
+| Pro | `/ficha` | Editar servicios, comunas y descripción | — |
+| Pro | `/verificaciones` | Solicitar verificación SEC/SAG y ver su estado | HU-11 |
 
-## Probar en el navegador
+## Mostrar la app (iPhone o Android, sin instalar nada)
+Con el backend corriendo y el computador y los celulares en la misma Wi-Fi:
 ```bash
-npm.cmd run web
+npm.cmd run web        # Lite → http://IP-DEL-PC:8081
+npm.cmd run web:pro    # Pro  → http://IP-DEL-PC:8082
 ```
+Abrir la dirección en Safari o Chrome del celular.
+
+## Expo Go
+- **Android:** escanear el QR con Expo Go.
+- **iPhone (SDK 57):** Expo Go exige iniciar sesión con la misma cuenta de Expo en el computador
+  (`npx.cmd expo login`) y en la app.
+
+## Configuración
+Copia `.env.example` como `.env.local` y pon la IP de tu computador
+(`ipconfig` → "Dirección IPv4"). Si el celular no conecta, permite **Node.js** en el
+Firewall de Windows para redes privadas.
+
+Los comandos usan `--clear` porque, en web, Metro guarda en caché la variante compilada:
+sin limpiar, levantar Pro después de Lite podía cargar la configuración de Lite.

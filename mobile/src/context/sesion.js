@@ -1,6 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, usarToken } from '../lib/api';
+import { api, usarToken, ApiError } from '../lib/api';
 import { guardarToken, leerToken, borrarToken } from '../lib/almacen';
+import { ROL_APP, ES_PRO } from '../lib/variante';
+
+// Cada app atiende un solo rol: un cliente usa Lite y un prestador usa Pro.
+function verificarRol(usuario) {
+  if (usuario.rol !== ROL_APP) {
+    throw new ApiError(403, {
+      codigo: 'APP_EQUIVOCADA',
+      mensaje: ES_PRO
+        ? 'Esta cuenta es de cliente. Para contratar servicios usa DeliMaster Lite.'
+        : 'Esta cuenta es de prestador. Para gestionar tus trabajos usa DeliMaster Pro.',
+    });
+  }
+}
 
 const SesionContext = createContext(null);
 
@@ -16,6 +29,7 @@ export function SesionProvider({ children }) {
         if (token) {
           usarToken(token);
           const { usuario: u } = await api.get('/auth/yo');
+          verificarRol(u);
           setUsuario(u);
         }
       } catch {
@@ -29,6 +43,7 @@ export function SesionProvider({ children }) {
   }, []);
 
   const abrirSesion = useCallback(async ({ usuario: u, token }) => {
+    verificarRol(u); // antes de guardar nada
     usarToken(token);
     await guardarToken(token);
     setUsuario(u);
