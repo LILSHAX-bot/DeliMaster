@@ -19,7 +19,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 ## Sprint 3 · Comunicación (semanas 7–8) — OE3
 - [x] HU-04 Chat en tiempo real (Socket.io) con filtro anti-fuga
 - [x] HU-08 Solicitud en lenguaje natural (backend + pantallas en Lite)
-- [ ] HU-12 Cola local sin conexión (expo-sqlite + NetInfo)
+- [x] HU-12 Cola local sin conexión (expo-sqlite + expo-network)
 
 ## Sprint 4 · Confianza (semanas 9–10) — OE4
 - [ ] HU-03 Integración Webpay Plus (ambiente de integración) + ledger
@@ -47,4 +47,6 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Comunas validadas contra las 21 de Ñuble | Datos consistentes para filtrar ("chillan" = "Chillán"). |
 | Mensajes por REST y avisos por Socket.io | La API valida y filtra cada mensaje; el socket solo entrega en tiempo real. Así no hay dos caminos para enviar que mantener seguros. |
 | Mensajes bloqueados se guardan pero no se entregan | Sirven para medir la tasa de fuga (KPI) y quien escribe entiende por qué no se envió. |
+| expo-network en vez de NetInfo (HU-12) | Módulo oficial de Expo con la misma función y soporte web; el informe técnico debe mencionarlo así. |
+| Cola en SQLite (celular) y localStorage (web) | expo-sqlite en web es experimental y exige cabeceras especiales; Metro elige el archivo por plataforma. |
 | Caché de Metro separada por variante (metro.config.js) | Lite y Pro pueden correr a la vez sin que una entregue la configuración de la otra. |

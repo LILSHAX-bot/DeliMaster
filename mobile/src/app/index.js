@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, V
 import { router, Stack } from 'expo-router';
 import { api, consulta } from '../lib/api';
 import { useSesion } from '../context/sesion';
+import { useCola } from '../context/cola';
 import { Chip } from '../components/Chip';
 import { SelectorComuna } from '../components/SelectorComuna';
 import { TarjetaPrestador } from '../components/TarjetaPrestador';
@@ -14,6 +15,7 @@ const POR_PAGINA = 20;
 // HU-01: catálogo de prestadores filtrable por categoría y comuna
 export default function Catalogo() {
   const { usuario, cerrarSesion } = useSesion();
+  const { items: enCola } = useCola();
   const [categorias, setCategorias] = useState([]);
   const [comunas, setComunas] = useState([]);
   const [categoria, setCategoria] = useState(null);
@@ -75,6 +77,11 @@ export default function Catalogo() {
               <Text style={estilos.pedirTitulo}>✍️  Escríbelo y lo resolvemos</Text>
               <Text style={estilos.pedirTexto}>“Se me quemó un enchufe…” · “Necesito podar un árbol…”</Text>
             </Pressable>
+            {enCola.length ? (
+              <Text style={estilos.pendientes} onPress={() => router.push('/solicitudes')}>
+                📶 {enCola.length === 1 ? '1 solicitud guardada se enviará' : `${enCola.length} solicitudes guardadas se enviarán`} cuando haya señal
+              </Text>
+            ) : null}
             <Text style={estilos.enlace} onPress={() => router.push('/solicitudes')}>Ver mis solicitudes →</Text>
 
             <Text style={estilos.oExplora}>O explora prestadores</Text>
@@ -124,6 +131,7 @@ const estilos = StyleSheet.create({
   pedirTitulo: { color: '#fff', fontSize: 17, fontWeight: '700' },
   pedirTexto: { color: colores.primarioSuave, fontSize: 13, marginTop: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '600', fontSize: 15, marginTop: espacio.s, textAlign: 'right' },
+  pendientes: { color: '#92400E', backgroundColor: '#FFFBEB', borderRadius: 8, padding: espacio.s, marginTop: espacio.s, fontSize: 14 },
   oExplora: { fontSize: 15, fontWeight: '700', color: colores.texto, marginTop: espacio.m, marginBottom: espacio.s },
   chips: { marginBottom: espacio.m, flexGrow: 0 },
   resultado: { color: colores.textoSuave, fontSize: 14, marginVertical: espacio.m },

@@ -2,6 +2,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SesionProvider, useSesion } from '../context/sesion';
+import { ColaProvider } from '../context/cola';
 import { ES_PRO, NOMBRE_APP } from '../lib/variante';
 import { colores } from '../theme';
 
@@ -62,8 +63,11 @@ function Navegacion() {
 export default function RootLayout() {
   return (
     <SesionProvider>
-      <StatusBar style="dark" />
-      <Navegacion />
+      {/* HU-12: la cola sin conexión necesita la sesión para saber de quién son las solicitudes */}
+      <ColaProvider>
+        <StatusBar style="dark" />
+        <Navegacion />
+      </ColaProvider>
     </SesionProvider>
   );
 }

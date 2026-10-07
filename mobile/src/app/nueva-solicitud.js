@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { api } from '../lib/api';
 import { useSesion } from '../context/sesion';
+import { useCola } from '../context/cola';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { SeleccionMultiple } from '../components/SeleccionMultiple';
@@ -31,6 +32,8 @@ export default function NuevaSolicitud() {
   const [noDisponibles, setNoDisponibles] = useState([]);
   const [error, setError] = useState(null);
   const [cargando, setCargando] = useState(false);
+  const [sinConexion, setSinConexion] = useState(false);
+  const { encolar } = useCola();
   // El UUID se genera una sola vez: si el envío falla y se reintenta, el servidor no duplica (HU-12)
   const [idSolicitud] = useState(() => Crypto.randomUUID());
 
@@ -66,7 +69,8 @@ export default function NuevaSolicitud() {
       if (r.comuna) setComuna(r.comuna);
       setPaso('revisar');
     } catch (e) {
-      setError(e.campos?.descripcion ?? e.message);
+      if (e.codigo === 'SIN_CONEXION') setSinConexion(true);
+      else setError(e.campos?.descripcion ?? e.message);
     } finally {
       setCargando(false);
     }
@@ -91,9 +95,29 @@ export default function NuevaSolicitud() {
       if (r.solicitudes.length === 1) router.replace(`/solicitud/${r.solicitudes[0].id}`);
       else router.replace('/solicitudes');
     } catch (e) {
+      if (e.codigo === 'SIN_CONEXION') {
+        await guardarSinConexion({ categorias: elegidas, comuna });
+        return;
+      }
       setError(e.message);
       setCargando(false);
     }
+  }
+
+  // HU-12: sin señal, la solicitud se guarda en el celular y se envía sola al volver la conexión.
+  // Si no pasó por la vista previa, el servidor identificará el servicio al recibirla.
+  async function guardarSinConexion(extra = {}) {
+    const datos = {
+      id: idSolicitud,
+      descripcion: texto.trim(),
+      creado_en_dispositivo: new Date().toISOString(),
+      ...(comuna ? { comuna } : {}),
+      ...(prestador ? { prestador_id: prestador.id } : {}),
+      ...extra,
+    };
+    if (!datos.categorias?.length) delete datos.categorias;
+    await encolar(datos);
+    router.replace('/solicitudes?guardada=1');
   }
 
   const alternar = (seleccion) => {
@@ -132,6 +156,18 @@ export default function NuevaSolicitud() {
         ) : null}
 
         <Aviso mensaje={error} />
+
+        {sinConexion && paso === 'escribir' ? (
+          <View style={estilos.sinSenal}>
+            <Text style={estilos.sinSenalTitulo}>📶 Estás sin conexión</Text>
+            <Text style={estilos.sinSenalTexto}>
+              Guarda tu solicitud y la enviaremos sola apenas vuelva la señal. Luego podrás elegir al prestador.
+            </Text>
+            <View style={{ marginTop: espacio.m }}>
+              <Boton titulo="Guardar y enviar cuando haya señal" onPress={() => guardarSinConexion()} />
+            </View>
+          </View>
+        ) : null}
 
         {paso === 'escribir' ? (
           <Boton titulo="Continuar" onPress={revisar} cargando={cargando} deshabilitado={texto.trim().length < 8} />
@@ -181,6 +217,9 @@ const estilos = StyleSheet.create({
   ejemplos: { marginBottom: espacio.m, gap: espacio.xs },
   ejemplo: { color: colores.primario, fontSize: 14 },
   noDisponible: { color: '#92400E', fontSize: 14, marginTop: espacio.s },
+  sinSenal: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: radio.m, padding: espacio.m, marginBottom: espacio.m },
+  sinSenalTitulo: { fontSize: 16, fontWeight: '700', color: '#92400E' },
+  sinSenalTexto: { fontSize: 14, color: '#92400E', marginTop: espacio.xs },
   contratando: { backgroundColor: colores.primarioSuave, borderRadius: radio.s, padding: espacio.m, marginBottom: espacio.m },
   contratandoTexto: { color: colores.primarioOscuro, fontSize: 15 },
 });

@@ -1,15 +1,19 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../lib/api';
 import { fechaCorta, pesos } from '../lib/formato';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { EstadoSolicitud } from '../components/EstadoSolicitud';
+import { PendientesDeEnvio } from '../components/PendientesDeEnvio';
+import { useCola } from '../context/cola';
 import { colores, espacio, radio } from '../theme';
 
 // Lite: mis solicitudes (cliente)
 export default function MisSolicitudes() {
+  const { guardada } = useLocalSearchParams();
+  const { items: enCola } = useCola();
   const [lista, setLista] = useState(null);
   const [error, setError] = useState(null);
   const [recargando, setRecargando] = useState(false);
@@ -24,6 +28,8 @@ export default function MisSolicitudes() {
   }, []);
 
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
+  // Cuando una solicitud de la cola se envía, aparece en la lista del servidor
+  useEffect(() => { cargar(); }, [enCola.length, cargar]);
 
   return (
     <FlatList
@@ -32,7 +38,13 @@ export default function MisSolicitudes() {
       contentContainerStyle={estilos.contenido}
       refreshing={recargando}
       onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }}
-      ListHeaderComponent={<Aviso mensaje={error} />}
+      ListHeaderComponent={
+        <View>
+          <PendientesDeEnvio recienGuardada={guardada === '1'} />
+          {/* Sin señal, la lista del servidor no se puede actualizar: no se muestra el error si hay pendientes */}
+          {enCola.length ? null : <Aviso mensaje={error} />}
+        </View>
+      }
       renderItem={({ item: s }) => (
         <Pressable style={estilos.tarjeta} onPress={() => router.push(`/solicitud/${s.id}`)} accessibilityRole="button">
           <View style={estilos.fila}>
@@ -47,7 +59,7 @@ export default function MisSolicitudes() {
           </Text>
         </Pressable>
       )}
-      ListEmptyComponent={lista ? (
+      ListEmptyComponent={lista && !enCola.length ? (
         <View style={estilos.vacio}>
           <Text style={estilos.vacioTitulo}>Aún no tienes solicitudes</Text>
           <Text style={estilos.suave}>Cuéntanos qué necesitas y te conectamos con un prestador verificado.</Text>
