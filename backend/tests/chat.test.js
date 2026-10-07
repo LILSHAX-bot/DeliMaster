@@ -84,6 +84,15 @@ describe('HU-04 · Chat con filtro anti-fuga', { skip: !hayBaseDeDatos && motivo
     assert.match(delPrestador.body.mensajes[0].motivo_bloqueo, /telefono/);
   });
 
+  test('bloquea un RUT o teléfono enviado por partes en varios mensajes', async () => {
+    for (const parte of ['ese', 'es', 'mi']) {
+      assert.equal((await enviar(cliente, parte)).body.mensaje.bloqueado, false);
+    }
+    const res = await enviar(cliente, 'rut');
+    assert.equal(res.body.mensaje.bloqueado, true);
+    assert.match(res.body.aviso, /varios mensajes/);
+  });
+
   test('desde que el pago está asegurado, pueden compartir datos de contacto', async () => {
     await estado('pagada');
     const res = await enviar(prestador, 'Mi número es 987654321 por si se pierde');

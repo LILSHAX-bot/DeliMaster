@@ -21,9 +21,9 @@ function palabrasADigitos(texto) {
 const REGLAS = [
   {
     motivo: 'telefono',
-    // 8 o más dígitos aunque estén separados por espacios, puntos, guiones o paréntesis.
-    // Cubre celulares (+56 9 1234 5678), fijos, RUT y números de cuenta.
-    probar: (t) => /\+?\d(?:[\s.\-()/]{0,3}\d){7,}/.test(t),
+    // 8 o más dígitos seguidos, aunque estén separados por CUALQUIER símbolo (espacios, puntos,
+    // guiones, asteriscos, comas…). Cubre celulares, fijos, RUT y números de cuenta.
+    probar: (t) => secuenciasDeDigitos(t).some((s) => s.digitos >= 8 && !s.pareceListaDeMontos),
   },
   {
     motivo: 'correo',
@@ -31,11 +31,16 @@ const REGLAS = [
   },
   {
     motivo: 'datos_bancarios',
-    probar: (t) => /\b(cuenta\s*(?:rut|corriente|vista)|cuentarut|cta\.?\s*(?:cte|rut|vista)|n(?:u|ú)mero\s+de\s+cuenta|n(?:ro|°|º)\.?\s+de\s+cuenta|transfer(?:encia|ir|ime|ile|i|ido)|transfiere|deposit(?:o|a|ar|ame|ale)|bancoestado|banco\s+estado|rut\s*:?\s*\d)/.test(t),
+    probar: (t) => /\b(cuenta\s*(?:rut|corriente|vista)|cuentarut|cta\.?\s*(?:cte|rut|vista)|n(?:u|ú)mero\s+de\s+cuenta|n(?:ro|°|º)\.?\s+de\s+cuenta|transfer(?:encia|ir|ime|ile|i|ido)|transfiere|deposit(?:o|a|ar|ame|ale)|bancoestado|banco\s+estado|rut\s*:?\s*\d|mi\s+rut)/.test(t),
   },
   {
     motivo: 'contacto_externo',
     probar: (t) => /\b(whats?app|wsp|wasap|guasap|wa\.me|telegram|instagram|insta|facebook|messenger|mi\s+(?:numero|fono|cel(?:u|ular)?|whats?app|wsp|correo|mail|instagram|insta)|llam(?:a|e)me|te\s+llamo)\b/.test(t),
+  },
+  {
+    // Intención de cerrar el trato por fuera, aunque no se comparta ningún dato
+    motivo: 'pago_externo',
+    probar: (t) => /\b((sin|fuera\s+de|por\s+fuera\s+de)\s+(la\s+|esta\s+)?(app|aplicacion|plataforma|delimaster)|pag\w*\s+(en\s+|al\s+)?(efectivo|contado|mano)|en\s+efectivo|ahorr\w*\s+(la\s+)?comision|sin\s+(la\s+)?comision)\b/.test(t),
   },
   {
     motivo: 'enlace',
@@ -49,7 +54,32 @@ const MENSAJES = {
   datos_bancarios: 'datos bancarios o de transferencia',
   contacto_externo: 'contactos por otras aplicaciones',
   enlace: 'enlaces',
+  pago_externo: 'acuerdos de pago por fuera de la plataforma',
 };
+
+// Agrupa los dígitos del texto en secuencias: grupos de dígitos separados por hasta 3 símbolos
+// que NO sean letras ("2*1*2*3" o "21.344.451-1" son una sola secuencia; "20 minutos, 2 ayudantes" no).
+function secuenciasDeDigitos(texto) {
+  const secuencias = [];
+  let actual = null;
+  for (const m of texto.matchAll(/\d+/g)) {
+    const separador = actual ? texto.slice(actual.fin, m.index) : null;
+    if (actual && separador.length <= 3 && !/[a-z]/.test(separador)) {
+      actual.grupos.push(m[0]);
+      actual.separadores.push(separador);
+    } else {
+      actual = { grupos: [m[0]], separadores: [] };
+      secuencias.push(actual);
+    }
+    actual.fin = m.index + m[0].length;
+  }
+  return secuencias.map(({ grupos, separadores }) => ({
+    digitos: grupos.join('').length,
+    // "Cobro 45000, materiales 20000" no es un teléfono: montos de 4+ dígitos separados por ", "
+    pareceListaDeMontos: grupos.length > 1 && grupos.every((g) => g.length >= 4)
+      && separadores.every((sep) => /^[,;]\s+$/.test(sep)),
+  }));
+}
 
 export function analizarMensaje(texto) {
   // Los montos con signo $ son parte normal de la conversación ("$45.000"): no cuentan como número.
@@ -61,5 +91,18 @@ export function analizarMensaje(texto) {
     aviso: motivos.length
       ? `Por tu seguridad, no se pueden compartir ${motivos.map((m) => MENSAJES[m]).join(', ')} hasta que el pago esté protegido en DeliMaster.`
       : null,
+  };
+}
+
+// Mismo análisis, pero considerando también los mensajes recientes de la misma persona:
+// detecta datos enviados "por partes" ("ese" / "es" / "mi" / "rut" / "2" / "1" / …).
+export function analizarConContexto(texto, mensajesAnteriores = []) {
+  const individual = analizarMensaje(texto);
+  if (individual.bloqueado || !mensajesAnteriores.length) return individual;
+  const combinado = analizarMensaje([...mensajesAnteriores, texto].join(' '));
+  if (!combinado.bloqueado) return individual;
+  return {
+    ...combinado,
+    aviso: `${combinado.aviso} Esto también aplica si los datos se envían en varios mensajes.`,
   };
 }

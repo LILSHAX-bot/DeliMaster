@@ -1,7 +1,7 @@
 import { pool } from '../../db/pool.js';
 import { AppError } from '../../utils/AppError.js';
 import { emitirMensaje } from '../../socket.js';
-import { analizarMensaje } from './filtro.js';
+import { analizarConContexto } from './filtro.js';
 
 // Estados en los que se puede escribir (hay prestador asignado y la solicitud sigue viva)
 const ESTADOS_CON_CHAT = ['asignada', 'confirmada', 'pagada', 'finalizada', 'en_disputa'];
@@ -43,9 +43,19 @@ export async function enviar(usuario, solicitudId, contenido) {
     throw new AppError('El chat de esta solicitud está cerrado', 409, 'CHAT_CERRADO');
   }
 
-  const analisis = ESTADOS_CON_FILTRO.includes(s.estado)
-    ? analizarMensaje(contenido)
-    : { bloqueado: false, motivos: [], aviso: null };
+  let analisis = { bloqueado: false, motivos: [], aviso: null };
+  if (ESTADOS_CON_FILTRO.includes(s.estado)) {
+    // Se revisa junto a los últimos mensajes entregados de la misma persona (datos enviados por partes)
+    const { rows: recientes } = await pool.query(
+      `SELECT contenido FROM (
+         SELECT contenido, creado_en FROM mensajes
+          WHERE solicitud_id = $1 AND emisor_id = $2 AND NOT bloqueado
+            AND creado_en > now() - interval '15 minutes'
+          ORDER BY creado_en DESC LIMIT 8
+       ) ultimos ORDER BY creado_en`,
+      [solicitudId, usuario.id]);
+    analisis = analizarConContexto(contenido, recientes.map((r) => r.contenido));
+  }
 
   const insertado = await pool.query(
     `INSERT INTO mensajes (solicitud_id, emisor_id, contenido, bloqueado, motivo_bloqueo)

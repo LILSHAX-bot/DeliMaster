@@ -1,7 +1,7 @@
 // HU-04: pruebas del filtro anti-fuga (sin base de datos).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analizarMensaje } from '../src/modules/mensajes/filtro.js';
+import { analizarMensaje, analizarConContexto } from '../src/modules/mensajes/filtro.js';
 
 const bloquea = (texto, motivo) => {
   const r = analizarMensaje(texto);
@@ -58,4 +58,43 @@ test('el aviso explica qué se bloqueó', () => {
   const r = analizarMensaje('mi wsp es 987654321');
   assert.match(r.aviso, /teléfono/);
   assert.match(r.aviso, /otras aplicaciones/);
+});
+
+// Casos encontrados probando la app (captura del equipo)
+test('bloquea dígitos separados por cualquier símbolo', () => {
+  bloquea('2*1*2*3*2*3*2*1-0', 'telefono');
+  bloquea('9_8_7_6_5_4_3_2', 'telefono');
+  bloquea('9#87#65#43#21', 'telefono');
+  bloquea('9, 8, 7, 6, 5, 4, 3, 2', 'telefono');
+  bloquea('dos 1 3 cuatro 4 cuatro 5 1 guion 1 es mi rut', 'telefono');
+});
+
+test('bloquea la intención de pagar por fuera, aunque no haya datos', () => {
+  bloquea('si, pero podemos hacer el pago sin la aplicacion', 'pago_externo');
+  bloquea('mejor págame en efectivo cuando llegue', 'pago_externo');
+  bloquea('así nos ahorramos la comisión', 'pago_externo');
+  bloquea('arreglemos por fuera de la app', 'pago_externo');
+  bloquea('te paso mi rut', 'datos_bancarios');
+});
+
+test('una lista de precios no se confunde con un teléfono', () => {
+  permite('Cobro 45000, materiales 20000');
+  permite('Mano de obra 30000; materiales 15000');
+  permite('Son 3 árboles, el más alto de 12 metros, en 2 horas');
+});
+
+test('detecta datos enviados por partes en varios mensajes', () => {
+  // Igual que en la captura: "ese" / "es" / "mi" / "rut" en mensajes separados
+  const r = analizarConContexto('rut', ['ese', 'es', 'mi']);
+  assert.equal(r.bloqueado, true);
+  assert.match(r.aviso, /varios mensajes/);
+
+  const digitos = ['2', '1', '3', '4', '4', '4', '5'];
+  assert.equal(analizarConContexto('1', digitos).bloqueado, true);   // el octavo dígito se bloquea
+  assert.equal(analizarConContexto('1', digitos.slice(0, 3)).bloqueado, false);
+});
+
+test('el contexto no bloquea una conversación normal', () => {
+  const anteriores = ['Hola, puedo ir el sábado', 'Llego a las 10', 'Voy con 2 ayudantes'];
+  assert.equal(analizarConContexto('Serían $45.000 en total', anteriores).bloqueado, false);
 });

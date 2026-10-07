@@ -16,6 +16,7 @@ const MOTIVOS = {
   datos_bancarios: 'datos bancarios',
   contacto_externo: 'contacto por otra aplicación',
   enlace: 'enlace',
+  pago_externo: 'acuerdo de pago por fuera de DeliMaster',
 };
 
 // HU-04: chat de una solicitud (Lite y Pro). Los mensajes se envían por la API, que aplica
