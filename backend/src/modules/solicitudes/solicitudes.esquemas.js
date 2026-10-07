@@ -42,3 +42,13 @@ export const esquemaCancelar = z.object({
 export const esquemaListado = z.object({
   estado: z.enum(['creada', 'asignada', 'confirmada', 'pagada', 'finalizada', 'cerrada', 'cancelada', 'en_disputa']).optional(),
 });
+
+export const esquemaReportar = z.object({
+  motivo: z.string().trim().min(10, 'Cuéntanos qué pasó (al menos 10 caracteres)').max(500),
+});
+
+// HU-06: calificación de 1 a 5 estrellas con comentario opcional
+export const esquemaResena = z.object({
+  estrellas: z.number().int('La calificación debe ser un número entero').min(1, 'Mínimo 1 estrella').max(5, 'Máximo 5 estrellas'),
+  comentario: z.string().trim().max(500, 'El comentario no puede superar 500 caracteres').optional(),
+});

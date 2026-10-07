@@ -23,7 +23,7 @@ export function crearApp() {
   app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
-      version: '0.6.0',
+      version: '0.7.0',
       rutas: {
         'GET /api/salud': 'Estado del servicio',
         'POST /api/auth/registro': 'Crear cuenta de cliente o prestador (HU-10)',
@@ -46,6 +46,10 @@ export function crearApp() {
         'POST /api/solicitudes/:id/asignar': 'El cliente elige un prestador',
         'POST /api/solicitudes/:id/responder': 'El prestador acepta (con precio) o rechaza (HU-05)',
         'POST /api/solicitudes/:id/cancelar': 'El cliente cancela antes del pago',
+        'POST /api/solicitudes/:id/finalizar': 'El prestador marca el trabajo como terminado',
+        'POST /api/solicitudes/:id/cerrar': 'El cliente confirma el cierre: el pago pasa a liberado',
+        'POST /api/solicitudes/:id/reportar': 'El cliente reporta un problema (dinero sigue retenido)',
+        'POST /api/solicitudes/:id/resena': 'Calificar un trabajo cerrado (HU-06); recalcula la reputación (HU-07)',
         'GET /api/solicitudes/:id/mensajes': 'Historial del chat (HU-04)',
         'POST /api/solicitudes/:id/mensajes': 'Enviar mensaje con filtro anti-fuga (HU-04)',
         'WebSocket (Socket.io) evento "unirse"': 'Recibir mensajes en tiempo real de una solicitud',

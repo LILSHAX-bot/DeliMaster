@@ -39,7 +39,22 @@ export async function liberarVencidas(db = pool) {
   for (const { id } of rows) {
     await registrarEvento(db, id, 'asignada', 'creada', null, 'El prestador no respondió dentro del plazo');
   }
-  return rows.length;
+
+  // Cierre automático: si el prestador terminó y el cliente no confirma ni reporta un problema
+  // dentro del plazo, el trabajo se cierra y el pago se libera (el dinero no queda retenido para siempre).
+  const vencidas = await db.query(
+    `SELECT id FROM solicitudes
+      WHERE estado = 'finalizada' AND finalizada_en < now() - make_interval(hours => $1)`,
+    [config.plazoCierreHoras]);
+  for (const { id } of vencidas.rows) {
+    await enTransaccion(async (tx) => {
+      const s = await bloquear(tx, id);
+      if (s.estado === 'finalizada') {
+        await aplicarCierre(tx, s, null, `Cierre automático: el cliente no respondió en ${config.plazoCierreHoras} h`);
+      }
+    });
+  }
+  return rows.length + vencidas.rows.length;
 }
 
 // ------------------------------------------------------------------ lectura
@@ -49,6 +64,13 @@ const sqlSolicitud = (where, extra = '') => `
          s.precio_acordado, s.creado_en, s.creado_en_dispositivo, s.asignada_en, s.confirmada_en,
          CASE WHEN s.estado = 'asignada'
               THEN s.asignada_en + make_interval(mins => ${Number(config.plazoRespuestaMin)}) END AS responder_antes_de,
+         s.finalizada_en, s.cerrado_en, s.motivo_disputa,
+         CASE WHEN s.estado = 'finalizada'
+              THEN s.finalizada_en + make_interval(hours => ${Number(config.plazoCierreHoras)}) END AS cierre_automatico_en,
+         -- Estado del dinero en el ledger de garantía (retenido / liberado / transferido)
+         lm.estado AS estado_pago, lm.comision, lm.monto_neto,
+         CASE WHEN r.id IS NULL THEN NULL
+              ELSE json_build_object('estrellas', r.estrellas, 'comentario', r.comentario, 'creado_en', r.creado_en) END AS resena,
          c.slug AS categoria, c.nombre AS categoria_nombre,
          -- Solo nombre: el teléfono y el correo nunca se comparten entre las partes
          json_build_object('id', cu.id, 'nombre', split_part(cu.nombre, ' ', 1)) AS cliente,
@@ -58,6 +80,8 @@ const sqlSolicitud = (where, extra = '') => `
     JOIN categorias c  ON c.id = s.categoria_id
     JOIN usuarios cu   ON cu.id = s.cliente_id
     LEFT JOIN usuarios pu ON pu.id = s.prestador_id
+    LEFT JOIN ledger_movimientos lm ON lm.solicitud_id = s.id
+    LEFT JOIN resenas r ON r.solicitud_id = s.id
   ${where} ${extra}`;
 
 export async function listar(usuario, { estado }) {
@@ -242,6 +266,97 @@ export async function cancelar(usuario, id, { motivo }) {
     }
     await db.query(`UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1`, [id]);
     await registrarEvento(db, id, s.estado, 'cancelada', usuario.id, motivo ?? null);
+  });
+  return obtener(usuario, id);
+}
+
+// ------------------------------------------------------------------ cierre del trabajo
+// Cierre oficial: la solicitud pasa a "cerrada" y el dinero retenido pasa a "liberado" en el ledger,
+// listo para que el equipo lo transfiera al prestador (HU-13). Se usa en el cierre manual y en el automático.
+async function aplicarCierre(db, s, actorId, detalle = null) {
+  await db.query("UPDATE solicitudes SET estado = 'cerrada', cerrado_en = now() WHERE id = $1", [s.id]);
+  await registrarEvento(db, s.id, s.estado, 'cerrada', actorId, detalle);
+
+  const { rows } = await db.query(
+    `UPDATE ledger_movimientos SET estado = 'liberado', liberado_en = now()
+      WHERE solicitud_id = $1 AND estado = 'retenido'
+      RETURNING id, monto_neto`, [s.id]);
+  if (rows[0]) {
+    await db.query(
+      `INSERT INTO ledger_eventos (movimiento_id, estado_anterior, estado_nuevo, monto, actor_id)
+       VALUES ($1, 'retenido', 'liberado', $2, $3)`, [rows[0].id, rows[0].monto_neto, actorId]);
+  }
+  // Solo los trabajos cerrados en la plataforma cuentan para la reputación (HU-07)
+  await db.query('UPDATE prestadores SET trabajos_cerrados = trabajos_cerrados + 1 WHERE usuario_id = $1', [s.prestador_id]);
+}
+
+// El prestador indica que terminó el trabajo (solo después de que el cliente pagó)
+export async function finalizar(usuario, id) {
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.prestador_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (s.estado !== 'pagada') {
+      throw new AppError('Solo puedes marcar como terminado un trabajo ya pagado por el cliente', 409, 'ESTADO_INVALIDO');
+    }
+    await db.query("UPDATE solicitudes SET estado = 'finalizada', finalizada_en = now() WHERE id = $1", [id]);
+    await registrarEvento(db, id, 'pagada', 'finalizada', usuario.id);
+  });
+  return obtener(usuario, id);
+}
+
+// El cliente confirma que el trabajo quedó bien: cierre oficial y liberación del pago
+export async function cerrar(usuario, id) {
+  await liberarVencidas();
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (s.estado !== 'finalizada') {
+      throw new AppError(
+        s.estado === 'cerrada' ? 'Este trabajo ya está cerrado' : 'El prestador aún no marca el trabajo como terminado',
+        409, 'ESTADO_INVALIDO');
+    }
+    await aplicarCierre(db, s, usuario.id);
+  });
+  return obtener(usuario, id);
+}
+
+// El cliente reporta un problema en vez de cerrar: el dinero sigue retenido hasta que el equipo resuelva
+export async function reportar(usuario, id, { motivo }) {
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (!['pagada', 'finalizada'].includes(s.estado)) {
+      throw new AppError('Solo se puede reportar un problema en un trabajo pagado y aún no cerrado', 409, 'ESTADO_INVALIDO');
+    }
+    await db.query("UPDATE solicitudes SET estado = 'en_disputa', motivo_disputa = $2 WHERE id = $1", [id, motivo]);
+    await registrarEvento(db, id, s.estado, 'en_disputa', usuario.id, motivo);
+  });
+  return obtener(usuario, id);
+}
+
+// ------------------------------------------------------------------ HU-06: reseña
+export async function resenar(usuario, id, { estrellas, comentario }) {
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (s.estado !== 'cerrada') {
+      throw new AppError('Solo puedes calificar un trabajo cerrado oficialmente', 409, 'ESTADO_INVALIDO');
+    }
+    try {
+      await db.query(
+        `INSERT INTO resenas (solicitud_id, cliente_id, prestador_id, estrellas, comentario)
+         VALUES ($1, $2, $3, $4, $5)`, [id, usuario.id, s.prestador_id, estrellas, comentario ?? null]);
+    } catch (err) {
+      if (err.code === '23505') throw new AppError('Ya calificaste este trabajo', 409, 'YA_CALIFICADO');
+      throw err;
+    }
+    // HU-07: la reputación se recalcula desde las reseñas reales (no se acumula a mano)
+    await db.query(
+      `UPDATE prestadores p SET
+         calificacion_promedio = r.promedio, total_resenas = r.total
+         FROM (SELECT round(avg(estrellas)::numeric, 2) AS promedio, count(*)::int AS total
+                 FROM resenas WHERE prestador_id = $1) r
+        WHERE p.usuario_id = $1`, [s.prestador_id]);
   });
   return obtener(usuario, id);
 }

@@ -5,6 +5,7 @@ import { AppError } from '../../utils/AppError.js';
 import { pool } from '../../db/pool.js';
 import {
   esquemaInterpretar, esquemaCrear, esquemaAsignar, esquemaResponder, esquemaCancelar, esquemaListado,
+  esquemaReportar, esquemaResena,
 } from './solicitudes.esquemas.js';
 import * as servicio from './solicitudes.servicio.js';
 
@@ -50,4 +51,24 @@ rutasSolicitudes.post('/:id/responder', autorizar('prestador'), validar(esquemaR
 
 rutasSolicitudes.post('/:id/cancelar', autorizar('cliente'), validar(esquemaCancelar), async (req, res) => {
   res.json({ solicitud: await servicio.cancelar(req.usuario, idValido(req), req.body) });
+});
+
+// El prestador marca el trabajo como terminado (solicitud pagada)
+rutasSolicitudes.post('/:id/finalizar', autorizar('prestador'), async (req, res) => {
+  res.json({ solicitud: await servicio.finalizar(req.usuario, idValido(req)) });
+});
+
+// El cliente confirma el cierre: se libera el pago retenido
+rutasSolicitudes.post('/:id/cerrar', autorizar('cliente'), async (req, res) => {
+  res.json({ solicitud: await servicio.cerrar(req.usuario, idValido(req)) });
+});
+
+// El cliente reporta un problema: el dinero sigue retenido para revisión
+rutasSolicitudes.post('/:id/reportar', autorizar('cliente'), validar(esquemaReportar), async (req, res) => {
+  res.json({ solicitud: await servicio.reportar(req.usuario, idValido(req), req.body) });
+});
+
+// HU-06: reseña del trabajo cerrado
+rutasSolicitudes.post('/:id/resena', autorizar('cliente'), validar(esquemaResena), async (req, res) => {
+  res.status(201).json({ solicitud: await servicio.resenar(req.usuario, idValido(req), req.body) });
 });
