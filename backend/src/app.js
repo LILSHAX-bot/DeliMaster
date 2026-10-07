@@ -9,6 +9,7 @@ import { rutasVerificacionPrestador, rutasVerificacionAdmin } from './modules/ve
 import { rutasSolicitudes } from './modules/solicitudes/solicitudes.rutas.js';
 import { rutasMensajes } from './modules/mensajes/mensajes.rutas.js';
 import { rutasPagoSolicitud, rutasWebpay } from './modules/pagos/pagos.rutas.js';
+import { rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas } from './modules/gastos/gastos.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 
 // La app se construye por separado del servidor para poder probarla sin abrir un puerto.
@@ -17,13 +18,15 @@ export function crearApp() {
 
   app.use(helmet());
   app.use(cors());
+  // Las fotos de boletas (HU-09) se aceptan más grandes; esta ruta va antes del lector JSON general
+  app.use('/api/solicitudes/:id/boletas', rutasBoletas);
   app.use(express.json({ limit: '1mb' }));
 
   // Índice de la API: útil al abrir http://localhost:3000 en el navegador
   app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
-      version: '0.7.0',
+      version: '0.8.0',
       rutas: {
         'GET /api/salud': 'Estado del servicio',
         'POST /api/auth/registro': 'Crear cuenta de cliente o prestador (HU-10)',
@@ -55,6 +58,10 @@ export function crearApp() {
         'WebSocket (Socket.io) evento "unirse"': 'Recibir mensajes en tiempo real de una solicitud',
         'POST /api/solicitudes/:id/pago': 'Iniciar pago en garantía con Webpay Plus (HU-03)',
         'GET|POST /api/pagos/webpay/retorno': 'Retorno desde Webpay: confirma el pago y retiene el monto en el ledger',
+        'POST /api/solicitudes/:id/boletas': 'Subir foto de boleta: el OCR propone el total (HU-09)',
+        'GET|POST /api/solicitudes/:id/gastos': 'Gastos del trabajo y ganancia neta (HU-09)',
+        'DELETE /api/gastos/:id': 'Eliminar un gasto',
+        'GET /api/prestadores/yo/finanzas?mes=AAAA-MM': 'Panel contable del mes (HU-09)',
       },
     });
   });
@@ -64,11 +71,15 @@ export function crearApp() {
   app.use('/api/categorias', rutasCategorias);
   app.use('/api/comunas', rutasComunas);
   app.use('/api/prestadores/yo/verificaciones', rutasVerificacionPrestador);
+  app.use('/api/prestadores/yo/finanzas', rutasFinanzas);
   app.use('/api/prestadores', rutasPrestadores);
   app.use('/api/admin/verificaciones', rutasVerificacionAdmin);
   app.use('/api/solicitudes/:id/mensajes', rutasMensajes);
   app.use('/api/solicitudes/:id/pago', rutasPagoSolicitud);
   app.use('/api/pagos/webpay', rutasWebpay);
+  app.use('/api/solicitudes/:id/gastos', rutasGastosTrabajo);
+  app.use('/api/gastos', rutasGastos);
+  app.use('/api/boletas', rutasImagenBoleta);
   app.use('/api/solicitudes', rutasSolicitudes);
 
   app.use(rutaNoEncontrada);
