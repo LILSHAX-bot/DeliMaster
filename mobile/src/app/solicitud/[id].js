@@ -9,6 +9,8 @@ import { Boton } from '../../components/Boton';
 import { Estrellas } from '../../components/Estrellas';
 import { EstadoSolicitud } from '../../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../../components/CuentaRegresiva';
+import { SelectorEstrellas } from '../../components/SelectorEstrellas';
+import { Campo } from '../../components/Campo';
 import { colores, espacio, radio } from '../../theme';
 
 const RESULTADOS = {
@@ -19,7 +21,8 @@ const RESULTADOS = {
 
 const NOMBRE_EVENTO = {
   creada: 'Solicitud publicada', asignada: 'Prestador elegido', confirmada: 'Prestador aceptó',
-  cancelada: 'Solicitud cancelada', pagada: 'Pago realizado', finalizada: 'Trabajo finalizado', cerrada: 'Cierre oficial',
+  cancelada: 'Solicitud cancelada', pagada: 'Pago realizado', finalizada: 'Prestador terminó el trabajo', cerrada: 'Cierre oficial · pago liberado',
+  en_disputa: 'Problema reportado',
 };
 
 // Detalle de una solicitud del cliente: lo que se puede hacer depende del estado
@@ -32,6 +35,10 @@ export default function DetalleSolicitud() {
   const [todasLasComunas, setTodasLasComunas] = useState(false);
   const [accion, setAccion] = useState(null);       // id del botón en curso
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  const [reportando, setReportando] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [estrellas, setEstrellas] = useState(0);
+  const [comentario, setComentario] = useState('');
 
   const cargar = useCallback(async () => {
     try {
@@ -176,6 +183,65 @@ export default function DetalleSolicitud() {
           <Text style={estilos.texto}>
             DeliMaster retiene tu pago. {s.prestador.nombre.split(' ')[0]} lo recibirá cuando el trabajo termine y tú confirmes el cierre.
           </Text>
+        </View>
+      ) : null}
+
+      {/* finalizada: el prestador terminó; el cliente confirma o reporta un problema */}
+      {s.estado === 'finalizada' ? (
+        <View style={[estilos.tarjeta, estilos.esperando, { gap: espacio.s }]}>
+          <Text style={estilos.nombre}>{s.prestador.nombre.split(' ')[0]} marcó el trabajo como terminado</Text>
+          <Text style={estilos.texto}>¿Quedó bien? Al confirmar, se libera el pago de {pesos(s.precio_acordado)} al prestador.</Text>
+          {!reportando ? (
+            <>
+              <Boton titulo="Sí, quedó bien: cerrar y liberar el pago" cargando={accion === 'cerrar'} deshabilitado={Boolean(accion)}
+                onPress={() => ejecutar('cerrar', () => api.post(`/solicitudes/${s.id}/cerrar`, {}))} />
+              <Boton titulo="Tengo un problema" variante="secundario" onPress={() => setReportando(true)} />
+            </>
+          ) : (
+            <>
+              <Campo etiqueta="¿Qué pasó?" value={motivo} onChangeText={setMotivo} multiline maxLength={500}
+                placeholder="Ej.: quedaron ramas sobre el techo" ayuda="Tu pago seguirá retenido mientras el equipo DeliMaster revisa." />
+              <Boton titulo="Enviar reporte" cargando={accion === 'reportar'} deshabilitado={motivo.trim().length < 10 || Boolean(accion)}
+                onPress={() => ejecutar('reportar', () => api.post(`/solicitudes/${s.id}/reportar`, { motivo: motivo.trim() }))} />
+              <Boton titulo="Volver" variante="secundario" onPress={() => setReportando(false)} />
+            </>
+          )}
+          <Text style={estilos.suave}>Si no respondes, se cerrará automáticamente el {fechaCorta(s.cierre_automatico_en)}</Text>
+        </View>
+      ) : null}
+
+      {/* cerrada: trabajo terminado y pago liberado; reseña (HU-06) */}
+      {s.estado === 'cerrada' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada, { gap: espacio.s }]}>
+          <Text style={estilos.nombre}>✔ Trabajo cerrado</Text>
+          <Text style={estilos.texto}>El pago fue liberado a {s.prestador.nombre.split(' ')[0]}. ¡Gracias por usar DeliMaster!</Text>
+          {s.resena ? (
+            <View style={{ marginTop: espacio.s }}>
+              <Text style={estilos.suave}>Tu calificación</Text>
+              <SelectorEstrellas valor={s.resena.estrellas} soloLectura tamano={24} />
+              {s.resena.comentario ? <Text style={estilos.texto}>“{s.resena.comentario}”</Text> : null}
+            </View>
+          ) : (
+            <View style={{ marginTop: espacio.s, gap: espacio.s }}>
+              <Text style={estilos.nombre}>¿Cómo lo hizo {s.prestador.nombre.split(' ')[0]}?</Text>
+              <SelectorEstrellas valor={estrellas} onCambio={setEstrellas} />
+              <Campo etiqueta="Comentario (opcional)" value={comentario} onChangeText={setComentario} multiline maxLength={500}
+                placeholder="Cuéntale a otros clientes cómo fue el trabajo" />
+              <Boton titulo="Enviar calificación" cargando={accion === 'resena'} deshabilitado={!estrellas || Boolean(accion)}
+                onPress={() => ejecutar('resena', () => api.post(`/solicitudes/${s.id}/resena`,
+                  { estrellas, ...(comentario.trim() ? { comentario: comentario.trim() } : {}) }))} />
+              <Text style={estilos.suave}>Tu opinión ayuda a otros clientes y solo se publica tu primer nombre.</Text>
+            </View>
+          )}
+        </View>
+      ) : null}
+
+      {/* en_disputa: el cliente reportó un problema */}
+      {s.estado === 'en_disputa' ? (
+        <View style={[estilos.tarjeta, estilos.esperando]}>
+          <Text style={estilos.nombre}>Reportaste un problema</Text>
+          {s.motivo_disputa ? <Text style={estilos.texto}>“{s.motivo_disputa}”</Text> : null}
+          <Text style={estilos.suave}>El equipo DeliMaster lo revisará. Tu pago sigue retenido mientras tanto.</Text>
         </View>
       ) : null}
 

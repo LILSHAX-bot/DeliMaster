@@ -8,6 +8,7 @@ import { Boton } from '../../components/Boton';
 import { Campo } from '../../components/Campo';
 import { EstadoSolicitud } from '../../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../../components/CuentaRegresiva';
+import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { colores, espacio, radio } from '../../theme';
 
 // Pro: detalle de un trabajo asignado. HU-05: aceptar (con precio) o rechazar dentro del plazo.
@@ -18,6 +19,20 @@ export default function DetalleTrabajo() {
   const [errorPrecio, setErrorPrecio] = useState(null);
   const [error, setError] = useState(null);
   const [accion, setAccion] = useState(null);
+  const [confirmarFin, setConfirmarFin] = useState(false);
+
+  async function finalizar() {
+    setError(null);
+    setAccion('finalizar');
+    try {
+      setS((await api.post(`/solicitudes/${id}/finalizar`, {})).solicitud);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setAccion(null);
+      setConfirmarFin(false);
+    }
+  }
 
   const cargar = useCallback(async () => {
     try {
@@ -115,6 +130,52 @@ export default function DetalleTrabajo() {
             El dinero está retenido en DeliMaster. Haz el trabajo y, cuando el cliente confirme el cierre, se te transferirá
             el monto menos la comisión de la plataforma. Ya pueden compartir datos de contacto en el chat.
           </Text>
+          <View style={{ marginTop: espacio.m, gap: espacio.s }}>
+            {confirmarFin ? (
+              <>
+                <Text style={estilos.texto}>¿Terminaste el trabajo? El cliente podrá confirmar el cierre o reportar un problema; si no responde, se cerrará automáticamente.</Text>
+                <Boton titulo="Sí, lo terminé" onPress={finalizar} cargando={accion === 'finalizar'} />
+                <Boton titulo="Todavía no" variante="secundario" onPress={() => setConfirmarFin(false)} />
+              </>
+            ) : (
+              <Boton titulo="Marcar trabajo como terminado" onPress={() => setConfirmarFin(true)} />
+            )}
+          </View>
+        </View>
+      ) : null}
+
+      {s.estado === 'finalizada' ? (
+        <View style={[estilos.tarjeta, estilos.responder]}>
+          <Text style={estilos.titulo}>Esperando que {s.cliente.nombre} confirme el cierre</Text>
+          <Text style={estilos.texto}>
+            Si no responde, el trabajo se cerrará automáticamente el {fechaCorta(s.cierre_automatico_en)} y se liberará tu pago.
+          </Text>
+        </View>
+      ) : null}
+
+      {s.estado === 'cerrada' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada]}>
+          <Text style={estilos.titulo}>✔ Trabajo cerrado: pago liberado</Text>
+          {s.monto_neto ? (
+            <Text style={estilos.texto}>
+              Recibirás {pesos(s.monto_neto)} por transferencia ({pesos(s.precio_acordado)} menos {pesos(s.comision)} de comisión).
+            </Text>
+          ) : null}
+          {s.resena ? (
+            <View style={{ marginTop: espacio.m }}>
+              <Text style={estilos.suave}>Calificación de {s.cliente.nombre}</Text>
+              <SelectorEstrellas valor={s.resena.estrellas} soloLectura tamano={24} />
+              {s.resena.comentario ? <Text style={estilos.texto}>“{s.resena.comentario}”</Text> : null}
+            </View>
+          ) : <Text style={[estilos.suave, { marginTop: espacio.s }]}>{s.cliente.nombre} aún no deja su calificación.</Text>}
+        </View>
+      ) : null}
+
+      {s.estado === 'en_disputa' ? (
+        <View style={[estilos.tarjeta, estilos.responder]}>
+          <Text style={estilos.titulo}>{s.cliente.nombre} reportó un problema</Text>
+          {s.motivo_disputa ? <Text style={estilos.texto}>“{s.motivo_disputa}”</Text> : null}
+          <Text style={estilos.suave}>El equipo DeliMaster revisará el caso. El pago sigue retenido mientras tanto.</Text>
         </View>
       ) : null}
 

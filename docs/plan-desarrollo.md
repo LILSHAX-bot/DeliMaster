@@ -24,7 +24,8 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 ## Sprint 4 · Confianza (semanas 9–10) — OE4
 - [x] HU-03 Integración Webpay Plus (ambiente de integración) + ledger "retenido" — probado con pago real de integración
 - [x] HU-05 Asignación y respuesta del prestador con plazo (backend + pantallas)
-- [ ] HU-06 Cierre y reseñas
+- [x] Cierre del trabajo: finalizar, confirmar (ledger liberado), cierre automático a las 72 h y reporte de problemas
+- [x] HU-06 / HU-07 Reseñas solo de trabajos cerrados; reputación recalculada desde las reseñas reales
 
 ## Sprint 5 · Retención y seguridad (semanas 11–12) — OE4, OE5
 - [ ] HU-09 Panel contable con OCR (Google Cloud Vision) y respaldo manual
@@ -47,6 +48,8 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Comunas validadas contra las 21 de Ñuble | Datos consistentes para filtrar ("chillan" = "Chillán"). |
 | Mensajes por REST y avisos por Socket.io | La API valida y filtra cada mensaje; el socket solo entrega en tiempo real. Así no hay dos caminos para enviar que mantener seguros. |
 | Mensajes bloqueados se guardan pero no se entregan | Sirven para medir la tasa de fuga (KPI) y quien escribe entiende por qué no se envió. |
+| Cierre automático a las 72 h | El dinero no puede quedar retenido para siempre si el cliente no responde; protege al prestador. |
+| Reputación recalculada desde la tabla de reseñas | Evita errores acumulados; el promedio siempre corresponde a reseñas reales. |
 | Pasarela de pago intercambiable (pasarela.js) | Las pruebas automáticas simulan a Transbank; el resto del código no depende del SDK. |
 | El monto del pago lo fija el servidor y se valida al confirmar | Evita que una app alterada pague menos; la confirmación debe coincidir en monto y orden de compra. |
 | URL de retorno según el host de la petición | Funciona en cualquier red (casa, punto de acceso del celular) sin configurar nada. |
