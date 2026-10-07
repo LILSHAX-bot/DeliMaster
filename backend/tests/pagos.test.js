@@ -151,6 +151,18 @@ describe('HU-03 · Pago en garantía con Webpay', { skip: !hayBaseDeDatos && mot
     assert.equal((await consultar('SELECT 1 FROM ledger_movimientos WHERE solicitud_id = $1')).length, 0);
   });
 
+  test('al reintentar el pago, el intento abandonado queda anulado', async () => {
+    const primero = tokenDe(await iniciar());
+    await iniciar();
+    const pagos = await consultar('SELECT token_webpay, estado FROM pagos WHERE solicitud_id = $1 ORDER BY creado_en');
+    assert.deepEqual(pagos.map((p) => p.estado), ['anulado', 'iniciado']);
+    // si el primer intento volviera desde Webpay, no se confirma
+    simulada.respuesta = aprobado();
+    const tarde = await request(app).post('/api/pagos/webpay/retorno').type('form').send({ token_ws: primero });
+    assert.match(tarde.headers.location, /pago=rechazado/);
+    assert.equal((await consultar('SELECT 1 FROM ledger_movimientos WHERE solicitud_id = $1')).length, 0);
+  });
+
   test('una solicitud pagada ya no se puede cancelar ni volver a pagar', async () => {
     const token = tokenDe(await iniciar());
     simulada.respuesta = aprobado();

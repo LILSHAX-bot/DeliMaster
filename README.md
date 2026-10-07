@@ -33,6 +33,17 @@ npm.cmd run dev             # API en http://localhost:3000
 npm.cmd test                # pruebas automáticas
 ```
 
+## Pagos de prueba (Webpay, ambiente de integración)
+
+No se mueve dinero real. Datos de prueba publicados por Transbank:
+
+| Dato | Valor |
+|---|---|
+| Tarjeta de crédito Visa | `4051 8856 0044 6623` · CVV `123` · cualquier fecha futura |
+| Autenticación del banco de prueba | RUT `11.111.111-1` · clave `123` → elegir "Aceptar" (o "Rechazar" para probar un rechazo) |
+
+Fuente: https://www.transbankdevelopers.cl/documentacion/como_empezar#tarjetas-de-prueba
+
 ## Puesta en marcha de la app
 
 Ver [mobile/README.md](mobile/README.md).

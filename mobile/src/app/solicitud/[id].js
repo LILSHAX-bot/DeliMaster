@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api, consulta } from '../../lib/api';
+import { pagarConWebpay } from '../../lib/pago';
 import { pesos, fechaCorta, hora } from '../../lib/formato';
 import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
@@ -10,6 +11,12 @@ import { EstadoSolicitud } from '../../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { colores, espacio, radio } from '../../theme';
 
+const RESULTADOS = {
+  aprobado: { texto: '✔ Pago aprobado. Tu dinero quedó protegido.', fondo: '#F0FDF4', borde: '#BBF7D0', color: '#166534' },
+  rechazado: { texto: 'El pago fue rechazado. Puedes intentarlo de nuevo con otro medio de pago.', fondo: '#FEE2E2', borde: '#FCA5A5', color: '#991B1B' },
+  cancelado: { texto: 'Cancelaste el pago en Webpay. Puedes intentarlo de nuevo cuando quieras.', fondo: '#FFFBEB', borde: '#FDE68A', color: '#92400E' },
+};
+
 const NOMBRE_EVENTO = {
   creada: 'Solicitud publicada', asignada: 'Prestador elegido', confirmada: 'Prestador aceptó',
   cancelada: 'Solicitud cancelada', pagada: 'Pago realizado', finalizada: 'Trabajo finalizado', cerrada: 'Cierre oficial',
@@ -17,7 +24,8 @@ const NOMBRE_EVENTO = {
 
 // Detalle de una solicitud del cliente: lo que se puede hacer depende del estado
 export default function DetalleSolicitud() {
-  const { id } = useLocalSearchParams();
+  const { id, pago: resultadoPagoUrl } = useLocalSearchParams();
+  const [resultadoPago, setResultadoPago] = useState(resultadoPagoUrl ?? null);
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
   const [candidatos, setCandidatos] = useState(null);
@@ -127,13 +135,47 @@ export default function DetalleSolicitud() {
         </View>
       ) : null}
 
-      {/* confirmada: lista para pagar (Sprint 4) */}
+      {/* Resultado al volver de Webpay */}
+      {resultadoPago && RESULTADOS[resultadoPago] && !(resultadoPago === 'aprobado' && s.estado !== 'pagada') ? (
+        <View style={[estilos.tarjeta, { backgroundColor: RESULTADOS[resultadoPago].fondo, borderColor: RESULTADOS[resultadoPago].borde }]}>
+          <Text style={[estilos.texto, { color: RESULTADOS[resultadoPago].color, fontWeight: '700' }]}>
+            {RESULTADOS[resultadoPago].texto}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* confirmada: pagar con Webpay (HU-03) */}
       {s.estado === 'confirmada' ? (
         <View style={[estilos.tarjeta, estilos.confirmada]}>
           <Text style={estilos.nombre}>{s.prestador.nombre} aceptó el trabajo</Text>
           <Text style={estilos.precio}>{pesos(s.precio_acordado)}</Text>
-          <Boton titulo="Pagar con Webpay (próximamente)" deshabilitado onPress={() => {}} />
-          <Text style={estilos.suave}>Tu pago quedará retenido hasta que confirmes que el trabajo terminó.</Text>
+          <Boton titulo={`Pagar ${pesos(s.precio_acordado)} con Webpay`} cargando={accion === 'pagar'} deshabilitado={Boolean(accion)}
+            onPress={async () => {
+              setError(null);
+              setAccion('pagar');
+              try {
+                const r = await pagarConWebpay(s.id);   // en web la página se va a Webpay y no vuelve aquí
+                if (r) { setResultadoPago(r); await cargar(); }
+              } catch (e) {
+                setError(e.message);
+              } finally {
+                setAccion(null);
+              }
+            }} />
+          <Text style={estilos.suave}>
+            🔒 Tu pago queda retenido por DeliMaster y solo se libera al prestador cuando confirmes que el trabajo terminó.
+          </Text>
+        </View>
+      ) : null}
+
+      {/* pagada: dinero retenido en garantía */}
+      {s.estado === 'pagada' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada]}>
+          <Text style={estilos.nombre}>🔒 Pago protegido</Text>
+          <Text style={estilos.precio}>{pesos(s.precio_acordado)}</Text>
+          <Text style={estilos.texto}>
+            DeliMaster retiene tu pago. {s.prestador.nombre.split(' ')[0]} lo recibirá cuando el trabajo termine y tú confirmes el cierre.
+          </Text>
         </View>
       ) : null}
 

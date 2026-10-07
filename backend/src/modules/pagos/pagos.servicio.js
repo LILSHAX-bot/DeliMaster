@@ -45,10 +45,17 @@ export async function iniciar(usuario, solicitudId, { volverA, urlApi }) {
     ordenCompra, sesion: s.id, monto, urlRetorno: `${urlApi}/pagos/webpay/retorno`,
   });
 
-  await pool.query(
-    `INSERT INTO pagos (solicitud_id, orden_compra, token_webpay, monto, respuesta)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [s.id, ordenCompra, token, monto, { url_webpay: url, volver_a: volverA }]);
+  await enTransaccion(async (db) => {
+    // Un intento anterior que el cliente abandonó queda anulado. Es seguro: Webpay revierte
+    // solo cualquier transacción que el comercio no confirme (commit).
+    await db.query(
+      `UPDATE pagos SET estado = 'anulado', respuesta = respuesta || '{"motivo": "reemplazado_por_nuevo_intento"}'::jsonb
+        WHERE solicitud_id = $1 AND estado = 'iniciado'`, [s.id]);
+    await db.query(
+      `INSERT INTO pagos (solicitud_id, orden_compra, token_webpay, monto, respuesta)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [s.id, ordenCompra, token, monto, { url_webpay: url, volver_a: volverA }]);
+  });
 
   return { url_pago: `${urlApi}/pagos/webpay/ir/${encodeURIComponent(token)}`, monto };
 }

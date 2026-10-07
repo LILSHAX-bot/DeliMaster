@@ -22,7 +22,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] HU-12 Cola local sin conexión (expo-sqlite + expo-network)
 
 ## Sprint 4 · Confianza (semanas 9–10) — OE4
-- [ ] HU-03 Integración Webpay Plus (ambiente de integración) + ledger
+- [x] HU-03 Integración Webpay Plus (ambiente de integración) + ledger "retenido" — probado con pago real de integración
 - [x] HU-05 Asignación y respuesta del prestador con plazo (backend + pantallas)
 - [ ] HU-06 Cierre y reseñas
 
@@ -47,6 +47,9 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Comunas validadas contra las 21 de Ñuble | Datos consistentes para filtrar ("chillan" = "Chillán"). |
 | Mensajes por REST y avisos por Socket.io | La API valida y filtra cada mensaje; el socket solo entrega en tiempo real. Así no hay dos caminos para enviar que mantener seguros. |
 | Mensajes bloqueados se guardan pero no se entregan | Sirven para medir la tasa de fuga (KPI) y quien escribe entiende por qué no se envió. |
+| Pasarela de pago intercambiable (pasarela.js) | Las pruebas automáticas simulan a Transbank; el resto del código no depende del SDK. |
+| El monto del pago lo fija el servidor y se valida al confirmar | Evita que una app alterada pague menos; la confirmación debe coincidir en monto y orden de compra. |
+| URL de retorno según el host de la petición | Funciona en cualquier red (casa, punto de acceso del celular) sin configurar nada. |
 | expo-network en vez de NetInfo (HU-12) | Módulo oficial de Expo con la misma función y soporte web; el informe técnico debe mencionarlo así. |
 | Cola en SQLite (celular) y localStorage (web) | expo-sqlite en web es experimental y exige cabeceras especiales; Metro elige el archivo por plataforma. |
 | Caché de Metro separada por variante (metro.config.js) | Lite y Pro pueden correr a la vez sin que una entregue la configuración de la otra. |

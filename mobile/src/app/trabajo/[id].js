@@ -108,6 +108,16 @@ export default function DetalleTrabajo() {
         </View>
       ) : null}
 
+      {s.estado === 'pagada' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada]}>
+          <Text style={estilos.titulo}>🔒 {s.cliente.nombre} pagó {pesos(s.precio_acordado)}</Text>
+          <Text style={estilos.texto}>
+            El dinero está retenido en DeliMaster. Haz el trabajo y, cuando el cliente confirme el cierre, se te transferirá
+            el monto menos la comisión de la plataforma. Ya pueden compartir datos de contacto en el chat.
+          </Text>
+        </View>
+      ) : null}
+
       {s.estado === 'cancelada' ? (
         <View style={estilos.tarjeta}><Text style={estilos.texto}>El cliente canceló esta solicitud.</Text></View>
       ) : null}
