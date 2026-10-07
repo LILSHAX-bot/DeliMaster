@@ -50,6 +50,11 @@ function Navegacion() {
         <Stack.Screen name="solicitudes" options={{ title: 'Mis solicitudes' }} />
         <Stack.Screen name="solicitud/[id]" options={{ title: 'Mi solicitud' }} />
       </Stack.Protected>
+
+      {/* Compartido por ambas apps: chat de una solicitud (HU-04) */}
+      <Stack.Protected guard={conSesion}>
+        <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
+      </Stack.Protected>
     </Stack>
   );
 }

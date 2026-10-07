@@ -68,6 +68,11 @@ export default function DetalleTrabajo() {
 
       <Aviso mensaje={error} />
 
+      {/* HU-04: chat con el cliente (por ejemplo, para aclarar el trabajo antes de dar un precio) */}
+      <View style={{ marginBottom: espacio.m }}>
+        <Boton titulo={`💬 Chat con ${s.cliente.nombre}`} variante="secundario" onPress={() => router.push(`/chat/${s.id}`)} />
+      </View>
+
       {s.estado === 'asignada' ? (
         <View style={[estilos.tarjeta, estilos.responder]}>
           <Text style={estilos.titulo}>{s.cliente.nombre} te eligió para este trabajo</Text>

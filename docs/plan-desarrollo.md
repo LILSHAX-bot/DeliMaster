@@ -17,7 +17,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] DeliMaster Pro (variante del mismo proyecto): panel, ficha y verificación del prestador
 
 ## Sprint 3 · Comunicación (semanas 7–8) — OE3
-- [ ] HU-04 Chat en tiempo real (Socket.io) con filtro anti-fuga
+- [x] HU-04 Chat en tiempo real (Socket.io) con filtro anti-fuga
 - [x] HU-08 Solicitud en lenguaje natural (backend + pantallas en Lite)
 - [ ] HU-12 Cola local sin conexión (expo-sqlite + NetInfo)
 
@@ -45,4 +45,6 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Express 5 | Captura los errores de funciones `async` (Express 4 dejaba la petición colgada). |
 | Orden del catálogo por promedio bayesiano | Una reseña de 5★ no supera a 40 de 4,8★; los prestadores nuevos parten con 4,0 y tienen visibilidad inicial. |
 | Comunas validadas contra las 21 de Ñuble | Datos consistentes para filtrar ("chillan" = "Chillán"). |
+| Mensajes por REST y avisos por Socket.io | La API valida y filtra cada mensaje; el socket solo entrega en tiempo real. Así no hay dos caminos para enviar que mantener seguros. |
+| Mensajes bloqueados se guardan pero no se entregan | Sirven para medir la tasa de fuga (KPI) y quien escribe entiende por qué no se envió. |
 | Caché de Metro separada por variante (metro.config.js) | Lite y Pro pueden correr a la vez sin que una entregue la configuración de la otra. |

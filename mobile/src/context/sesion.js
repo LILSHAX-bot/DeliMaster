@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, usarToken, ApiError } from '../lib/api';
 import { guardarToken, leerToken, borrarToken } from '../lib/almacen';
 import { ROL_APP, ES_PRO } from '../lib/variante';
+import { desconectarSocket } from '../lib/socket';
 
 // Cada app atiende un solo rol: un cliente usa Lite y un prestador usa Pro.
 function verificarRol(usuario) {
@@ -60,6 +61,7 @@ export function SesionProvider({ children }) {
   );
 
   const cerrarSesion = useCallback(async () => {
+    desconectarSocket();
     usarToken(null);
     await borrarToken();
     setUsuario(null);

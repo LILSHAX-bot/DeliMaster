@@ -137,6 +137,14 @@ export default function DetalleSolicitud() {
         </View>
       ) : null}
 
+      {/* HU-04: chat con el prestador asignado */}
+      {s.prestador ? (
+        <View style={{ marginBottom: espacio.m }}>
+          <Boton titulo={`💬 Chat con ${s.prestador.nombre.split(' ')[0]}`} variante="secundario"
+            onPress={() => router.push(`/chat/${s.id}`)} />
+        </View>
+      ) : null}
+
       {cancelable ? (
         confirmarCancelar ? (
           <View style={[estilos.tarjeta, { gap: espacio.s }]}>

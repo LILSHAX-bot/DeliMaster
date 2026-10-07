@@ -14,6 +14,9 @@ let tokenActual = null;
 export function usarToken(token) {
   tokenActual = token;
 }
+export function obtenerToken() {
+  return tokenActual;
+}
 
 async function solicitud(metodo, ruta, cuerpo) {
   let res;

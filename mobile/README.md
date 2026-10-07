@@ -22,6 +22,7 @@ Cada app acepta solo su tipo de cuenta: si un cliente entra a Pro (o un prestado
 | Pro | `/ficha` | Editar servicios, comunas y descripción | — |
 | Pro | `/verificaciones` | Solicitar verificación SEC/SAG y ver su estado | HU-11 |
 | Pro | `/recibidas`, `/trabajo/[id]` | Solicitudes asignadas con cuenta regresiva; aceptar con precio o rechazar | HU-05 |
+| Ambas | `/chat/[id]` | Chat en tiempo real con filtro anti-fuga | HU-04 |
 
 ## Mostrar la app (iPhone o Android, sin instalar nada)
 Con el backend corriendo y el computador y los celulares en la misma Wi-Fi:
