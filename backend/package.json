@@ -24,6 +24,7 @@
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.13.1",
     "socket.io": "^4.8.4",
+    "transbank-sdk": "^6.1.1",
     "zod": "^4.6.5"
   },
   "devDependencies": {

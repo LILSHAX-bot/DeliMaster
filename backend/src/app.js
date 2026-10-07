@@ -8,6 +8,7 @@ import { rutasPrestadores } from './modules/prestadores/prestadores.rutas.js';
 import { rutasVerificacionPrestador, rutasVerificacionAdmin } from './modules/verificaciones/verificaciones.rutas.js';
 import { rutasSolicitudes } from './modules/solicitudes/solicitudes.rutas.js';
 import { rutasMensajes } from './modules/mensajes/mensajes.rutas.js';
+import { rutasPagoSolicitud, rutasWebpay } from './modules/pagos/pagos.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 
 // La app se construye por separado del servidor para poder probarla sin abrir un puerto.
@@ -22,7 +23,7 @@ export function crearApp() {
   app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
-      version: '0.5.0',
+      version: '0.6.0',
       rutas: {
         'GET /api/salud': 'Estado del servicio',
         'POST /api/auth/registro': 'Crear cuenta de cliente o prestador (HU-10)',
@@ -48,6 +49,8 @@ export function crearApp() {
         'GET /api/solicitudes/:id/mensajes': 'Historial del chat (HU-04)',
         'POST /api/solicitudes/:id/mensajes': 'Enviar mensaje con filtro anti-fuga (HU-04)',
         'WebSocket (Socket.io) evento "unirse"': 'Recibir mensajes en tiempo real de una solicitud',
+        'POST /api/solicitudes/:id/pago': 'Iniciar pago en garantía con Webpay Plus (HU-03)',
+        'GET|POST /api/pagos/webpay/retorno': 'Retorno desde Webpay: confirma el pago y retiene el monto en el ledger',
       },
     });
   });
@@ -60,6 +63,8 @@ export function crearApp() {
   app.use('/api/prestadores', rutasPrestadores);
   app.use('/api/admin/verificaciones', rutasVerificacionAdmin);
   app.use('/api/solicitudes/:id/mensajes', rutasMensajes);
+  app.use('/api/solicitudes/:id/pago', rutasPagoSolicitud);
+  app.use('/api/pagos/webpay', rutasWebpay);
   app.use('/api/solicitudes', rutasSolicitudes);
 
   app.use(rutaNoEncontrada);
