@@ -41,6 +41,7 @@ function Navegacion() {
         <Stack.Screen name="verificaciones" options={{ title: 'Verificaciones' }} />
         <Stack.Screen name="recibidas" options={{ title: 'Solicitudes recibidas' }} />
         <Stack.Screen name="trabajo/[id]" options={{ title: 'Detalle del trabajo' }} />
+        <Stack.Screen name="finanzas" options={{ title: 'Mis finanzas' }} />
       </Stack.Protected>
 
       {/* DeliMaster Lite (cliente): catálogo (HU-01) y perfil del prestador (HU-02) */}

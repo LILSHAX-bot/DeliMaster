@@ -46,6 +46,7 @@ export const api = {
   post: (ruta, cuerpo) => solicitud('POST', ruta, cuerpo),
   put: (ruta, cuerpo) => solicitud('PUT', ruta, cuerpo),
   patch: (ruta, cuerpo) => solicitud('PATCH', ruta, cuerpo),
+  delete: (ruta) => solicitud('DELETE', ruta),
 };
 
 // Arma "?categoria=x&comuna=y" omitiendo valores vacíos

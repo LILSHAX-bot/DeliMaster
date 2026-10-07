@@ -9,6 +9,7 @@ import { Campo } from '../../components/Campo';
 import { EstadoSolicitud } from '../../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
+import { GastosDelTrabajo } from '../../components/GastosDelTrabajo';
 import { colores, espacio, radio } from '../../theme';
 
 // Pro: detalle de un trabajo asignado. HU-05: aceptar (con precio) o rechazar dentro del plazo.
@@ -177,6 +178,11 @@ export default function DetalleTrabajo() {
           {s.motivo_disputa ? <Text style={estilos.texto}>“{s.motivo_disputa}”</Text> : null}
           <Text style={estilos.suave}>El equipo DeliMaster revisará el caso. El pago sigue retenido mientras tanto.</Text>
         </View>
+      ) : null}
+
+      {/* HU-09: panel contable del trabajo (desde que el prestador aceptó) */}
+      {['confirmada', 'pagada', 'finalizada', 'cerrada', 'en_disputa'].includes(s.estado) ? (
+        <GastosDelTrabajo solicitudId={s.id} />
       ) : null}
 
       {s.estado === 'cancelada' ? (

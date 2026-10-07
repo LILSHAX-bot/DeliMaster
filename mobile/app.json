@@ -27,7 +27,14 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "DeliMaster usa la cámara para fotografiar tus boletas de materiales y calcular tu ganancia.",
+          "photosPermission": "DeliMaster accede a tus fotos para que subas boletas de materiales."
+        }
+      ]
     ]
   }
 }

@@ -28,7 +28,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] HU-06 / HU-07 Reseñas solo de trabajos cerrados; reputación recalculada desde las reseñas reales
 
 ## Sprint 5 · Retención y seguridad (semanas 11–12) — OE4, OE5
-- [ ] HU-09 Panel contable con OCR (Google Cloud Vision) y respaldo manual
+- [x] HU-09 Panel contable con OCR (Google Cloud Vision o Tesseract local) y respaldo manual — probado con boleta real
 - [ ] HU-13 / HU-14 Panel Web de Administración
 - [ ] Análisis OWASP y corrección de vulnerabilidades
 
@@ -56,3 +56,6 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | expo-network en vez de NetInfo (HU-12) | Módulo oficial de Expo con la misma función y soporte web; el informe técnico debe mencionarlo así. |
 | Cola en SQLite (celular) y localStorage (web) | expo-sqlite en web es experimental y exige cabeceras especiales; Metro elige el archivo por plataforma. |
 | Caché de Metro separada por variante (metro.config.js) | Lite y Pro pueden correr a la vez sin que una entregue la configuración de la otra. |
+| OCR intercambiable: Google Cloud Vision o Tesseract local | Vision exige cuenta con tarjeta; Tesseract funciona sin costo ni internet. Basta con definir GOOGLE_VISION_API_KEY para cambiar. |
+| El OCR solo propone el total; el prestador confirma | Ningún lector es perfecto; se guarda si el monto vino de la boleta o se ingresó a mano. |
+| Fotos de boletas con enlace firmado que vence en 1 hora | La foto no queda pública aunque alguien copie el enlace; no requiere enviar el token en la etiqueta de imagen. |

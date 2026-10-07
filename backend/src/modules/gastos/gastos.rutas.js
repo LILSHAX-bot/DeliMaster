@@ -62,6 +62,8 @@ rutasImagenBoleta.get('/:id/imagen', async (req, res) => {
     throw new AppError('Enlace vencido o inválido', 403, 'ENLACE_INVALIDO');
   }
   const { buffer, mime } = await servicio.imagenDeBoleta(boletaId);
+  // La app (otro origen en web) muestra la foto con <Image>; la firma ya limita el acceso
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   res.set('Cache-Control', 'private, max-age=3600').type(mime).send(buffer);
 });
 

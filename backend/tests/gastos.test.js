@@ -115,9 +115,10 @@ describe('HU-09 · Panel contable del prestador', { skip: !hayBaseDeDatos && mot
     const ok = await request(app).get(ruta);
     assert.equal(ok.status, 200);
     assert.equal(ok.headers['content-type'], 'image/jpeg');
+    assert.equal(ok.headers['cross-origin-resource-policy'], 'cross-origin'); // la app web la carga desde otro origen
     const sinFirma = await request(app).get(new URL(body.imagen_url).pathname);
     assert.equal(sinFirma.status, 403);
-    const alterada = await request(app).get(ruta.replace(/firma=./, 'firma=0'));
+    const alterada = await request(app).get(ruta.replace(/firma=(.)/, (_, c) => `firma=${c === '0' ? '1' : '0'}`));
     assert.equal(alterada.status, 403);
   });
 

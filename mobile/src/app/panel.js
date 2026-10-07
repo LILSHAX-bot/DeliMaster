@@ -131,6 +131,15 @@ export default function Panel() {
         </View>
       ) : null}
 
+      {/* HU-09: acceso al panel contable */}
+      <Pressable style={[estilos.tarjeta, estilos.fila]} onPress={() => router.push('/finanzas')} accessibilityRole="button">
+        <View style={{ flex: 1 }}>
+          <Text style={estilos.tarjetaTitulo}>💰 Mis finanzas</Text>
+          <Text style={estilos.suave}>Ingresos, gastos en materiales y tu ganancia neta del mes.</Text>
+        </View>
+        <Text style={estilos.enlace}>Ver →</Text>
+      </Pressable>
+
       <View style={estilos.tarjeta}>
         <Text style={estilos.tarjetaTitulo}>Mi reputación</Text>
         <View style={[estilos.fila, { marginTop: espacio.s }]}>
