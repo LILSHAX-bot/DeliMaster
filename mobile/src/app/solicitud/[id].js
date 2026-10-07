@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { api, consulta } from '../../lib/api';
+import { pesos, fechaCorta, hora } from '../../lib/formato';
+import { Aviso } from '../../components/Aviso';
+import { Boton } from '../../components/Boton';
+import { Estrellas } from '../../components/Estrellas';
+import { EstadoSolicitud } from '../../components/EstadoSolicitud';
+import { CuentaRegresiva } from '../../components/CuentaRegresiva';
+import { colores, espacio, radio } from '../../theme';
+
+const NOMBRE_EVENTO = {
+  creada: 'Solicitud publicada', asignada: 'Prestador elegido', confirmada: 'Prestador aceptó',
+  cancelada: 'Solicitud cancelada', pagada: 'Pago realizado', finalizada: 'Trabajo finalizado', cerrada: 'Cierre oficial',
+};
+
+// Detalle de una solicitud del cliente: lo que se puede hacer depende del estado
+export default function DetalleSolicitud() {
+  const { id } = useLocalSearchParams();
+  const [s, setS] = useState(null);
+  const [error, setError] = useState(null);
+  const [candidatos, setCandidatos] = useState(null);
+  const [todasLasComunas, setTodasLasComunas] = useState(false);
+  const [accion, setAccion] = useState(null);       // id del botón en curso
+  const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+
+  const cargar = useCallback(async () => {
+    try {
+      setS((await api.get(`/solicitudes/${id}`)).solicitud);
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [id]);
+
+  useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
+
+  // Mientras espera la respuesta del prestador, se revisa cada 10 segundos
+  useEffect(() => {
+    if (s?.estado !== 'asignada') return undefined;
+    const t = setInterval(cargar, 10000);
+    return () => clearInterval(t);
+  }, [s?.estado, cargar]);
+
+  // Prestadores disponibles para elegir (solo en estado "creada")
+  useEffect(() => {
+    if (s?.estado !== 'creada') return;
+    setCandidatos(null);
+    api.get(`/prestadores${consulta({ categoria: s.categoria, comuna: todasLasComunas ? null : s.comuna, limite: 20 })}`)
+      .then((r) => setCandidatos(r.prestadores))
+      .catch((e) => setError(e.message));
+  }, [s?.estado, s?.categoria, s?.comuna, todasLasComunas]);
+
+  async function ejecutar(nombre, fn) {
+    setError(null);
+    setAccion(nombre);
+    try {
+      setS((await fn()).solicitud);
+    } catch (e) {
+      setError(e.message);
+      await cargar();
+    } finally {
+      setAccion(null);
+      setConfirmarCancelar(false);
+    }
+  }
+
+  if (!s) {
+    return error ? <View style={estilos.contenido}><Aviso mensaje={error} /></View>
+      : <ActivityIndicator color={colores.primario} style={{ marginTop: espacio.xl }} />;
+  }
+
+  const cancelable = ['creada', 'asignada', 'confirmada'].includes(s.estado);
+
+  return (
+    <ScrollView contentContainerStyle={estilos.contenido}>
+      <View style={estilos.tarjeta}>
+        <View style={estilos.fila}>
+          <Text style={estilos.categoria}>{s.categoria_nombre}</Text>
+          <EstadoSolicitud estado={s.estado} />
+        </View>
+        <Text style={estilos.descripcion}>“{s.descripcion}”</Text>
+        <Text style={estilos.suave}>📍 {s.comuna} · {fechaCorta(s.creado_en)}</Text>
+      </View>
+
+      <Aviso mensaje={error} />
+
+      {/* creada: elegir prestador */}
+      {s.estado === 'creada' ? (
+        <View>
+          <Text style={estilos.subtitulo}>Elige quién lo hará</Text>
+          {!candidatos ? <ActivityIndicator color={colores.primario} /> : candidatos.length ? candidatos.map((p) => (
+            <View key={p.id} style={[estilos.tarjeta, estilos.fila]}>
+              <Pressable style={{ flex: 1 }} onPress={() => router.push(`/prestador/${p.id}`)} accessibilityRole="button">
+                <Text style={estilos.nombre}>{p.nombre}</Text>
+                <Estrellas promedio={p.calificacion_promedio} total={p.total_resenas} />
+                <Text style={estilos.suave} numberOfLines={1}>{p.comunas_atendidas.join(', ')}</Text>
+              </Pressable>
+              <View style={{ width: 96 }}>
+                <Boton titulo="Elegir" cargando={accion === p.id} deshabilitado={Boolean(accion)}
+                  onPress={() => ejecutar(p.id, () => api.post(`/solicitudes/${s.id}/asignar`, { prestador_id: p.id }))} />
+              </View>
+            </View>
+          )) : (
+            <View style={estilos.tarjeta}>
+              <Text style={estilos.texto}>
+                {todasLasComunas ? 'No hay prestadores disponibles para este servicio por ahora.'
+                  : `No hay prestadores disponibles en ${s.comuna}.`}
+              </Text>
+            </View>
+          )}
+          {!todasLasComunas ? (
+            <Text style={estilos.enlace} onPress={() => setTodasLasComunas(true)}>Ver prestadores de otras comunas</Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* asignada: esperando respuesta */}
+      {s.estado === 'asignada' ? (
+        <View style={[estilos.tarjeta, estilos.esperando]}>
+          <Text style={estilos.nombre}>Esperando que {s.prestador.nombre} responda</Text>
+          <Text style={estilos.texto}>
+            Tiene hasta las {hora(s.responder_antes_de)} para aceptar. Quedan{' '}
+            <CuentaRegresiva hasta={s.responder_antes_de} alVencer={cargar} />
+          </Text>
+          <Text style={estilos.suave}>Si no responde a tiempo, podrás elegir a otro prestador.</Text>
+        </View>
+      ) : null}
+
+      {/* confirmada: lista para pagar (Sprint 4) */}
+      {s.estado === 'confirmada' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada]}>
+          <Text style={estilos.nombre}>{s.prestador.nombre} aceptó el trabajo</Text>
+          <Text style={estilos.precio}>{pesos(s.precio_acordado)}</Text>
+          <Boton titulo="Pagar con Webpay (próximamente)" deshabilitado onPress={() => {}} />
+          <Text style={estilos.suave}>Tu pago quedará retenido hasta que confirmes que el trabajo terminó.</Text>
+        </View>
+      ) : null}
+
+      {cancelable ? (
+        confirmarCancelar ? (
+          <View style={[estilos.tarjeta, { gap: espacio.s }]}>
+            <Text style={estilos.texto}>¿Seguro que quieres cancelar esta solicitud?</Text>
+            <Boton titulo="Sí, cancelar" cargando={accion === 'cancelar'}
+              onPress={() => ejecutar('cancelar', () => api.post(`/solicitudes/${s.id}/cancelar`, {}))} />
+            <Boton titulo="No, volver" variante="secundario" onPress={() => setConfirmarCancelar(false)} />
+          </View>
+        ) : (
+          <Text style={[estilos.enlace, { color: colores.error }]} onPress={() => setConfirmarCancelar(true)}>
+            Cancelar solicitud
+          </Text>
+        )
+      ) : null}
+
+      <Text style={estilos.subtitulo}>Historial</Text>
+      <View style={estilos.tarjeta}>
+        {s.eventos.map((e, i) => (
+          <View key={i} style={estilos.evento}>
+            <Text style={estilos.texto}>{NOMBRE_EVENTO[e.estado_nuevo] ?? e.estado_nuevo}
+              {e.estado_anterior === 'asignada' && e.estado_nuevo === 'creada' ? ' (sin respuesta del prestador)' : ''}
+            </Text>
+            <Text style={estilos.suave}>{fechaCorta(e.creado_en)}{e.detalle ? ` · ${e.detalle}` : ''}</Text>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+const estilos = StyleSheet.create({
+  contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  tarjeta: {
+    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
+    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
+  },
+  fila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s },
+  categoria: { fontSize: 18, fontWeight: '800', color: colores.texto, flex: 1 },
+  descripcion: { fontSize: 15, color: colores.texto, marginVertical: espacio.s, fontStyle: 'italic' },
+  subtitulo: { fontSize: 17, fontWeight: '700', color: colores.texto, marginVertical: espacio.s },
+  nombre: { fontSize: 16, fontWeight: '700', color: colores.texto, marginBottom: 2 },
+  texto: { fontSize: 15, color: colores.texto },
+  suave: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.xs },
+  precio: { fontSize: 32, fontWeight: '800', color: colores.primarioOscuro, marginVertical: espacio.s },
+  esperando: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+  confirmada: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', gap: espacio.xs },
+  enlace: { color: colores.primario, fontWeight: '600', fontSize: 15, textAlign: 'center', marginVertical: espacio.m },
+  evento: { paddingVertical: espacio.s, borderBottomWidth: 1, borderBottomColor: colores.fondo },
+});

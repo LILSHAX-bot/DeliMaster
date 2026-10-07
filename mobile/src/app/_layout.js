@@ -38,12 +38,17 @@ function Navegacion() {
         <Stack.Screen name="panel" options={{ title: NOMBRE_APP }} />
         <Stack.Screen name="ficha" options={{ title: 'Editar mi ficha' }} />
         <Stack.Screen name="verificaciones" options={{ title: 'Verificaciones' }} />
+        <Stack.Screen name="recibidas" options={{ title: 'Solicitudes recibidas' }} />
+        <Stack.Screen name="trabajo/[id]" options={{ title: 'Detalle del trabajo' }} />
       </Stack.Protected>
 
       {/* DeliMaster Lite (cliente): catálogo (HU-01) y perfil del prestador (HU-02) */}
       <Stack.Protected guard={conSesion && !ES_PRO}>
         <Stack.Screen name="index" options={{ title: 'DeliMaster' }} />
         <Stack.Screen name="prestador/[id]" options={{ title: 'Perfil del prestador' }} />
+        <Stack.Screen name="nueva-solicitud" options={{ title: 'Pedir un servicio' }} />
+        <Stack.Screen name="solicitudes" options={{ title: 'Mis solicitudes' }} />
+        <Stack.Screen name="solicitud/[id]" options={{ title: 'Mi solicitud' }} />
       </Stack.Protected>
     </Stack>
   );

@@ -19,9 +19,12 @@ export default function Panel() {
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
+  const [porResponder, setPorResponder] = useState(0);
+
   // Se recarga cada vez que se vuelve a esta pantalla (por ejemplo, después de editar la ficha)
   useFocusEffect(useCallback(() => {
     api.get('/prestadores/yo').then((r) => setFicha(r.ficha)).catch((e) => setError(e.message));
+    api.get('/solicitudes?estado=asignada').then((r) => setPorResponder(r.solicitudes.length)).catch(() => {});
   }, []));
 
   async function cambiarDisponible(valor) {
@@ -69,6 +72,22 @@ export default function Panel() {
       {cabecera}
       <Text style={estilos.saludo}>Hola, {usuario.nombre.split(' ')[0]} 👋</Text>
       <Aviso mensaje={error} />
+
+      {/* HU-05: solicitudes que esperan respuesta */}
+      <Pressable style={[estilos.tarjeta, estilos.fila, porResponder > 0 && estilos.pendientes]}
+        onPress={() => router.push('/recibidas')} accessibilityRole="button">
+        <View style={{ flex: 1 }}>
+          <Text style={[estilos.tarjetaTitulo, porResponder > 0 && { color: '#fff' }]}>
+            {porResponder > 0
+              ? `${porResponder} ${porResponder === 1 ? 'solicitud espera' : 'solicitudes esperan'} tu respuesta`
+              : 'Solicitudes y trabajos'}
+          </Text>
+          <Text style={[estilos.suave, porResponder > 0 && { color: colores.primarioSuave }]}>
+            {porResponder > 0 ? 'Tienes 30 minutos para responder cada una.' : 'Revisa tus trabajos aceptados.'}
+          </Text>
+        </View>
+        <Text style={[estilos.enlace, porResponder > 0 && { color: '#fff' }]}>Ver →</Text>
+      </Pressable>
 
       {/* Disponibilidad: controla si aparece o no en el catálogo */}
       <View style={[estilos.tarjeta, estilos.fila]}>
@@ -162,6 +181,7 @@ const estilos = StyleSheet.create({
   etiqueta: { fontSize: 13, fontWeight: '700', color: colores.textoSuave, marginTop: espacio.m, marginBottom: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '700', fontSize: 15 },
   alerta: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+  pendientes: { backgroundColor: colores.primario, borderColor: colores.primario },
   alertaTitulo: { fontSize: 15, fontWeight: '700', color: '#92400E', marginBottom: espacio.xs },
   alertaTexto: { fontSize: 14, color: '#92400E', marginTop: 2 },
 });

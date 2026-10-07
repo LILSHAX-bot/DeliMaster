@@ -7,7 +7,6 @@ export function iniciales(nombre) {
 }
 
 export function TarjetaPrestador({ prestador, onPress }) {
-  const verificada = prestador.categorias.some((c) => c.verificada);
   return (
     <Pressable
       onPress={onPress}
@@ -24,9 +23,13 @@ export function TarjetaPrestador({ prestador, onPress }) {
           <Estrellas promedio={prestador.calificacion_promedio} total={prestador.total_resenas} />
         </View>
         <Text style={estilos.categorias} numberOfLines={1}>
-          {prestador.categorias.map((c) => c.nombre).join(' · ')}
-          {/* El verde se reserva para lo verificado con un organismo oficial */}
-          {verificada ? <Text style={estilos.verificado}>  ✓ Verificado</Text> : null}
+          {prestador.categorias.map((c, i) => (
+            <Text key={c.slug}>
+              {i > 0 ? ' · ' : ''}{c.nombre}
+              {/* El verde se reserva para lo verificado con un organismo oficial */}
+              {c.verificada ? <Text style={estilos.verificado}> ✓ Verificado</Text> : null}
+            </Text>
+          ))}
         </Text>
         {prestador.descripcion ? (
           <Text style={estilos.descripcion} numberOfLines={2}>{prestador.descripcion}</Text>

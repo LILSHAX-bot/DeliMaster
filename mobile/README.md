@@ -15,10 +15,13 @@ Cada app acepta solo su tipo de cuenta: si un cliente entra a Pro (o un prestado
 |---|---|---|---|
 | Ambas | `/login`, `/registro` | Inicio de sesión y registro | HU-10 |
 | Lite | `/` | Catálogo filtrable por categoría y comuna | HU-01, HU-07 |
-| Lite | `/prestador/[id]` | Perfil del prestador | HU-02 |
+| Lite | `/prestador/[id]` | Perfil del prestador y botón Contratar | HU-02 |
+| Lite | `/nueva-solicitud` | Pedir un servicio en lenguaje natural, con vista previa | HU-08 |
+| Lite | `/solicitudes`, `/solicitud/[id]` | Mis solicitudes; elegir prestador, esperar respuesta, historial | HU-05 |
 | Pro | `/panel` | Disponibilidad, visibilidad en el catálogo, reputación y ficha | — |
 | Pro | `/ficha` | Editar servicios, comunas y descripción | — |
 | Pro | `/verificaciones` | Solicitar verificación SEC/SAG y ver su estado | HU-11 |
+| Pro | `/recibidas`, `/trabajo/[id]` | Solicitudes asignadas con cuenta regresiva; aceptar con precio o rechazar | HU-05 |
 
 ## Mostrar la app (iPhone o Android, sin instalar nada)
 Con el backend corriendo y el computador y los celulares en la misma Wi-Fi:
@@ -38,5 +41,5 @@ Copia `.env.example` como `.env.local` y pon la IP de tu computador
 (`ipconfig` → "Dirección IPv4"). Si el celular no conecta, permite **Node.js** en el
 Firewall de Windows para redes privadas.
 
-Los comandos usan `--clear` porque, en web, Metro guarda en caché la variante compilada:
-sin limpiar, levantar Pro después de Lite podía cargar la configuración de Lite.
+Lite y Pro pueden correr al mismo tiempo: `metro.config.js` les da una caché separada a cada una
+(con una caché compartida, el puerto de Pro llegaba a servir la app Lite).

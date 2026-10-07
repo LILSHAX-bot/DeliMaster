@@ -1,0 +1,75 @@
+import { useCallback, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { api } from '../lib/api';
+import { fechaCorta, pesos } from '../lib/formato';
+import { Aviso } from '../components/Aviso';
+import { Boton } from '../components/Boton';
+import { EstadoSolicitud } from '../components/EstadoSolicitud';
+import { colores, espacio, radio } from '../theme';
+
+// Lite: mis solicitudes (cliente)
+export default function MisSolicitudes() {
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState(null);
+  const [recargando, setRecargando] = useState(false);
+
+  const cargar = useCallback(async () => {
+    try {
+      setLista((await api.get('/solicitudes')).solicitudes);
+      setError(null);
+    } catch (e) {
+      setError(e.message);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
+
+  return (
+    <FlatList
+      data={lista ?? []}
+      keyExtractor={(s) => s.id}
+      contentContainerStyle={estilos.contenido}
+      refreshing={recargando}
+      onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }}
+      ListHeaderComponent={<Aviso mensaje={error} />}
+      renderItem={({ item: s }) => (
+        <Pressable style={estilos.tarjeta} onPress={() => router.push(`/solicitud/${s.id}`)} accessibilityRole="button">
+          <View style={estilos.fila}>
+            <Text style={estilos.categoria}>{s.categoria_nombre}</Text>
+            <EstadoSolicitud estado={s.estado} />
+          </View>
+          <Text style={estilos.descripcion} numberOfLines={2}>{s.descripcion}</Text>
+          <Text style={estilos.suave}>
+            📍 {s.comuna} · {fechaCorta(s.creado_en)}
+            {s.prestador ? ` · ${s.prestador.nombre}` : ''}
+            {s.precio_acordado ? ` · ${pesos(s.precio_acordado)}` : ''}
+          </Text>
+        </Pressable>
+      )}
+      ListEmptyComponent={lista ? (
+        <View style={estilos.vacio}>
+          <Text style={estilos.vacioTitulo}>Aún no tienes solicitudes</Text>
+          <Text style={estilos.suave}>Cuéntanos qué necesitas y te conectamos con un prestador verificado.</Text>
+          <View style={{ marginTop: espacio.m, alignSelf: 'stretch' }}>
+            <Boton titulo="Pedir un servicio" onPress={() => router.push('/nueva-solicitud')} />
+          </View>
+        </View>
+      ) : null}
+    />
+  );
+}
+
+const estilos = StyleSheet.create({
+  contenido: { padding: espacio.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  tarjeta: {
+    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
+    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
+  },
+  fila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s },
+  categoria: { fontSize: 16, fontWeight: '700', color: colores.texto, flex: 1 },
+  descripcion: { fontSize: 15, color: colores.texto, marginVertical: espacio.xs },
+  suave: { fontSize: 13, color: colores.textoSuave, textAlign: 'left' },
+  vacio: { alignItems: 'center', padding: espacio.l },
+  vacioTitulo: { fontSize: 17, fontWeight: '700', color: colores.texto, marginBottom: espacio.xs },
+});

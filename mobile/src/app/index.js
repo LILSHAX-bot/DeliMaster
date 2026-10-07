@@ -70,6 +70,14 @@ export default function Catalogo() {
             <Text style={estilos.saludo}>Hola{primerNombre ? `, ${primerNombre}` : ''} 👋</Text>
             <Text style={estilos.pregunta}>¿Qué necesitas hoy?</Text>
 
+            {/* HU-08: pedir el servicio con tus propias palabras */}
+            <Pressable style={estilos.pedir} onPress={() => router.push('/nueva-solicitud')} accessibilityRole="button">
+              <Text style={estilos.pedirTitulo}>✍️  Escríbelo y lo resolvemos</Text>
+              <Text style={estilos.pedirTexto}>“Se me quemó un enchufe…” · “Necesito podar un árbol…”</Text>
+            </Pressable>
+            <Text style={estilos.enlace} onPress={() => router.push('/solicitudes')}>Ver mis solicitudes →</Text>
+
+            <Text style={estilos.oExplora}>O explora prestadores</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.chips}>
               <Chip texto="Todas" activo={!categoria} onPress={() => setCategoria(null)} />
               {categorias.map((c) => (
@@ -112,6 +120,11 @@ const estilos = StyleSheet.create({
   lista: { padding: espacio.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
   saludo: { fontSize: 15, color: colores.textoSuave },
   pregunta: { fontSize: 24, fontWeight: '800', color: colores.texto, marginBottom: espacio.m },
+  pedir: { backgroundColor: colores.primario, borderRadius: 12, padding: espacio.m },
+  pedirTitulo: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  pedirTexto: { color: colores.primarioSuave, fontSize: 13, marginTop: espacio.xs },
+  enlace: { color: colores.primario, fontWeight: '600', fontSize: 15, marginTop: espacio.s, textAlign: 'right' },
+  oExplora: { fontSize: 15, fontWeight: '700', color: colores.texto, marginTop: espacio.m, marginBottom: espacio.s },
   chips: { marginBottom: espacio.m, flexGrow: 0 },
   resultado: { color: colores.textoSuave, fontSize: 14, marginVertical: espacio.m },
   vacio: { alignItems: 'center', padding: espacio.xl },

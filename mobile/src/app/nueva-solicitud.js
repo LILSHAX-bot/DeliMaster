@@ -1,0 +1,186 @@
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as Crypto from 'expo-crypto';
+import { api } from '../lib/api';
+import { useSesion } from '../context/sesion';
+import { Aviso } from '../components/Aviso';
+import { Boton } from '../components/Boton';
+import { SeleccionMultiple } from '../components/SeleccionMultiple';
+import { SelectorComuna } from '../components/SelectorComuna';
+import { colores, espacio, radio } from '../theme';
+
+const EJEMPLOS = [
+  'Se me quemó un enchufe y saltó el automático',
+  'Necesito podar un árbol alto en Coihueco',
+];
+
+// HU-08: el cliente describe su necesidad con sus palabras; la app muestra lo que entendió
+// para confirmarlo o corregirlo antes de publicar la solicitud.
+// Si viene desde el perfil de un prestador (?prestador=id), al publicar se le asigna directamente.
+export default function NuevaSolicitud() {
+  const { usuario } = useSesion();
+  const { prestador: prestadorId } = useLocalSearchParams();
+  const [paso, setPaso] = useState('escribir');
+  const [texto, setTexto] = useState('');
+  const [opciones, setOpciones] = useState([]);       // categorías que se pueden elegir
+  const [prestador, setPrestador] = useState(null);
+  const [comunas, setComunas] = useState([]);
+  const [elegidas, setElegidas] = useState([]);
+  const [comuna, setComuna] = useState(usuario?.comuna ?? null);
+  const [noDisponibles, setNoDisponibles] = useState([]);
+  const [error, setError] = useState(null);
+  const [cargando, setCargando] = useState(false);
+  // El UUID se genera una sola vez: si el envío falla y se reintenta, el servidor no duplica (HU-12)
+  const [idSolicitud] = useState(() => Crypto.randomUUID());
+
+  useEffect(() => {
+    const pedidos = [api.get('/categorias'), api.get('/comunas')];
+    if (prestadorId) pedidos.push(api.get(`/prestadores/${prestadorId}`));
+    Promise.all(pedidos)
+      .then(([cat, com, pre]) => {
+        setComunas(com.comunas);
+        if (pre) {
+          // Desde un perfil: solo los servicios que ofrece ese prestador
+          setPrestador(pre.prestador);
+          setOpciones(pre.prestador.categorias);
+        } else {
+          setOpciones(cat.categorias);
+        }
+      })
+      .catch((e) => setError(e.message));
+  }, [prestadorId]);
+
+  async function revisar() {
+    setError(null);
+    setCargando(true);
+    try {
+      const r = await api.post('/solicitudes/interpretar', { descripcion: texto.trim() });
+      const validas = new Set(opciones.map((o) => o.slug));
+      let detectadas = r.categorias.map((c) => c.slug).filter((s) => validas.has(s));
+      // Con un prestador elegido se contrata un solo servicio
+      if (prestador) detectadas = detectadas.slice(0, 1);
+      if (prestador && !detectadas.length && opciones.length === 1) detectadas = [opciones[0].slug];
+      setElegidas(detectadas);
+      setNoDisponibles(r.no_disponibles);
+      if (r.comuna) setComuna(r.comuna);
+      setPaso('revisar');
+    } catch (e) {
+      setError(e.campos?.descripcion ?? e.message);
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function publicar() {
+    setError(null);
+    if (!elegidas.length) return setError('Elige qué servicio necesitas.');
+    if (!comuna) return setError('Elige la comuna donde necesitas el servicio.');
+    setCargando(true);
+    try {
+      const r = await api.post('/solicitudes', {
+        id: idSolicitud,
+        descripcion: texto.trim(),
+        categorias: elegidas,
+        comuna,
+        creado_en_dispositivo: new Date().toISOString(),
+      });
+      if (prestador) {
+        await api.post(`/solicitudes/${r.solicitudes[0].id}/asignar`, { prestador_id: prestador.id });
+      }
+      if (r.solicitudes.length === 1) router.replace(`/solicitud/${r.solicitudes[0].id}`);
+      else router.replace('/solicitudes');
+    } catch (e) {
+      setError(e.message);
+      setCargando(false);
+    }
+  }
+
+  const alternar = (seleccion) => {
+    // Con prestador: selección única (se queda con la última marcada)
+    setElegidas(prestador ? seleccion.slice(-1) : seleccion);
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
+        {prestador ? (
+          <View style={estilos.contratando}>
+            <Text style={estilos.contratandoTexto}>Vas a contratar a <Text style={{ fontWeight: '700' }}>{prestador.nombre}</Text></Text>
+          </View>
+        ) : null}
+
+        <Text style={estilos.titulo}>¿Qué necesitas?</Text>
+        <Text style={estilos.ayuda}>Escríbelo con tus palabras. Nosotros identificamos el servicio.</Text>
+
+        <TextInput
+          value={texto}
+          onChangeText={(t) => { setTexto(t); if (paso === 'revisar') setPaso('escribir'); }}
+          placeholder="Ej.: Se me quemó un enchufe y saltó el automático"
+          placeholderTextColor={colores.textoSuave}
+          multiline
+          maxLength={1000}
+          style={estilos.areaTexto}
+          accessibilityLabel="Describe lo que necesitas"
+        />
+        {paso === 'escribir' && !texto ? (
+          <View style={estilos.ejemplos}>
+            {EJEMPLOS.map((e) => (
+              <Text key={e} style={estilos.ejemplo} onPress={() => setTexto(e)}>“{e}”</Text>
+            ))}
+          </View>
+        ) : null}
+
+        <Aviso mensaje={error} />
+
+        {paso === 'escribir' ? (
+          <Boton titulo="Continuar" onPress={revisar} cargando={cargando} deshabilitado={texto.trim().length < 8} />
+        ) : (
+          <View>
+            <Text style={estilos.subtitulo}>
+              {elegidas.length ? 'Entendimos que necesitas:' : 'No identificamos el servicio. Elígelo:'}
+            </Text>
+            <SeleccionMultiple
+              opciones={opciones.map((c) => ({ valor: c.slug, etiqueta: c.nombre }))}
+              seleccion={elegidas}
+              onCambio={alternar}
+            />
+            {noDisponibles.length ? (
+              <Text style={estilos.noDisponible}>
+                Aún no ofrecemos {noDisponibles.map((c) => c.nombre.toLowerCase()).join(' ni ')}. ¡Pronto!
+              </Text>
+            ) : null}
+            {!prestador && elegidas.length > 1 ? (
+              <Text style={estilos.ayuda}>Crearemos una solicitud por cada servicio.</Text>
+            ) : null}
+
+            <Text style={estilos.subtitulo}>¿Dónde?</Text>
+            <SelectorComuna comunas={comunas} valor={comuna} onCambio={setComuna} />
+
+            <View style={{ marginTop: espacio.l }}>
+              <Boton titulo={prestador ? `Enviar a ${prestador.nombre.split(' ')[0]}` : 'Publicar solicitud'}
+                onPress={publicar} cargando={cargando} />
+            </View>
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const estilos = StyleSheet.create({
+  contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  titulo: { fontSize: 24, fontWeight: '800', color: colores.texto },
+  subtitulo: { fontSize: 16, fontWeight: '700', color: colores.texto, marginTop: espacio.l, marginBottom: espacio.s },
+  ayuda: { fontSize: 14, color: colores.textoSuave, marginTop: espacio.xs, marginBottom: espacio.m },
+  areaTexto: {
+    minHeight: 120, textAlignVertical: 'top', padding: espacio.m, fontSize: 16, color: colores.texto,
+    backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.borde, borderRadius: radio.m,
+    marginBottom: espacio.m,
+  },
+  ejemplos: { marginBottom: espacio.m, gap: espacio.xs },
+  ejemplo: { color: colores.primario, fontSize: 14 },
+  noDisponible: { color: '#92400E', fontSize: 14, marginTop: espacio.s },
+  contratando: { backgroundColor: colores.primarioSuave, borderRadius: radio.s, padding: espacio.m, marginBottom: espacio.m },
+  contratandoTexto: { color: colores.primarioOscuro, fontSize: 15 },
+});

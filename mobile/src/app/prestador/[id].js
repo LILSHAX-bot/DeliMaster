@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { Estrellas } from '../../components/Estrellas';
 import { Aviso } from '../../components/Aviso';
@@ -67,10 +67,12 @@ export default function PerfilPrestador() {
         )) : <Text style={estilos.textoSuave}>Aún no tiene reseñas en DeliMaster.</Text>}
       </Seccion>
 
-      {/* La contratación con pago en garantía llega en el Sprint 4 (HU-03) */}
       <View style={{ marginTop: espacio.l }}>
-        <Boton titulo="Contratar (próximamente)" deshabilitado onPress={() => {}} />
-        <Text style={estilos.nota}>Tu pago quedará protegido hasta que el trabajo se cierre.</Text>
+        <Boton titulo={`Contratar a ${p.nombre.split(' ')[0]}`} deshabilitado={!p.disponible}
+          onPress={() => router.push(`/nueva-solicitud?prestador=${p.id}`)} />
+        <Text style={estilos.nota}>
+          {p.disponible ? 'Tu pago quedará protegido hasta que el trabajo se cierre.' : 'Este prestador no está disponible ahora.'}
+        </Text>
       </View>
     </ScrollView>
   );

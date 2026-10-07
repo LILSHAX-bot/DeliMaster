@@ -18,12 +18,13 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 
 ## Sprint 3 · Comunicación (semanas 7–8) — OE3
 - [ ] HU-04 Chat en tiempo real (Socket.io) con filtro anti-fuga
-- [ ] HU-08 Solicitud en lenguaje natural
+- [x] HU-08 Solicitud en lenguaje natural (backend + pantallas en Lite)
 - [ ] HU-12 Cola local sin conexión (expo-sqlite + NetInfo)
 
 ## Sprint 4 · Confianza (semanas 9–10) — OE4
 - [ ] HU-03 Integración Webpay Plus (ambiente de integración) + ledger
-- [ ] HU-05 / HU-06 Asignación, cierre y reseñas
+- [x] HU-05 Asignación y respuesta del prestador con plazo (backend + pantallas)
+- [ ] HU-06 Cierre y reseñas
 
 ## Sprint 5 · Retención y seguridad (semanas 11–12) — OE4, OE5
 - [ ] HU-09 Panel contable con OCR (Google Cloud Vision) y respaldo manual
@@ -44,3 +45,4 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Express 5 | Captura los errores de funciones `async` (Express 4 dejaba la petición colgada). |
 | Orden del catálogo por promedio bayesiano | Una reseña de 5★ no supera a 40 de 4,8★; los prestadores nuevos parten con 4,0 y tienen visibilidad inicial. |
 | Comunas validadas contra las 21 de Ñuble | Datos consistentes para filtrar ("chillan" = "Chillán"). |
+| Caché de Metro separada por variante (metro.config.js) | Lite y Pro pueden correr a la vez sin que una entregue la configuración de la otra. |
