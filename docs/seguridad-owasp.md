@@ -52,7 +52,7 @@ Quedan fuera del alcance la infraestructura de producción (aún no contratada) 
 | ID | Riesgo | Severidad | Justificación y mitigación |
 |---|---|---|---|
 | R-01 | `decode-uri-component` (usado por el enrutador de Expo) permite congelar la navegación de la app con un enlace malicioso. | Baja | Solo afecta a quien abre el enlace, sin acceso a datos. La versión corregida (0.5) solo existe como módulo ES y el enrutador la carga con `require`: forzarla rompería la app. Se revisará en cada actualización de Expo. |
-| R-02 | `braces`, `node-forge` y `uuid` con advertencias de `npm audit`. | Informativa | Pertenecen a herramientas de compilación (Metro, CLI de Expo, configuración de Xcode) y no viajan en la app. La "corrección" que propone `npm audit` es bajar Expo de la versión 57 a la 44. Se aplicaron los parches disponibles de la versión 57 (`expo install --fix`). |
+| R-02 | `braces`, `node-forge` y `uuid` con advertencias de `npm audit`. | Informativa | Pertenecen a herramientas de compilación (Metro, CLI de Expo, configuración de Xcode) y no viajan en la app. La "corrección" que propone `npm audit` es bajar Expo de la versión 57 a la 44. Se probó aplicar los parches menores de la versión 57 (`expo install --fix`), pero npm reubicó `expo-modules-core` y la app dejó de compilar; se revirtió y se aplicarán en la próxima actualización planificada de Expo, con una instalación limpia. |
 | R-03 | El registro indica si un correo ya tiene cuenta (enumeración de usuarios). | Baja | Se mantiene por usabilidad: el usuario necesita saber que ya está registrado. El inicio de sesión no lo revela (mismo mensaje y mismo tiempo de respuesta) y el registro tiene límite por IP. |
 | R-04 | En la versión web de demostración, el token se guarda en `localStorage`. | Baja | La versión web se usa solo para demostraciones; las apps guardan el token cifrado (Keychain y Keystore). La interfaz no inserta HTML, lo que reduce el riesgo de XSS. |
 | R-05 | Los enlaces de las fotos de boletas se firman con la misma clave que los JWT. | Informativa | La firma usa un prefijo propio (`boleta:`) y un formato distinto al del JWT, por lo que una firma no sirve para la otra. Una clave separada queda como mejora. |
@@ -82,7 +82,7 @@ Además, **todas las consultas SQL usan parámetros**: las únicas interpolacion
 | Categoría | Control |
 |---|---|
 | M1 · Credenciales | La app no contiene claves ni secretos; solo la URL pública de la API. |
-| M2 · Cadena de suministro | Dependencias auditadas; parches de Expo aplicados (ver R-01 y R-02). |
+| M2 · Cadena de suministro | Dependencias auditadas y clasificadas según si viajan en la app (ver R-01 y R-02). |
 | M3 · Autenticación y autorización | Todas las decisiones se toman en el servidor; la app solo muestra lo que la API autoriza. |
 | M4 · Validación de entradas | Validación en el servidor con zod; el aviso de "pago aprobado" solo aparece si el servidor confirma el pago, aunque el enlace diga lo contrario. |
 | M5 · Comunicación insegura | HTTPS obligatorio fuera de desarrollo (H-13). |
