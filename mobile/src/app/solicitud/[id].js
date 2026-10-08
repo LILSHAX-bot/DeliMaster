@@ -245,6 +245,17 @@ export default function DetalleSolicitud() {
         </View>
       ) : null}
 
+      {/* HU-16: el equipo resolvió el reclamo a favor del cliente y Webpay devolvió el pago */}
+      {s.estado === 'cancelada' && s.estado_pago === 'reembolsado' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada]}>
+          <Text style={estilos.nombre}>Te devolvimos tu pago</Text>
+          <Text style={estilos.texto}>
+            El equipo DeliMaster revisó tu reclamo y te reembolsó {pesos(s.precio_acordado)} a la tarjeta con que pagaste.
+            El banco puede tardar unos días en reflejarlo.
+          </Text>
+        </View>
+      ) : null}
+
       {/* HU-04: chat con el prestador asignado */}
       {s.prestador ? (
         <View style={{ marginBottom: espacio.m }}>

@@ -81,25 +81,31 @@ function secuenciasDeDigitos(texto) {
   }));
 }
 
-export function analizarMensaje(texto) {
+// Una vez que el pago está protegido, las partes pueden compartir su teléfono para coordinarse,
+// pero siguen bloqueadas las propuestas de pagar por fuera y los datos bancarios: así no se
+// desvían trabajos adicionales fuera de la plataforma (Gu y Zhu, 2021; regla RN-08).
+export const MOTIVOS_TRAS_PAGO = ['pago_externo', 'datos_bancarios'];
+
+export function analizarMensaje(texto, { trasPago = false } = {}) {
   // Los montos con signo $ son parte normal de la conversación ("$45.000"): no cuentan como número.
   const base = palabrasADigitos(normalizar(texto)).replace(/\$\s*[\d.,]+/g, ' ');
-  const motivos = REGLAS.filter((r) => r.probar(base)).map((r) => r.motivo);
-  return {
-    bloqueado: motivos.length > 0,
-    motivos,
-    aviso: motivos.length
-      ? `Por tu seguridad, no se pueden compartir ${motivos.map((m) => MENSAJES[m]).join(', ')} hasta que el pago esté protegido en DeliMaster.`
-      : null,
-  };
+  const reglas = trasPago ? REGLAS.filter((r) => MOTIVOS_TRAS_PAGO.includes(r.motivo)) : REGLAS;
+  const motivos = reglas.filter((r) => r.probar(base)).map((r) => r.motivo);
+  let aviso = null;
+  if (motivos.length) {
+    aviso = trasPago
+      ? 'Los trabajos y pagos con personas que conociste en DeliMaster se hacen por la app: así tu dinero queda protegido.'
+      : `Por tu seguridad, no se pueden compartir ${motivos.map((m) => MENSAJES[m]).join(', ')} hasta que el pago esté protegido en DeliMaster.`;
+  }
+  return { bloqueado: motivos.length > 0, motivos, aviso };
 }
 
 // Mismo análisis, pero considerando también los mensajes recientes de la misma persona:
 // detecta datos enviados "por partes" ("ese" / "es" / "mi" / "rut" / "2" / "1" / …).
-export function analizarConContexto(texto, mensajesAnteriores = []) {
-  const individual = analizarMensaje(texto);
+export function analizarConContexto(texto, mensajesAnteriores = [], opciones = {}) {
+  const individual = analizarMensaje(texto, opciones);
   if (individual.bloqueado || !mensajesAnteriores.length) return individual;
-  const combinado = analizarMensaje([...mensajesAnteriores, texto].join(' '));
+  const combinado = analizarMensaje([...mensajesAnteriores, texto].join(' '), opciones);
   if (!combinado.bloqueado) return individual;
   return {
     ...combinado,

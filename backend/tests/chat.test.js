@@ -102,6 +102,17 @@ describe('HU-04 · Chat con filtro anti-fuga', { skip: !hayBaseDeDatos && motivo
     assert.equal(lista.body.mensajes.length, 1);
   });
 
+  test('después del pago se siguen bloqueando las ofertas de pago por fuera', async () => {
+    await estado('pagada');
+    const oferta = await enviar(prestador, 'Si quieres te hago el otro árbol aparte, me pagas en efectivo y te sale más barato');
+    assert.equal(oferta.body.mensaje.bloqueado, true);
+    assert.match(oferta.body.aviso, /por la app/);
+    const banco = await enviar(prestador, 'Para el próximo trabajo me depositas directo a mi cuenta rut');
+    assert.equal(banco.body.mensaje.bloqueado, true);
+    // Coordinar el trabajo sigue siendo libre
+    assert.equal((await enviar(prestador, 'Llego a las 9, mi fono es 987654321')).body.mensaje.bloqueado, false);
+  });
+
   test('nadie ajeno a la solicitud puede leer ni escribir', async () => {
     assert.equal((await como(intruso)(request(app).get(`/api/solicitudes/${solicitudId}/mensajes`))).status, 404);
     assert.equal((await enviar(intruso, 'hola')).status, 404);

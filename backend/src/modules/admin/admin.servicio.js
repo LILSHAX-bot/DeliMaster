@@ -35,8 +35,12 @@ export async function resumen() {
         WHERE EXISTS (SELECT 1 FROM ledger_movimientos lm WHERE lm.prestador_id = g.prestador_id))::int AS prestadores_con_gastos,
       -- Pendientes del equipo
       (SELECT count(*) FROM verificaciones WHERE estado = 'pendiente')::int AS verificaciones_pendientes,
-      (SELECT count(*) FROM verificaciones WHERE estado = 'aprobada' AND vence_en IS NOT NULL
-          AND vence_en BETWEEN current_date AND current_date + ${DIAS_AVISO_RENOVACION})::int AS verificaciones_por_vencer,
+      -- certificados por vencer que aún no tienen una renovación aprobada
+      (SELECT count(*) FROM verificaciones v WHERE v.estado = 'aprobada' AND v.vence_en IS NOT NULL
+          AND v.vence_en BETWEEN current_date AND current_date + ${DIAS_AVISO_RENOVACION}
+          AND NOT EXISTS (SELECT 1 FROM verificaciones n
+                           WHERE n.prestador_id = v.prestador_id AND n.categoria_id = v.categoria_id
+                             AND n.estado = 'aprobada' AND n.creado_en > v.creado_en))::int AS verificaciones_por_vencer,
       (SELECT count(*) FROM solicitudes WHERE estado = 'en_disputa')::int AS disputas_abiertas,
       (SELECT count(DISTINCT prestador_id) FROM ledger_movimientos WHERE estado = 'liberado')::int AS prestadores_por_pagar,
       (SELECT count(*) FROM ledger_movimientos WHERE estado = 'liberado'

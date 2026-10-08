@@ -156,10 +156,14 @@ export default function DetalleTrabajo() {
 
       {s.estado === 'cerrada' ? (
         <View style={[estilos.tarjeta, estilos.confirmada]}>
-          <Text style={estilos.titulo}>✔ Trabajo cerrado: pago liberado</Text>
+          <Text style={estilos.titulo}>
+            {s.estado_pago === 'transferido' ? '✔ Trabajo cerrado: pago transferido' : '✔ Trabajo cerrado: pago liberado'}
+          </Text>
           {s.monto_neto ? (
             <Text style={estilos.texto}>
-              Recibirás {pesos(s.monto_neto)} por transferencia ({pesos(s.precio_acordado)} menos {pesos(s.comision)} de comisión).
+              {s.estado_pago === 'transferido'
+                ? `Te transferimos ${pesos(s.monto_neto)} el ${fechaCorta(s.transferido_en)} (${pesos(s.precio_acordado)} menos ${pesos(s.comision)} de comisión).`
+                : `Recibirás ${pesos(s.monto_neto)} por transferencia dentro de 48 horas hábiles (${pesos(s.precio_acordado)} menos ${pesos(s.comision)} de comisión).`}
             </Text>
           ) : null}
           {s.resena ? (
@@ -186,7 +190,13 @@ export default function DetalleTrabajo() {
       ) : null}
 
       {s.estado === 'cancelada' ? (
-        <View style={estilos.tarjeta}><Text style={estilos.texto}>El cliente canceló esta solicitud.</Text></View>
+        <View style={estilos.tarjeta}>
+          <Text style={estilos.texto}>
+            {s.estado_pago === 'reembolsado'
+              ? 'El equipo DeliMaster revisó el reclamo del cliente y le devolvió el pago. Puedes ver el detalle en el historial.'
+              : 'El cliente canceló esta solicitud.'}
+          </Text>
+        </View>
       ) : null}
     </ScrollView>
   );

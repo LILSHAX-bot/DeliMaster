@@ -69,8 +69,8 @@ const sqlSolicitud = (where, extra = '') => `
          s.finalizada_en, s.cerrado_en, s.motivo_disputa,
          CASE WHEN s.estado = 'finalizada'
               THEN s.finalizada_en + make_interval(hours => ${Number(config.plazoCierreHoras)}) END AS cierre_automatico_en,
-         -- Estado del dinero en el ledger de garantía (retenido / liberado / transferido)
-         lm.estado AS estado_pago, lm.comision, lm.monto_neto,
+         -- Estado del dinero en el ledger de garantía (retenido / liberado / transferido / reembolsado)
+         lm.estado AS estado_pago, lm.comision, lm.monto_neto, lm.transferido_en,
          CASE WHEN r.id IS NULL THEN NULL
               ELSE json_build_object('estrellas', r.estrellas, 'comentario', r.comentario, 'creado_en', r.creado_en) END AS resena,
          c.slug AS categoria, c.nombre AS categoria_nombre,

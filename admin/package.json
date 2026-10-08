@@ -1,0 +1,21 @@
+{
+  "name": "delimaster-admin",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Panel Web de Administración de DeliMaster (HU-13, HU-14, HU-16, HU-17)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-router-dom": "^7.18.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.1.2",
+    "vite": "^8.3.3"
+  }
+}

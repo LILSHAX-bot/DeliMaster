@@ -29,7 +29,10 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 
 ## Sprint 5 · Retención y seguridad (semanas 11–12) — OE4, OE5
 - [x] HU-09 Panel contable con OCR (Google Cloud Vision o Tesseract local) y respaldo manual — probado con boleta real
-- [ ] HU-13 / HU-14 Panel Web de Administración
+- [x] HU-13 / HU-14 Panel Web de Administración (React + Vite): resumen con indicadores, transferencias con comprobante, moderación
+- [x] HU-16 Resolución de disputas: liberar al prestador o reembolsar al cliente por Webpay
+- [x] HU-17 Certificado SEC con código y vencimiento (3 meses): renovación desde DeliMaster Pro
+- [x] Datos bancarios del prestador (RUT validado) y script para crear la cuenta de administración
 - [ ] Análisis OWASP y corrección de vulnerabilidades
 
 ## Sprint 6 · Evaluación (semana 13) — OE6
@@ -59,3 +62,9 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | OCR intercambiable: Google Cloud Vision o Tesseract local | Vision exige cuenta con tarjeta; Tesseract funciona sin costo ni internet. Basta con definir GOOGLE_VISION_API_KEY para cambiar. |
 | El OCR solo propone el total; el prestador confirma | Ningún lector es perfecto; se guarda si el monto vino de la boleta o se ingresó a mano. |
 | Fotos de boletas con enlace firmado que vence en 1 hora | La foto no queda pública aunque alguien copie el enlace; no requiere enviar el token en la etiqueta de imagen. |
+| Panel de administración aparte (React + Vite), no dentro de las apps | Es una herramienta de escritorio para el equipo; no se distribuye a clientes ni prestadores. |
+| La cuenta se revisa en cada petición (además del JWT) | Desactivar a un usuario corta sus sesiones al instante, no recién cuando vence el token. |
+| Transferencias "todo o nada" con comprobante | Una transferencia bancaria paga varios trabajos; si un pago no corresponde, no se registra ninguno. |
+| Reembolso primero en Transbank y después en la base | Si Webpay rechaza el reembolso, la disputa sigue abierta y el dinero retenido; nunca queda un estado a medias. |
+| Tras el pago, el chat permite teléfonos pero bloquea pagos por fuera | Las partes deben poder coordinarse, pero no desviar trabajos adicionales fuera de la plataforma (RN-08). |
+| Vencimiento de la verificación en la base de datos | El catálogo, el perfil y la asignación usan la misma condición de vigencia; nada puede saltársela. |

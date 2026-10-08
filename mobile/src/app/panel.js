@@ -20,11 +20,13 @@ export default function Panel() {
   const [guardando, setGuardando] = useState(false);
 
   const [porResponder, setPorResponder] = useState(0);
+  const [datosPagoCompletos, setDatosPagoCompletos] = useState(true);
 
   // Se recarga cada vez que se vuelve a esta pantalla (por ejemplo, después de editar la ficha)
   useFocusEffect(useCallback(() => {
     api.get('/prestadores/yo').then((r) => setFicha(r.ficha)).catch((e) => setError(e.message));
     api.get('/solicitudes?estado=asignada').then((r) => setPorResponder(r.solicitudes.length)).catch(() => {});
+    api.get('/prestadores/yo/datos-pago').then((r) => setDatosPagoCompletos(r.datos_pago.completos)).catch(() => {});
   }, []));
 
   async function cambiarDisponible(valor) {
@@ -130,6 +132,20 @@ export default function Panel() {
           </View>
         </View>
       ) : null}
+
+      {/* HU-13: sin datos bancarios, DeliMaster no puede transferirle sus pagos */}
+      <Pressable style={[estilos.tarjeta, estilos.fila, !datosPagoCompletos && estilos.alerta]}
+        onPress={() => router.push('/datos-pago')} accessibilityRole="button">
+        <View style={{ flex: 1 }}>
+          <Text style={[estilos.tarjetaTitulo, !datosPagoCompletos && { color: '#92400E' }]}>💳 Datos para recibir pagos</Text>
+          <Text style={[estilos.suave, !datosPagoCompletos && { color: '#92400E' }]}>
+            {datosPagoCompletos
+              ? 'Tu cuenta para las transferencias de DeliMaster.'
+              : 'Complétalos para que podamos transferirte lo que cobres.'}
+          </Text>
+        </View>
+        <Text style={estilos.enlace}>{datosPagoCompletos ? 'Ver →' : 'Completar →'}</Text>
+      </Pressable>
 
       {/* HU-09: acceso al panel contable */}
       <Pressable style={[estilos.tarjeta, estilos.fila]} onPress={() => router.push('/finanzas')} accessibilityRole="button">

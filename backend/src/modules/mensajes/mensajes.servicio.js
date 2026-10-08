@@ -43,8 +43,10 @@ export async function enviar(usuario, solicitudId, contenido) {
     throw new AppError('El chat de esta solicitud está cerrado', 409, 'CHAT_CERRADO');
   }
 
+  // Antes del pago se aplica el filtro completo; después, solo contra pagos por fuera y datos bancarios
+  const trasPago = !ESTADOS_CON_FILTRO.includes(s.estado);
   let analisis = { bloqueado: false, motivos: [], aviso: null };
-  if (ESTADOS_CON_FILTRO.includes(s.estado)) {
+  {
     // Se revisa junto a los últimos mensajes entregados de la misma persona (datos enviados por partes)
     const { rows: recientes } = await pool.query(
       `SELECT contenido FROM (
@@ -54,7 +56,7 @@ export async function enviar(usuario, solicitudId, contenido) {
           ORDER BY creado_en DESC LIMIT 8
        ) ultimos ORDER BY creado_en`,
       [solicitudId, usuario.id]);
-    analisis = analizarConContexto(contenido, recientes.map((r) => r.contenido));
+    analisis = analizarConContexto(contenido, recientes.map((r) => r.contenido), { trasPago });
   }
 
   const insertado = await pool.query(

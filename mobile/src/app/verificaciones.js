@@ -9,13 +9,20 @@ import { EstadoVerificacion } from '../components/EstadoVerificacion';
 import { colores, espacio, radio } from '../theme';
 
 const fecha = (iso) => new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' });
+// Fecha sin hora (AAAA-MM-DD) y días que faltan para ella
+const fechaDia = (dia) => fecha(`${dia}T00:00:00`);
+const diasHasta = (dia) => {
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  return Math.round((new Date(`${dia}T00:00:00`) - hoy) / 86_400_000);
+};
 
-// DeliMaster Pro: solicitud y seguimiento de verificaciones oficiales (HU-11)
+// DeliMaster Pro: solicitud, seguimiento y renovación de verificaciones oficiales (HU-11, HU-17)
 export default function Verificaciones() {
   const [reguladas, setReguladas] = useState(null);
   const [lista, setLista] = useState([]);
   const [categoria, setCategoria] = useState(null);
   const [numero, setNumero] = useState('');
+  const [codigo, setCodigo] = useState('');
   const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
   const [exito, setExito] = useState(null);
@@ -42,8 +49,13 @@ export default function Verificaciones() {
     setExito(null);
     setEnviando(true);
     try {
-      await api.post('/prestadores/yo/verificaciones', { categoria, numero_registro: numero.trim() });
+      await api.post('/prestadores/yo/verificaciones', {
+        categoria,
+        numero_registro: numero.trim(),
+        ...(codigo.trim() ? { codigo_certificado: codigo.trim() } : {}),
+      });
       setNumero('');
+      setCodigo('');
       setExito('Solicitud enviada. Te avisaremos cuando el equipo la revise.');
       await cargarLista();
     } catch (e) {
@@ -60,6 +72,7 @@ export default function Verificaciones() {
   }
 
   const seleccionada = reguladas.find((c) => c.slug === categoria);
+  const esSec = seleccionada?.organismo === 'SEC';
 
   return (
     <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
@@ -88,7 +101,19 @@ export default function Verificaciones() {
           autoCapitalize="characters"
           ayuda="Lo revisamos en el buscador público del organismo."
         />
-        <Boton titulo="Enviar solicitud" onPress={solicitar} cargando={enviando} deshabilitado={!numero.trim()} />
+        {esSec ? (
+          <Campo
+            etiqueta="Código del certificado SEC"
+            value={codigo}
+            onChangeText={setCodigo}
+            error={errores.codigo_certificado}
+            placeholder="Ej.: 7731-2209-5512"
+            autoCapitalize="characters"
+            ayuda="Descarga tu certificado de instalador autorizado en sec.cl con tu ClaveÚnica: el código está bajo el QR. Vence a los 3 meses y te pediremos renovarlo."
+          />
+        ) : null}
+        <Boton titulo="Enviar solicitud" onPress={solicitar} cargando={enviando}
+          deshabilitado={!numero.trim() || (esSec && !codigo.trim())} />
       </View>
 
       <Text style={estilos.subtitulo}>Mis solicitudes</Text>
@@ -99,6 +124,19 @@ export default function Verificaciones() {
             <EstadoVerificacion estado={v.estado} />
           </View>
           <Text style={estilos.suave}>N.º {v.numero_registro} · enviada el {fecha(v.creado_en)}</Text>
+          {v.renovada ? <Text style={estilos.suave}>Reemplazada por una renovación más reciente</Text> : null}
+          {v.estado === 'aprobada' && v.vence_en && !v.renovada ? (
+            <Text style={[estilos.suave, diasHasta(v.vence_en) <= 15 && estilos.motivo]}>
+              {diasHasta(v.vence_en) <= 15
+                ? `Tu certificado vence el ${fechaDia(v.vence_en)}: descarga uno nuevo en sec.cl y envíalo arriba para seguir apareciendo en el catálogo.`
+                : `Vigente hasta el ${fechaDia(v.vence_en)}`}
+            </Text>
+          ) : null}
+          {v.estado === 'vencida' && !v.renovada ? (
+            <Text style={estilos.motivo}>
+              Venció el {fechaDia(v.vence_en)}. Mientras no la renueves, no apareces en el catálogo para este servicio.
+            </Text>
+          ) : null}
           {v.estado === 'rechazada' && v.observacion ? (
             <Text style={estilos.motivo}>Motivo: {v.observacion}</Text>
           ) : null}

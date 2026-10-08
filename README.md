@@ -1,4 +1,4 @@
-# DeliMaster 2.0
+# DeliMaster
 
 Plataforma de contratación segura de oficios y trabajos de campo verificables para Chillán y la Región de Ñuble.
 Proyecto de Título TIHI84 — INACAP Chillán · Mario Quiroga, Vicente Suárez y Nicolás Riffo.
@@ -7,9 +7,9 @@ Proyecto de Título TIHI84 — INACAP Chillán · Mario Quiroga, Vicente Suárez
 
 ```
 DeliMaster/
-├── backend/        API REST (Node.js, Express 5, PostgreSQL)              ← en construcción
-├── mobile/         DeliMaster Lite / Pro (React Native, Expo SDK 57)      ← en construcción
-├── admin-web/      Panel Web de Administración (React.js)                 ← Sprint 5
+├── backend/        API REST (Node.js, Express 5, PostgreSQL)
+├── mobile/         DeliMaster Lite / Pro (React Native, Expo SDK 57)
+├── admin/          Panel Web de Administración (React + Vite)
 └── docs/           Plan de desarrollo, ejemplos de la API (api.http) y diagramas
 ```
 
@@ -29,6 +29,7 @@ copy .env.example .env      # completar DB_PASSWORD (JWT_SECRET: cadena larga y 
 npm.cmd run db:crear        # crea las bases delimaster y delimaster_test
 npm.cmd run migrate         # crea las tablas
 npm.cmd run db:demo         # (opcional) datos de demostración
+npm.cmd run crear-admin -- --email equipo@delimaster.cl --nombre "Equipo DeliMaster"   # cuenta del panel
 npm.cmd run dev             # API en http://localhost:3000
 npm.cmd test                # pruebas automáticas
 ```
@@ -47,6 +48,16 @@ Fuente: https://www.transbankdevelopers.cl/documentacion/como_empezar#tarjetas-d
 ## Puesta en marcha de la app
 
 Ver [mobile/README.md](mobile/README.md).
+
+## Panel Web de Administración
+
+Ver [admin/README.md](admin/README.md). Con el backend encendido:
+
+```bash
+cd admin
+npm.cmd install
+npm.cmd run dev             # panel en http://localhost:5173
+```
 
 ## Avance por sprint
 

@@ -22,7 +22,11 @@ const COLUMNAS = `v.id, c.slug AS categoria, c.nombre AS categoria_nombre, v.org
                   v.codigo_certificado, to_char(v.vence_en, 'YYYY-MM-DD') AS vence_en,
                   CASE WHEN v.estado = 'aprobada' AND v.vence_en < current_date THEN 'vencida'
                        ELSE v.estado::text END AS estado,
-                  v.observacion, v.fuente_url, v.creado_en, v.revisado_en`;
+                  v.observacion, v.fuente_url, v.creado_en, v.revisado_en,
+                  -- una aprobada que ya tiene una renovación aprobada más reciente
+                  EXISTS (SELECT 1 FROM verificaciones n
+                           WHERE n.prestador_id = v.prestador_id AND n.categoria_id = v.categoria_id
+                             AND n.estado = 'aprobada' AND n.creado_en > v.creado_en) AS renovada`;
 
 // ------------------------------------------------------------------ lado del prestador
 export async function solicitar(prestadorId, { categoria, numero_registro, codigo_certificado }) {
