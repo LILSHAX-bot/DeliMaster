@@ -34,6 +34,23 @@ npm.cmd run dev             # API en http://localhost:3000
 npm.cmd test                # pruebas automáticas
 ```
 
+## Datos de demostración
+
+`npm.cmd run db:demo` (en `backend/`) carga cuentas ficticias de Ñuble con un historial coherente: 36 trabajos
+cerrados con pago, comisión, transferencia, chat, gastos y reseñas. La reputación sale de esas reseñas.
+Se puede correr varias veces: no duplica ni borra nada. Contraseña de todas las cuentas: `demo1234`.
+
+| Cuenta | Rol | Para mostrar |
+|---|---|---|
+| `ana.perez@demo.cl`, `carolina.munoz@demo.cl` (y 6 clientes más) | Cliente | Catálogo, pedir un servicio, pagar con Webpay, cerrar y calificar |
+| `juan.soto@demo.cl` | Prestador (electricidad, SEC) | 14 trabajos, 4,6 ★, panel contable y pagos por transferir |
+| `maria.fuentes@demo.cl` | Prestadora (electricidad, SEC) | Certificado por vencer y una disputa abierta |
+| `luis.contreras@demo.cl` | Prestador (poda de altura) | Trabajos de campo y finanzas del mes |
+| `contacto@agricolanuble.demo.cl` | Contratista agrícola | Pagos liberados sin datos bancarios (aviso en el panel) |
+| `roberto.cifuentes@demo.cl` | Prestador nuevo | Sin reseñas: visibilidad inicial en el catálogo |
+| `rodrigo.valdes@demo.cl` | Prestador | Verificación SEC por revisar (no aparece en el catálogo) |
+| `admin@demo.cl` | Administración | Panel completo; `jorge.sepulveda@demo.cl` aparece en moderación |
+
 ## Pagos de prueba (Webpay, ambiente de integración)
 
 No se mueve dinero real. Datos de prueba publicados por Transbank:
