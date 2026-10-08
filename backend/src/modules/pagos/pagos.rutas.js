@@ -6,11 +6,11 @@ import { validar } from '../../middlewares/validar.js';
 import { autenticar, autorizar } from '../../middlewares/autenticacion.js';
 import { AppError } from '../../utils/AppError.js';
 import * as servicio from './pagos.servicio.js';
+import { limitePagos } from '../../middlewares/limites.js';
+import { urlApi } from '../../utils/seguridad.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// URL pública de la API tal como la llamó el cliente (sirve en cualquier red: casa, punto de acceso…)
-const urlApi = (req) => `${req.protocol}://${req.get('host')}/api`;
 
 // ------------------------------------------------------------------ /api/solicitudes/:id/pago
 export const rutasPagoSolicitud = Router({ mergeParams: true });
@@ -19,7 +19,7 @@ const esquemaIniciar = z.object({
   volver_a: z.string().max(500, 'Dirección de retorno demasiado larga'),
 });
 
-rutasPagoSolicitud.post('/', autenticar, autorizar('cliente'), validar(esquemaIniciar), async (req, res) => {
+rutasPagoSolicitud.post('/', autenticar, autorizar('cliente'), limitePagos, validar(esquemaIniciar), async (req, res) => {
   if (!UUID.test(req.params.id)) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
   if (!servicio.destinoPermitido(req.body.volver_a, req.get('host'))) {
     throw new AppError('Dirección de retorno no permitida', 422, 'RETORNO_NO_PERMITIDO');

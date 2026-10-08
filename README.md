@@ -59,6 +59,10 @@ npm.cmd install
 npm.cmd run dev             # panel en http://localhost:5173
 ```
 
+## Seguridad
+
+Análisis OWASP y configuración obligatoria para producción: [docs/seguridad-owasp.md](docs/seguridad-owasp.md).
+
 ## Avance por sprint
 
 Ver [docs/plan-desarrollo.md](docs/plan-desarrollo.md).

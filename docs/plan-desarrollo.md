@@ -33,7 +33,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] HU-16 Resolución de disputas: liberar al prestador o reembolsar al cliente por Webpay
 - [x] HU-17 Certificado SEC con código y vencimiento (3 meses): renovación desde DeliMaster Pro
 - [x] Datos bancarios del prestador (RUT validado) y script para crear la cuenta de administración
-- [ ] Análisis OWASP y corrección de vulnerabilidades
+- [x] Análisis OWASP (API, Mobile y Web Top 10): 15 hallazgos corregidos, 0 críticos o altos abiertos — ver [seguridad-owasp.md](seguridad-owasp.md)
 
 ## Sprint 6 · Evaluación (semana 13) — OE6
 - [ ] Pruebas funcionales de flujos críticos y prueba de usabilidad (SUS)
@@ -68,3 +68,6 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Reembolso primero en Transbank y después en la base | Si Webpay rechaza el reembolso, la disputa sigue abierta y el dinero retenido; nunca queda un estado a medias. |
 | Tras el pago, el chat permite teléfonos pero bloquea pagos por fuera | Las partes deben poder coordinarse, pero no desviar trabajos adicionales fuera de la plataforma (RN-08). |
 | Vencimiento de la verificación en la base de datos | El catálogo, el perfil y la asignación usan la misma condición de vigencia; nada puede saltársela. |
+| Límites de uso por usuario y por cuenta (express-rate-limit) | El OCR consume mucha CPU y el chat se puede inundar; el freno por IP no basta contra fuerza bruta distribuida. |
+| Sesión de administración de 8 horas | Da acceso a datos de todos y a mover dinero; las apps mantienen 7 días por comodidad. |
+| Registro de eventos de seguridad en JSON | Permite buscar intentos de ataque en los registros del proveedor sin guardar contraseñas ni tokens. |

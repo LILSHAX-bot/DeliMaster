@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 import { pool } from '../db/pool.js';
+import { registrarEventoSeguridad } from '../utils/seguridad.js';
 
 // Exige un JWT válido en el encabezado "Authorization: Bearer <token>" y una cuenta activa.
 // Deja en req.usuario el id y el rol del usuario autenticado.
@@ -22,7 +23,10 @@ export async function autenticar(req, _res, next) {
   }
   try {
     const usuario = await cuentaActiva(payload.sub);
-    if (!usuario) return next(new AppError('Tu cuenta está desactivada o ya no existe', 401, 'CUENTA_DESACTIVADA'));
+    if (!usuario) {
+      registrarEventoSeguridad('sesion_de_cuenta_desactivada', { usuario: payload.sub, ruta: req.originalUrl });
+      return next(new AppError('Tu cuenta está desactivada o ya no existe', 401, 'CUENTA_DESACTIVADA'));
+    }
     req.usuario = usuario;
     next();
   } catch (err) {
@@ -40,6 +44,7 @@ export async function cuentaActiva(id) {
 export function autorizar(...roles) {
   return (req, _res, next) => {
     if (!roles.includes(req.usuario?.rol)) {
+      registrarEventoSeguridad('acceso_denegado', { usuario: req.usuario?.id, rol: req.usuario?.rol, ruta: req.originalUrl });
       return next(new AppError('No tienes permiso para esta acción', 403, 'SIN_PERMISO'));
     }
     next();

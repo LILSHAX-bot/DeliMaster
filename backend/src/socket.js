@@ -12,7 +12,7 @@ let io = null;
 const sala = (solicitudId) => `solicitud:${solicitudId}`;
 
 export function iniciarSocket(servidorHttp) {
-  io = new Server(servidorHttp, { cors: { origin: '*' } });
+  io = new Server(servidorHttp, { cors: { origin: config.corsOrigenes.length ? config.corsOrigenes : '*' } });
 
   // Solo usuarios con sesión válida pueden conectarse
   io.use(async (socket, next) => {
@@ -46,6 +46,12 @@ export function iniciarSocket(servidorHttp) {
   });
 
   return io;
+}
+
+// Saca a todos de la sala del chat: se usa cuando la solicitud cambia de prestador o se cancela,
+// para que quien ya no participa deje de recibir los mensajes en tiempo real (OWASP API1)
+export function expulsarDeSala(solicitudId) {
+  io?.in(sala(solicitudId)).socketsLeave(sala(solicitudId));
 }
 
 // Avisa un mensaje nuevo a quienes tienen abierto el chat de esa solicitud

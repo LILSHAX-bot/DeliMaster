@@ -5,6 +5,7 @@ import { AppError } from '../../utils/AppError.js';
 import { interpretar } from './interprete.js';
 import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
 import { pasarela } from '../pagos/pasarela.js';
+import { expulsarDeSala } from '../../socket.js';
 
 // ------------------------------------------------------------------ máquina de estados
 // Transiciones permitidas. Las de pago, cierre y disputa se activan en el Sprint 4.
@@ -40,6 +41,7 @@ export async function liberarVencidas(db = pool) {
     [config.plazoRespuestaMin]);
   for (const { id } of rows) {
     await registrarEvento(db, id, 'asignada', 'creada', null, 'El prestador no respondió dentro del plazo');
+    expulsarDeSala(id);   // el prestador anterior deja de recibir el chat
   }
 
   // Cierre automático: si el prestador terminó y el cliente no confirma ni reporta un problema
@@ -255,6 +257,7 @@ export async function responder(usuario, id, { aceptar, precio }) {
       await registrarEvento(db, id, 'asignada', 'creada', usuario.id, 'El prestador rechazó el trabajo');
     }
   });
+  if (!aceptar) expulsarDeSala(id);   // quien rechazó deja de recibir el chat en tiempo real
   return aceptar ? obtener(usuario, id) : { id, estado: 'creada' };
 }
 
@@ -269,6 +272,7 @@ export async function cancelar(usuario, id, { motivo }) {
     await db.query(`UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1`, [id]);
     await registrarEvento(db, id, s.estado, 'cancelada', usuario.id, motivo ?? null);
   });
+  expulsarDeSala(id);
   return obtener(usuario, id);
 }
 

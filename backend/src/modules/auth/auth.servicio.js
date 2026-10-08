@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { pool, enTransaccion } from '../../db/pool.js';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
+import { registrarEventoSeguridad, ocultarCorreo } from '../../utils/seguridad.js';
 
 const COSTO_BCRYPT = 12;
 // Hash de referencia: se compara contra él cuando el correo no existe, para que la respuesta
@@ -15,7 +16,8 @@ const COLUMNAS_PUBLICAS = 'id, rol, nombre, email, telefono, comuna, creado_en';
 export function firmarToken(usuario) {
   return jwt.sign({ rol: usuario.rol }, config.jwtSecret, {
     subject: usuario.id,
-    expiresIn: config.jwtExpira,
+    // La sesión de administración dura menos (8 h por defecto) que la de las apps (7 días)
+    expiresIn: usuario.rol === 'admin' ? config.jwtExpiraAdmin : config.jwtExpira,
     algorithm: 'HS256',
   });
 }
@@ -55,9 +57,11 @@ export async function iniciarSesion({ email, password }) {
 
   // Mismo mensaje si el correo no existe o la contraseña es incorrecta (no revela cuentas).
   if (!encontrado || !coincide) {
+    registrarEventoSeguridad('login_fallido', { email: ocultarCorreo(email), cuenta_existe: Boolean(encontrado) });
     throw new AppError('Correo o contraseña incorrectos', 401, 'CREDENCIALES_INVALIDAS');
   }
   if (!encontrado.activo) {
+    registrarEventoSeguridad('login_cuenta_desactivada', { usuario: encontrado.id });
     throw new AppError('Esta cuenta está desactivada', 403, 'CUENTA_DESACTIVADA');
   }
   const { password_hash: _h, activo: _a, ...usuario } = encontrado;

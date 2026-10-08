@@ -10,6 +10,7 @@ module.exports = ({ config }) => ({
   slug: esPro ? 'delimaster-pro' : 'delimaster-lite',
   scheme: esPro ? 'delimasterpro' : 'delimaster',
   ios: { ...config.ios, bundleIdentifier: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite' },
-  android: { ...config.android, package: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite' },
+  // OWASP M9: sin respaldo automático de los datos de la app en la nube de Google
+  android: { ...config.android, package: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite', allowBackup: false },
   extra: { ...config.extra, variante: esPro ? 'pro' : 'lite' },
 });

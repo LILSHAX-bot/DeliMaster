@@ -7,3 +7,9 @@ import { Platform } from 'react-native';
 export const API_URL = Platform.OS === 'web' && typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3000/api`
   : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000/api');
+
+// OWASP M5 (comunicación insegura): una versión publicada nunca habla con la API sin cifrar.
+// En desarrollo se permite http porque la API corre en el computador de la red local.
+if (!__DEV__ && !API_URL.startsWith('https://')) {
+  throw new Error('En producción EXPO_PUBLIC_API_URL debe usar https://');
+}

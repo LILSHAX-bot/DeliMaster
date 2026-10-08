@@ -8,6 +8,7 @@ import {
   esquemaReportar, esquemaResena,
 } from './solicitudes.esquemas.js';
 import * as servicio from './solicitudes.servicio.js';
+import { limiteSolicitudes } from '../../middlewares/limites.js';
 
 export const rutasSolicitudes = Router();
 rutasSolicitudes.use(autenticar);
@@ -19,12 +20,12 @@ function idValido(req) {
 }
 
 // HU-08: vista previa de lo que entendió el sistema, antes de crear la solicitud
-rutasSolicitudes.post('/interpretar', autorizar('cliente'), validar(esquemaInterpretar), async (req, res) => {
+rutasSolicitudes.post('/interpretar', autorizar('cliente'), limiteSolicitudes, validar(esquemaInterpretar), async (req, res) => {
   res.json(await servicio.interpretarTexto(req.body.descripcion));
 });
 
 // HU-08 / HU-12: crear solicitud (idempotente por id)
-rutasSolicitudes.post('/', autorizar('cliente'), validar(esquemaCrear), async (req, res) => {
+rutasSolicitudes.post('/', autorizar('cliente'), limiteSolicitudes, validar(esquemaCrear), async (req, res) => {
   const { rows } = await pool.query('SELECT id, comuna FROM usuarios WHERE id = $1', [req.usuario.id]);
   const resultado = await servicio.crear({ ...req.usuario, comuna: rows[0]?.comuna }, req.body);
   res.status(resultado.creada ? 201 : 200).json(resultado);

@@ -184,4 +184,12 @@ describe('HU-11 · Verificación de prestadores', { skip: !hayBaseDeDatos && mot
     assert.equal((await solicitar()).status, 201);
     assert.deepEqual(await enCatalogo(), [prestador.id]);   // mientras tanto sigue vigente
   });
+
+  test('la fuente de una verificación solo puede ser un enlace http o https', async () => {
+    const { body } = await solicitar();
+    const res = await comoAdmin(request(app).patch(`/api/admin/verificaciones/${body.verificacion.id}`))
+      .send({ ...APROBAR(), fuente_url: 'javascript:alert(document.cookie)' });
+    assert.equal(res.status, 422);
+    assert.ok(res.body.error.campos.fuente_url);
+  });
 });

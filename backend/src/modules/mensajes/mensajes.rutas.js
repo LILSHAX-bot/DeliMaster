@@ -4,6 +4,7 @@ import { validar } from '../../middlewares/validar.js';
 import { autenticar } from '../../middlewares/autenticacion.js';
 import { AppError } from '../../utils/AppError.js';
 import * as servicio from './mensajes.servicio.js';
+import { limiteMensajes } from '../../middlewares/limites.js';
 
 // Montado en /api/solicitudes/:id/mensajes
 export const rutasMensajes = Router({ mergeParams: true });
@@ -24,6 +25,6 @@ rutasMensajes.get('/', async (req, res) => {
 });
 
 // HU-04: enviar un mensaje (pasa por el filtro anti-fuga)
-rutasMensajes.post('/', validar(esquemaMensaje), async (req, res) => {
+rutasMensajes.post('/', limiteMensajes, validar(esquemaMensaje), async (req, res) => {
   res.status(201).json(await servicio.enviar(req.usuario, idValido(req), req.body.contenido));
 });

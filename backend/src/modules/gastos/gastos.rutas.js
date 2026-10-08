@@ -5,6 +5,8 @@ import { validar, validarConsulta } from '../../middlewares/validar.js';
 import { autenticar, autorizar } from '../../middlewares/autenticacion.js';
 import { AppError } from '../../utils/AppError.js';
 import * as servicio from './gastos.servicio.js';
+import { limiteBoletas } from '../../middlewares/limites.js';
+import { urlApi } from '../../utils/seguridad.js';
 import { firmaValida } from './almacen.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,14 +14,14 @@ const id = (valor, mensaje) => {
   if (!UUID.test(valor)) throw new AppError(mensaje, 404, 'NO_ENCONTRADO');
   return valor;
 };
-const urlApi = (req) => `${req.protocol}://${req.get('host')}/api`;
 
 // ------------------------------------------------------------------ /api/solicitudes/:id/boletas
 // Se monta antes del lector JSON general para aceptar fotos de hasta ~6 MB solo en esta ruta.
 export const rutasBoletas = Router({ mergeParams: true });
 rutasBoletas.post('/',
+  // Primero la sesión y el límite de uso (solo leen encabezados) y recién después se lee la foto
+  autenticar, autorizar('prestador'), limiteBoletas,
   express.json({ limit: '9mb' }),   // 6 MB de imagen ≈ 8 MB en base64
-  autenticar, autorizar('prestador'),
   validar(z.object({ imagen_base64: z.string().min(100, 'Falta la foto de la boleta') })),
   async (req, res) => {
     res.status(201).json(await servicio.leerYGuardarBoleta(

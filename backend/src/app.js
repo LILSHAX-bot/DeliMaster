@@ -12,19 +12,25 @@ import { rutasPagoSolicitud, rutasWebpay } from './modules/pagos/pagos.rutas.js'
 import { rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas } from './modules/gastos/gastos.rutas.js';
 import { rutasAdmin } from './modules/admin/admin.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
+import { limiteGeneral } from './middlewares/limites.js';
+import { config } from './config/env.js';
 
 // La app se construye por separado del servidor para poder probarla sin abrir un puerto.
 export function crearApp() {
   const app = express();
+  if (config.confiarEnProxy) app.set('trust proxy', config.confiarEnProxy);   // IP y protocolo reales detrás del PaaS
 
   app.use(helmet());
-  app.use(cors());
+  // Sin lista (desarrollo) se acepta cualquier origen; en producción solo los dominios configurados.
+  // La API usa tokens en el encabezado, no cookies, por lo que no es vulnerable a CSRF.
+  app.use(cors(config.corsOrigenes.length ? { origin: config.corsOrigenes } : {}));
+  app.use(limiteGeneral);
   // Las fotos de boletas (HU-09) se aceptan más grandes; esta ruta va antes del lector JSON general
   app.use('/api/solicitudes/:id/boletas', rutasBoletas);
   app.use(express.json({ limit: '1mb' }));
 
-  // Índice de la API: útil al abrir http://localhost:3000 en el navegador
-  app.get('/', (_req, res) => {
+  // Índice de la API: útil en desarrollo; en producción no se publica el inventario de rutas (OWASP API9)
+  if (!config.esProduccion) app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
       version: '0.9.0',
