@@ -22,7 +22,10 @@ export async function autenticar(req, _res, next) {
       401, expirado ? 'SESION_EXPIRADA' : 'SESION_INVALIDA'));
   }
   try {
-    const usuario = await cuentaActiva(payload.sub);
+    const { usuario, motivo } = await revisarCuenta(payload.sub, payload.iat);
+    if (motivo === 'sesion_cerrada') {
+      return next(new AppError('Tu sesión se cerró porque se cambió la contraseña. Vuelve a iniciar sesión.', 401, 'SESION_EXPIRADA'));
+    }
     if (!usuario) {
       registrarEventoSeguridad('sesion_de_cuenta_desactivada', { usuario: payload.sub, ruta: req.originalUrl });
       return next(new AppError('Tu cuenta está desactivada o ya no existe', 401, 'CUENTA_DESACTIVADA'));
@@ -34,10 +37,20 @@ export async function autenticar(req, _res, next) {
   }
 }
 
-// Id y rol vigentes de una cuenta activa (null si no existe o fue desactivada)
-export async function cuentaActiva(id) {
-  const { rows } = await pool.query('SELECT id, rol FROM usuarios WHERE id = $1 AND activo', [id]);
-  return rows[0] ?? null;
+// Revisa que la cuenta exista, esté activa y que el token sea posterior al último cierre de sesiones
+// (por ejemplo, un cambio de contraseña). Devuelve { usuario: { id, rol } } o { motivo }.
+export async function revisarCuenta(id, emitidoEn) {
+  const { rows } = await pool.query(
+    'SELECT id, rol, activo, extract(epoch FROM sesiones_desde)::bigint AS sesiones_desde FROM usuarios WHERE id = $1', [id]);
+  const c = rows[0];
+  if (!c || !c.activo) return { motivo: 'desactivada' };
+  if (c.sesiones_desde && Number(emitidoEn ?? 0) < Number(c.sesiones_desde)) return { motivo: 'sesion_cerrada' };
+  return { usuario: { id: c.id, rol: c.rol } };
+}
+
+// Id y rol vigentes de una cuenta activa con un token válido (null si no)
+export async function cuentaActiva(id, emitidoEn) {
+  return (await revisarCuenta(id, emitidoEn)).usuario ?? null;
 }
 
 // Restringe una ruta a ciertos roles. Usar siempre después de autenticar.

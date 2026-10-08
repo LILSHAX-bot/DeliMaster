@@ -34,6 +34,12 @@ npm.cmd run dev             # API en http://localhost:3000
 npm.cmd test                # pruebas automáticas
 ```
 
+## Cuentas y correo
+
+El registro exige aceptar los Términos de uso y la Política de privacidad (`mobile/src/legal/textos.js`; la versión
+debe coincidir con `VERSION_TERMINOS` del backend). Para recuperar la contraseña se envía un código por correo: sin
+SMTP configurado (ver `backend/.env.example`), el correo aparece en la consola del backend.
+
 ## Datos de demostración
 
 `npm.cmd run db:demo` (en `backend/`) carga cuentas ficticias de Ñuble con un historial coherente: 36 trabajos

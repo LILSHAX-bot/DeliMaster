@@ -37,7 +37,7 @@ describe('HU-03 · Pago en garantía con Webpay', { skip: !hayBaseDeDatos && mot
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `p${n}@test.cl`, password: 'clave1234', comuna: 'Chillán' });
+      .send({ rol, nombre, email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
     return { id: body.usuario.id, token: body.token };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);

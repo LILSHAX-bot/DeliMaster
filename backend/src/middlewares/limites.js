@@ -43,3 +43,8 @@ export const limiteMensajes = crear({ minutos: 1, maximo: 30, nombre: 'mensajes'
 export const limiteSolicitudes = crear({ minutos: 60, maximo: 30, nombre: 'solicitudes' });  // crear e interpretar
 export const limitePagos = crear({ minutos: 10, maximo: 10, nombre: 'iniciar_pago' });
 
+// Cuentas: cambiar la contraseña (5 intentos fallidos) y recuperar el acceso (por correo)
+export const limiteCambioPassword = crear({ minutos: 15, maximo: 5, nombre: 'cambio_password', soloFallidos: true });
+const porCorreo = (prefijo) => (req) => `${prefijo}:${String(req.body?.email ?? '').trim().toLowerCase() || ipKeyGenerator(req.ip)}`;
+export const limiteRecuperacion = crear({ minutos: 15, maximo: 3, nombre: 'recuperacion', clave: porCorreo('recuperar') });
+export const limiteRestablecer = crear({ minutos: 15, maximo: 10, nombre: 'restablecer', clave: porCorreo('restablecer') });

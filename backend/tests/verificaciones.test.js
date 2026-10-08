@@ -22,7 +22,7 @@ describe('HU-11 · Verificación de prestadores', { skip: !hayBaseDeDatos && mot
   beforeEach(async () => {
     await limpiarBase(pool);
     const { body } = await request(app).post('/api/auth/registro').send({
-      rol: 'prestador', nombre: 'Juan Soto', email: 'juan@test.cl', password: 'clave1234',
+      rol: 'prestador', nombre: 'Juan Soto', email: 'juan@test.cl', password: 'clave1234', acepta_terminos: true,
     });
     prestador = { id: body.usuario.id, token: body.token };
     await request(app).put('/api/prestadores/yo').set('Authorization', `Bearer ${prestador.token}`)

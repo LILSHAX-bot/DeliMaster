@@ -21,7 +21,7 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
   async function crearPrestador(nombre, ficha) {
     n++;
     const { body } = await request(app).post('/api/auth/registro').send({
-      rol: 'prestador', nombre, email: `p${n}@test.cl`, password: 'clave1234', telefono: '912345678',
+      rol: 'prestador', nombre, email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true, telefono: '912345678',
     });
     const res = await request(app).put('/api/prestadores/yo')
       .set('Authorization', `Bearer ${body.token}`).send(ficha);
@@ -66,7 +66,7 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
 
   test('un cliente no puede editar una ficha de prestador', async () => {
     const { body } = await request(app).post('/api/auth/registro').send({
-      rol: 'cliente', nombre: 'Ana', email: 'ana@test.cl', password: 'clave1234',
+      rol: 'cliente', nombre: 'Ana', email: 'ana@test.cl', password: 'clave1234', acepta_terminos: true,
     });
     const res = await request(app).put('/api/prestadores/yo')
       .set('Authorization', `Bearer ${body.token}`).send({ disponible: false });

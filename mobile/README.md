@@ -28,6 +28,10 @@ Cada app acepta solo su tipo de cuenta: si un cliente entra a Pro (o un prestado
 | Pro | `/trabajo/[id]` | Gastos del trabajo: fotografiar la boleta, confirmar el total leído o ingresarlo a mano | HU-09 |
 | Pro | `/finanzas` | Ingreso neto, gastos, ganancia y monto por cobrar del mes | HU-09 |
 | Pro | `/datos-pago` | RUT, banco y cuenta para recibir las transferencias | HU-13 |
+| Ambas | `/cuenta` | Mi cuenta: nombre, celular y comuna; cambiar contraseña; documentos; cerrar sesión | — |
+| Ambas | `/recuperar` | Recuperar la contraseña con un código de 6 dígitos enviado al correo | — |
+| Ambas | `/terminos`, `/privacidad` | Términos de uso y Política de privacidad (se aceptan al registrarse) | — |
+| Ambas | `/aceptar-terminos` | Aparece si la cuenta no ha aceptado la versión vigente de los términos | — |
 | Pro | `/verificaciones` | Código del certificado SEC, vigencia y renovación antes del vencimiento | HU-17 |
 | Lite | (en `/nueva-solicitud` y `/solicitudes`) | Sin señal: la solicitud se guarda y se envía sola al volver la conexión | HU-12 |
 

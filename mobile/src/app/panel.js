@@ -14,7 +14,7 @@ const esVisible = (c) => !c.requiere_verificacion || c.verificacion === 'aprobad
 
 // DeliMaster Pro: panel del prestador
 export default function Panel() {
-  const { usuario, cerrarSesion } = useSesion();
+  const { usuario } = useSesion();
   const [ficha, setFicha] = useState(null);
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -47,8 +47,8 @@ export default function Panel() {
     <Stack.Screen
       options={{
         headerRight: () => (
-          <Pressable onPress={cerrarSesion} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: espacio.m }}>
-            <Text style={{ color: colores.primario, fontWeight: '600' }}>Salir</Text>
+          <Pressable onPress={() => router.push('/cuenta')} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: espacio.m }}>
+            <Text style={{ color: colores.primario, fontWeight: '600' }}>Mi cuenta</Text>
           </Pressable>
         ),
       }}

@@ -25,9 +25,34 @@ export const esquemaRegistro = z.object({
   password: esquemaPassword,
   telefono: telefono.optional(),
   comuna: esquemaComuna.optional(),
+  // Ley N.º 21.719: el registro exige aceptar expresamente los términos y la política de privacidad
+  acepta_terminos: z.literal(true, { error: 'Debes aceptar los Términos de uso y la Política de privacidad' }),
 });
 
 export const esquemaLogin = z.object({
   email,
   password: z.string().min(1, 'Ingresa tu contraseña').max(72),
 });
+
+// Datos que cada persona puede editar de su cuenta (el correo no se cambia aquí)
+export const esquemaPerfil = z.object({
+  nombre: z.string().trim().min(2, 'El nombre es muy corto').max(100).optional(),
+  // Vacío = quitar el celular
+  telefono: z.union([telefono, z.literal('').transform(() => null), z.null()]).optional(),
+  comuna: esquemaComuna.optional(),
+}).refine((d) => Object.keys(d).length > 0, 'No hay cambios que guardar');
+
+export const esquemaCambioPassword = z.object({
+  actual: z.string().min(1, 'Ingresa tu contraseña actual').max(72),
+  nueva: esquemaPassword,
+}).refine((d) => d.actual !== d.nueva, { path: ['nueva'], message: 'La nueva contraseña debe ser distinta de la actual' });
+
+export const esquemaRecuperar = z.object({ email });
+
+export const esquemaRestablecer = z.object({
+  email,
+  codigo: z.string().trim().regex(/^\d{6}$/, 'El código tiene 6 dígitos'),
+  nueva: esquemaPassword,
+});
+
+export const esquemaTerminos = z.object({ version: z.string().trim().min(1).max(20) });

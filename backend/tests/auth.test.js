@@ -11,7 +11,7 @@ describe('HU-10 · Registro e inicio de sesión', { skip: !hayBaseDeDatos && mot
     rol: 'cliente',
     nombre: 'Ana Pérez',
     email: 'Ana.Perez@Correo.cl',
-    password: 'clave1234',
+    password: 'clave1234', acepta_terminos: true,
     telefono: '9 1234 5678',
     comuna: 'Chillán',
   };
@@ -68,7 +68,7 @@ describe('HU-10 · Registro e inicio de sesión', { skip: !hayBaseDeDatos && mot
   test('inicia sesión con credenciales correctas', async () => {
     await request(app).post('/api/auth/registro').send(cliente);
     const res = await request(app).post('/api/auth/login')
-      .send({ email: 'ana.perez@correo.cl', password: 'clave1234' });
+      .send({ email: 'ana.perez@correo.cl', password: 'clave1234', acepta_terminos: true });
     assert.equal(res.status, 200);
     assert.ok(res.body.token);
   });

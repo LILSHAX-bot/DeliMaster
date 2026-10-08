@@ -18,7 +18,7 @@ export function iniciarSocket(servidorHttp) {
   io.use(async (socket, next) => {
     try {
       const payload = jwt.verify(socket.handshake.auth?.token ?? '', config.jwtSecret, { algorithms: ['HS256'] });
-      const usuario = await cuentaActiva(payload.sub);   // una cuenta desactivada no puede conectarse
+      const usuario = await cuentaActiva(payload.sub, payload.iat);   // ni cuentas desactivadas ni sesiones cerradas
       if (!usuario) return next(new Error('NO_AUTENTICADO'));
       socket.data.usuario = usuario;
       next();

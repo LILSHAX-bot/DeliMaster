@@ -35,7 +35,7 @@ describe('Panel de administración (HU-13, HU-14, HU-16)', { skip: !hayBaseDeDat
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `a${n}@test.cl`, password: 'clave1234', comuna: 'Chillán', telefono: '+56911112222' });
+      .send({ rol, nombre, email: `a${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán', telefono: '+56911112222' });
     return { id: body.usuario.id, token: body.token, email: `a${n}@test.cl` };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);
@@ -265,7 +265,7 @@ describe('Panel de administración (HU-13, HU-14, HU-16)', { skip: !hayBaseDeDat
     const yo = await como(prestador)(request(app).get('/api/prestadores/yo'));
     assert.equal(yo.status, 401);
     assert.equal(yo.body.error.codigo, 'CUENTA_DESACTIVADA');
-    const login = await request(app).post('/api/auth/login').send({ email: prestador.email, password: 'clave1234' });
+    const login = await request(app).post('/api/auth/login').send({ email: prestador.email, password: 'clave1234', acepta_terminos: true });
     assert.notEqual(login.status, 200);
 
     // Se puede reactivar

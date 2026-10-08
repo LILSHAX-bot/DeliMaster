@@ -33,6 +33,9 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] HU-16 Resolución de disputas: liberar al prestador o reembolsar al cliente por Webpay
 - [x] HU-17 Certificado SEC con código y vencimiento (3 meses): renovación desde DeliMaster Pro
 - [x] Datos bancarios del prestador (RUT validado) y script para crear la cuenta de administración
+- [x] Términos de uso y Política de privacidad con aceptación registrada (versión y fecha)
+- [x] Mi cuenta: editar nombre, celular y comuna; cambiar contraseña (cierra las demás sesiones)
+- [x] Recuperar contraseña con código de un solo uso (hash, 15 minutos, 5 intentos)
 - [x] Análisis OWASP (API, Mobile y Web Top 10): 15 hallazgos corregidos, 0 críticos o altos abiertos — ver [seguridad-owasp.md](seguridad-owasp.md)
 
 ## Sprint 6 · Evaluación (semana 13) — OE6
@@ -76,3 +79,6 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Límites de uso por usuario y por cuenta (express-rate-limit) | El OCR consume mucha CPU y el chat se puede inundar; el freno por IP no basta contra fuerza bruta distribuida. |
 | Sesión de administración de 8 horas | Da acceso a datos de todos y a mover dinero; las apps mantienen 7 días por comodidad. |
 | Registro de eventos de seguridad en JSON | Permite buscar intentos de ataque en los registros del proveedor sin guardar contraseñas ni tokens. |
+| Aceptación de términos con versión y fecha | Prueba el consentimiento (Ley 21.719); una versión nueva se vuelve a pedir en la app. |
+| Código de 6 dígitos y no enlace para recuperar la contraseña | Se escribe en la misma app del celular; se guarda solo su hash, vence en 15 minutos y se anula al quinto intento. |
+| `sesiones_desde` en la cuenta | Cambiar o recuperar la contraseña cierra las demás sesiones aunque los JWT no hayan vencido. |

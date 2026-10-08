@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { router } from 'expo-router';
+import { Casilla } from '../components/Casilla';
 import { useSesion } from '../context/sesion';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
@@ -14,6 +16,7 @@ export default function Registro() {
   const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  const [acepta, setAcepta] = useState(false);
 
   const cambiar = (campo) => (valor) => setDatos((d) => ({ ...d, [campo]: valor }));
 
@@ -24,7 +27,7 @@ export default function Registro() {
     try {
       // Los campos opcionales vacíos no se envían
       const cuerpo = Object.fromEntries(Object.entries(datos).filter(([, v]) => v.trim() !== ''));
-      await registrar({ ...cuerpo, rol: ROL_APP });
+      await registrar({ ...cuerpo, rol: ROL_APP, acepta_terminos: acepta });
     } catch (e) {
       setErrores(e.campos);
       setError(Object.keys(e.campos).length ? 'Revisa los campos marcados.' : e.message);
@@ -53,7 +56,14 @@ export default function Registro() {
         <Campo etiqueta="Contraseña" value={datos.password} onChangeText={cambiar('password')}
           error={errores.password} secureTextEntry autoComplete="new-password" textContentType="newPassword"
           ayuda="Mínimo 8 caracteres, con letras y números." />
-        <Boton titulo="Crear cuenta" onPress={enviar} cargando={enviando} />
+        <Casilla marcada={acepta} onCambio={setAcepta} error={errores.acepta_terminos}>
+          Acepto los{' '}
+          <Text style={estilos.enlace} onPress={() => router.push('/terminos')}>Términos de uso</Text>
+          {' '}y la{' '}
+          <Text style={estilos.enlace} onPress={() => router.push('/privacidad')}>Política de privacidad</Text>
+          {' '}de DeliMaster.
+        </Casilla>
+        <Boton titulo="Crear cuenta" onPress={enviar} cargando={enviando} deshabilitado={!acepta} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -62,4 +72,5 @@ export default function Registro() {
 const estilos = StyleSheet.create({
   contenido: { padding: espacio.l, maxWidth: 480, width: '100%', alignSelf: 'center' },
   intro: { fontSize: 15, color: colores.textoSuave, marginBottom: espacio.l },
+  enlace: { color: colores.primario, fontWeight: '700', textDecorationLine: 'underline' },
 });

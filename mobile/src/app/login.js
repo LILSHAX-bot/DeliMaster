@@ -70,6 +70,7 @@ export default function Login() {
             onSubmitEditing={enviar}
           />
           <Boton titulo="Iniciar sesión" onPress={enviar} cargando={enviando} />
+          <Link href="/recuperar" style={[estilos.enlace, estilos.olvido]}>¿Olvidaste tu contraseña?</Link>
 
           <View style={estilos.pie}>
             <Text style={estilos.pieTexto}>¿No tienes cuenta? </Text>
@@ -94,4 +95,5 @@ const estilos = StyleSheet.create({
   pie: { flexDirection: 'row', justifyContent: 'center', marginTop: espacio.l },
   pieTexto: { color: colores.textoSuave, fontSize: 15 },
   enlace: { color: colores.primario, fontSize: 15, fontWeight: '700' },
+  olvido: { textAlign: 'center', marginTop: espacio.m },
 });

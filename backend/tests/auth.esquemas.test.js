@@ -13,7 +13,7 @@ test('contraseñas válidas e inválidas', () => {
 
 test('normaliza correo y teléfono chileno', () => {
   const r = esquemaRegistro.parse({
-    rol: 'cliente', nombre: '  Luis  ', email: ' LUIS@Mail.CL ', password: 'abc12345', telefono: '+56 9 8765-4321',
+    rol: 'cliente', nombre: '  Luis  ', email: ' LUIS@Mail.CL ', password: 'abc12345', telefono: '+56 9 8765-4321', acepta_terminos: true,
   });
   assert.equal(r.email, 'luis@mail.cl');
   assert.equal(r.nombre, 'Luis');

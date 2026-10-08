@@ -1,0 +1,83 @@
+// Términos de uso y Política de privacidad de DeliMaster.
+// VERSION_TERMINOS debe coincidir con la del backend (auth.servicio.js): si se publica una versión
+// nueva, la app vuelve a pedir la aceptación a cada persona.
+export const VERSION_TERMINOS = '1.0';
+export const FECHA_TERMINOS = 'octubre de 2026';
+
+export const AVISO_PROYECTO = 'DeliMaster es un proyecto en desarrollo (Proyecto de Título, INACAP Chillán). '
+  + 'Antes de operar comercialmente, estos documentos serán revisados por un abogado.';
+
+export const TERMINOS = [
+  ['Qué es DeliMaster', [
+    'DeliMaster conecta a clientes con prestadores independientes de oficios y trabajos de campo de la Región de Ñuble. Intermedia la contratación, el pago y la comunicación, pero no ejecuta los trabajos: cada prestador es responsable del servicio que presta.',
+  ]],
+  ['Tu cuenta', [
+    'Para usar DeliMaster debes ser mayor de 18 años y entregar datos verdaderos. Cada persona tiene una sola cuenta y es responsable de cuidar su contraseña, que puede cambiar o recuperar desde la aplicación.',
+  ]],
+  ['Cómo se contrata', [
+    'El cliente describe lo que necesita y elige a un prestador del catálogo. El prestador tiene 30 minutos para aceptar, indicando su precio, o rechazar. El precio aceptado es el que se paga.',
+  ]],
+  ['Pago protegido', [
+    'El cliente paga con Webpay (Transbank). DeliMaster nunca ve ni guarda los datos de la tarjeta.',
+    'El dinero queda retenido por DeliMaster hasta el cierre del trabajo: cuando el cliente confirma que quedó bien o, si no responde, 72 horas después de que el prestador lo marca como terminado. Luego se transfiere al prestador dentro de 48 horas hábiles, descontada la comisión.',
+  ]],
+  ['Comisión', [
+    'DeliMaster cobra una comisión de 12% sobre el precio de cada trabajo cerrado, que se descuenta del monto que recibe el prestador. Registrarse y usar la aplicación no tiene costo. Si la comisión cambia, se avisará con anticipación.',
+  ]],
+  ['Reclamos y disputas', [
+    'Antes del cierre, el cliente puede reportar un problema. El dinero sigue retenido y el equipo revisa la evidencia (chat, fotos e historial) para decidir si libera el pago al prestador o reembolsa el total al cliente a través de Webpay. La decisión y su fundamento quedan registrados.',
+  ]],
+  ['Chat y filtro de seguridad', [
+    'Hasta que el pago está protegido, el chat bloquea teléfonos, correos, datos bancarios, enlaces y propuestas de pagar por fuera de la plataforma. Después del pago se pueden compartir teléfonos para coordinar la visita, pero se siguen bloqueando las propuestas de pago por fuera y los datos bancarios.',
+    'Los mensajes bloqueados no llegan a la otra persona y quedan registrados. El equipo puede revisarlos para resolver disputas o moderar la plataforma.',
+  ]],
+  ['Reseñas y orden del catálogo', [
+    'Solo el cliente de un trabajo cerrado en DeliMaster puede calificarlo, una vez. El catálogo ordena a los prestadores con un promedio ponderado que considera sus calificaciones y cuántas tiene; quien recién comienza parte con una puntuación inicial para tener visibilidad. DeliMaster no vende posiciones en el catálogo.',
+  ]],
+  ['Verificación de oficios regulados', [
+    'Los oficios que exigen habilitación legal, como la electricidad (SEC), solo se muestran con un certificado vigente revisado por el equipo. El certificado de la SEC dura tres meses y debe renovarse. La verificación confirma el registro oficial, pero no garantiza la calidad de un trabajo.',
+  ]],
+  ['Lo que no está permitido', [
+    'Acordar pagos fuera de la plataforma, entregar datos falsos, hacerse pasar por otra persona, ofrecer servicios regulados sin la habilitación correspondiente y publicar contenido ofensivo o fraudulento. DeliMaster puede suspender o desactivar las cuentas que lo hagan, registrando el motivo.',
+  ]],
+  ['Responsabilidades', [
+    'Los prestadores trabajan de forma independiente: DeliMaster no dirige ni supervisa su trabajo, y cada uno es responsable de la calidad del servicio y de sus obligaciones tributarias. DeliMaster responde por la custodia del dinero retenido y por el funcionamiento de la plataforma.',
+  ]],
+  ['Cambios y legislación', [
+    'Si estos términos cambian, la aplicación pedirá aceptarlos de nuevo antes de seguir. Se rigen por las leyes de Chile.',
+  ]],
+];
+
+export const PRIVACIDAD = [
+  ['Responsable', [
+    'El equipo de DeliMaster (Proyecto de Título TIHI84, INACAP sede Chillán) es responsable del tratamiento de tus datos, conforme a las leyes N.º 19.628 y N.º 21.719.',
+  ]],
+  ['Qué datos usamos', [
+    'Cuenta: nombre, correo, celular (opcional), comuna y tu contraseña, que se guarda cifrada y nadie puede leer.',
+    'Uso del servicio: tus solicitudes, los mensajes del chat (incluidos los bloqueados), los pagos (monto, orden y código de autorización) y las reseñas.',
+    'Prestadores: ficha, certificados (número y código), datos bancarios para recibir pagos, fotos de boletas y gastos del panel contable.',
+    'Seguridad: registros de intentos de inicio de sesión fallidos y de acciones bloqueadas.',
+  ]],
+  ['Para qué los usamos', [
+    'Para operar la contratación, los pagos y las transferencias; verificar oficios regulados; resolver disputas; prevenir fraudes y fugas de pago; ofrecer el panel contable al prestador, y obtener estadísticas generales que no identifican a nadie.',
+  ]],
+  ['Por qué podemos usarlos', [
+    'Porque los aceptas al registrarte y porque son necesarios para prestarte el servicio que pides.',
+  ]],
+  ['Quién ve tus datos', [
+    'La otra parte de un trabajo solo ve tu primer nombre (si eres cliente) o tu nombre, comunas y reputación (si eres prestador). Nunca ve tu teléfono, correo ni datos bancarios a través de la aplicación.',
+    'El equipo de DeliMaster accede a ellos solo para operar la plataforma, resolver disputas y moderar. Además, los procesan los proveedores necesarios: Transbank (pagos), el servicio de alojamiento y base de datos y, si está activo, Google Cloud Vision (lectura de boletas). No vendemos tus datos.',
+  ]],
+  ['Cuánto tiempo los guardamos', [
+    'Mientras tu cuenta esté activa. Los registros de pagos y del libro contable se conservan por obligaciones contables y de trazabilidad. Las fotos de boletas se guardan hasta que el prestador las elimina.',
+  ]],
+  ['Tus derechos', [
+    'Puedes pedir acceso, rectificación, supresión, oposición, portabilidad y bloqueo de tus datos. Tu nombre, celular y comuna los puedes editar en «Mi cuenta»; para lo demás, solicítalo al equipo de DeliMaster.',
+  ]],
+  ['Seguridad', [
+    'Conexión cifrada, contraseñas protegidas con hash, sesión guardada de forma cifrada en el celular, fotos de boletas con enlaces que vencen en una hora y registro de eventos de seguridad.',
+  ]],
+  ['Menores de edad y cambios', [
+    'DeliMaster no está dirigido a menores de 18 años. Si esta política cambia, te lo avisaremos y pediremos tu aceptación de nuevo.',
+  ]],
+];

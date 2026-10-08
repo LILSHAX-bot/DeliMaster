@@ -19,7 +19,7 @@ describe('Seguridad · límites de uso', { skip: !hayBaseDeDatos && motivoOmisio
     app = crearApp();
     const registrar = async (rol, email) => {
       const { body } = await request(app).post('/api/auth/registro')
-        .send({ rol, nombre: 'Usuario Prueba', email, password: 'clave1234', comuna: 'Chillán' });
+        .send({ rol, nombre: 'Usuario Prueba', email, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
       return { id: body.usuario.id, token: body.token };
     };
     cliente = await registrar('cliente', 'limite.cliente@test.cl');
@@ -38,11 +38,11 @@ describe('Seguridad · límites de uso', { skip: !hayBaseDeDatos && motivoOmisio
       const res = await request(app).post('/api/auth/login').send({ email: 'limite.cliente@test.cl', password: `mala${i}xx1` });
       assert.equal(res.status, 401);
     }
-    const bloqueada = await request(app).post('/api/auth/login').send({ email: 'limite.cliente@test.cl', password: 'clave1234' });
+    const bloqueada = await request(app).post('/api/auth/login').send({ email: 'limite.cliente@test.cl', password: 'clave1234', acepta_terminos: true });
     assert.equal(bloqueada.status, 429);   // ni siquiera con la contraseña correcta
     assert.equal(bloqueada.body.error.codigo, 'DEMASIADOS_INTENTOS');
     // Otras cuentas no se ven afectadas
-    const otra = await request(app).post('/api/auth/login').send({ email: 'limite.prestador@test.cl', password: 'clave1234' });
+    const otra = await request(app).post('/api/auth/login').send({ email: 'limite.prestador@test.cl', password: 'clave1234', acepta_terminos: true });
     assert.equal(otra.status, 200);
   });
 

@@ -19,6 +19,9 @@ function Navegacion() {
   }
 
   const conSesion = Boolean(usuario);
+  // Quien no ha aceptado los términos vigentes solo ve la pantalla para aceptarlos
+  const pendientes = conSesion && usuario.terminos_pendientes;
+  const habilitado = conSesion && !pendientes;
   // El orden importa: si una ruta queda bloqueada, Expo Router lleva a la primera disponible.
   return (
     <Stack
@@ -32,10 +35,16 @@ function Navegacion() {
       <Stack.Protected guard={!conSesion}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="registro" options={{ title: 'Crear cuenta' }} />
+        <Stack.Screen name="recuperar" options={{ title: 'Recuperar contraseña' }} />
+      </Stack.Protected>
+
+      {/* Términos de uso y privacidad pendientes (versión nueva o cuenta anterior a ellos) */}
+      <Stack.Protected guard={Boolean(pendientes)}>
+        <Stack.Screen name="aceptar-terminos" options={{ title: 'Términos actualizados', headerBackVisible: false }} />
       </Stack.Protected>
 
       {/* DeliMaster Pro (prestador): panel, ficha y verificaciones */}
-      <Stack.Protected guard={conSesion && ES_PRO}>
+      <Stack.Protected guard={habilitado && ES_PRO}>
         <Stack.Screen name="panel" options={{ title: NOMBRE_APP }} />
         <Stack.Screen name="ficha" options={{ title: 'Editar mi ficha' }} />
         <Stack.Screen name="verificaciones" options={{ title: 'Verificaciones' }} />
@@ -46,7 +55,7 @@ function Navegacion() {
       </Stack.Protected>
 
       {/* DeliMaster Lite (cliente): catálogo (HU-01) y perfil del prestador (HU-02) */}
-      <Stack.Protected guard={conSesion && !ES_PRO}>
+      <Stack.Protected guard={habilitado && !ES_PRO}>
         <Stack.Screen name="index" options={{ title: 'DeliMaster' }} />
         <Stack.Screen name="prestador/[id]" options={{ title: 'Perfil del prestador' }} />
         <Stack.Screen name="nueva-solicitud" options={{ title: 'Pedir un servicio' }} />
@@ -54,10 +63,15 @@ function Navegacion() {
         <Stack.Screen name="solicitud/[id]" options={{ title: 'Mi solicitud' }} />
       </Stack.Protected>
 
-      {/* Compartido por ambas apps: chat de una solicitud (HU-04) */}
-      <Stack.Protected guard={conSesion}>
+      {/* Compartido por ambas apps: chat de una solicitud (HU-04) y la cuenta */}
+      <Stack.Protected guard={habilitado}>
         <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
+        <Stack.Screen name="cuenta" options={{ title: 'Mi cuenta' }} />
       </Stack.Protected>
+
+      {/* Documentos legales: se pueden leer siempre, con o sin sesión */}
+      <Stack.Screen name="terminos" options={{ title: 'Términos de uso' }} />
+      <Stack.Screen name="privacidad" options={{ title: 'Política de privacidad' }} />
     </Stack>
   );
 }

@@ -1,8 +1,12 @@
 import { Router } from 'express';
 import { validar } from '../../middlewares/validar.js';
 import { autenticar } from '../../middlewares/autenticacion.js';
-import { limiteAutenticacionIp, limiteLoginCuenta } from '../../middlewares/limites.js';
-import { esquemaRegistro, esquemaLogin } from './auth.esquemas.js';
+import {
+  limiteAutenticacionIp, limiteLoginCuenta, limiteCambioPassword, limiteRecuperacion, limiteRestablecer,
+} from '../../middlewares/limites.js';
+import {
+  esquemaRegistro, esquemaLogin, esquemaPerfil, esquemaCambioPassword, esquemaRecuperar, esquemaRestablecer, esquemaTerminos,
+} from './auth.esquemas.js';
 import * as servicio from './auth.servicio.js';
 
 export const rutasAuth = Router();
@@ -22,4 +26,29 @@ rutasAuth.post('/login', limiteAutenticacionIp, limiteLoginCuenta, validar(esque
 // Datos del usuario de la sesión actual (la app lo usa al abrirse)
 rutasAuth.get('/yo', autenticar, async (req, res) => {
   res.json({ usuario: await servicio.obtenerPerfil(req.usuario.id) });
+});
+
+// Editar nombre, celular y comuna
+rutasAuth.put('/yo', autenticar, validar(esquemaPerfil), async (req, res) => {
+  res.json({ usuario: await servicio.actualizarPerfil(req.usuario.id, req.body) });
+});
+
+// Aceptar la versión vigente de los Términos de uso y la Política de privacidad
+rutasAuth.post('/terminos', autenticar, validar(esquemaTerminos), async (req, res) => {
+  res.json({ usuario: await servicio.aceptarTerminos(req.usuario.id, req.body) });
+});
+
+// Cambiar la contraseña: cierra las demás sesiones y devuelve un token nuevo
+rutasAuth.put('/password', autenticar, limiteCambioPassword, validar(esquemaCambioPassword), async (req, res) => {
+  res.json(await servicio.cambiarPassword(req.usuario.id, req.body));
+});
+
+// Recuperar la contraseña: 1) pedir un código por correo · 2) usarlo para crear una nueva
+rutasAuth.post('/recuperar', limiteAutenticacionIp, limiteRecuperacion, validar(esquemaRecuperar), async (req, res) => {
+  await servicio.solicitarRecuperacion(req.body);
+  res.json({ mensaje: 'Si el correo está registrado, te enviamos un código para crear una nueva contraseña.' });
+});
+
+rutasAuth.post('/restablecer', limiteAutenticacionIp, limiteRestablecer, validar(esquemaRestablecer), async (req, res) => {
+  res.json(await servicio.restablecerPassword(req.body));
 });

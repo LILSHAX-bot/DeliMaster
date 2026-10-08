@@ -33,12 +33,17 @@ export function crearApp() {
   if (!config.esProduccion) app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
-      version: '0.9.0',
+      version: '0.10.0',
       rutas: {
         'GET /api/salud': 'Estado del servicio',
         'POST /api/auth/registro': 'Crear cuenta de cliente o prestador (HU-10)',
         'POST /api/auth/login': 'Iniciar sesión (HU-10)',
         'GET /api/auth/yo': 'Datos del usuario con sesión (requiere token)',
+        'PUT /api/auth/yo': 'Editar nombre, celular y comuna',
+        'POST /api/auth/terminos': 'Aceptar la versión vigente de los términos y la política de privacidad',
+        'PUT /api/auth/password': 'Cambiar la contraseña (cierra las demás sesiones)',
+        'POST /api/auth/recuperar': 'Pedir un código por correo para recuperar la contraseña',
+        'POST /api/auth/restablecer': 'Crear una nueva contraseña con el código recibido',
         'GET /api/categorias': 'Categorías habilitadas',
         'GET /api/comunas': 'Comunas de Ñuble',
         'GET /api/prestadores?categoria=&comuna=&pagina=': 'Catálogo de prestadores (HU-01, HU-07)',

@@ -1,0 +1,146 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { api } from '../lib/api';
+import { useSesion } from '../context/sesion';
+import { Aviso } from '../components/Aviso';
+import { Boton } from '../components/Boton';
+import { Campo } from '../components/Campo';
+import { colores, espacio, radio } from '../theme';
+
+// Mi cuenta (ambas apps): datos personales, cambio de contraseña, documentos legales y cierre de sesión
+export default function Cuenta() {
+  const { usuario, actualizarUsuario, abrirSesion, cerrarSesion } = useSesion();
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
+        <MisDatos usuario={usuario} alGuardar={actualizarUsuario} />
+        <CambiarPassword alCambiar={abrirSesion} />
+
+        <View style={estilos.tarjeta}>
+          <Text style={estilos.titulo}>Documentos</Text>
+          <Enlace texto="Términos de uso" onPress={() => router.push('/terminos')} />
+          <Enlace texto="Política de privacidad" onPress={() => router.push('/privacidad')} />
+        </View>
+
+        <Boton titulo="Cerrar sesión" variante="secundario" onPress={cerrarSesion} />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Enlace({ texto, onPress }) {
+  return (
+    <Pressable onPress={onPress} style={estilos.enlaceFila} accessibilityRole="link">
+      <Text style={estilos.enlace}>{texto}</Text>
+      <Text style={estilos.enlace}>→</Text>
+    </Pressable>
+  );
+}
+
+function MisDatos({ usuario, alGuardar }) {
+  const [datos, setDatos] = useState({
+    nombre: usuario.nombre, telefono: usuario.telefono ?? '', comuna: usuario.comuna ?? '',
+  });
+  const [errores, setErrores] = useState({});
+  const [error, setError] = useState(null);
+  const [exito, setExito] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const cambiar = (campo) => (valor) => { setDatos((d) => ({ ...d, [campo]: valor })); setExito(null); };
+
+  async function guardar() {
+    setGuardando(true);
+    setError(null);
+    setErrores({});
+    try {
+      const cuerpo = { nombre: datos.nombre.trim(), telefono: datos.telefono.trim() };
+      if (datos.comuna.trim()) cuerpo.comuna = datos.comuna.trim();
+      const { usuario: u } = await api.put('/auth/yo', cuerpo);
+      alGuardar(u);
+      setDatos({ nombre: u.nombre, telefono: u.telefono ?? '', comuna: u.comuna ?? '' });
+      setExito('Datos guardados.');
+    } catch (e) {
+      setErrores(e.campos ?? {});
+      setError(Object.keys(e.campos ?? {}).length ? 'Revisa los campos marcados.' : e.message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <View style={estilos.tarjeta}>
+      <Text style={estilos.titulo}>Mis datos</Text>
+      <Aviso mensaje={error} />
+      {exito ? <Text style={estilos.exito}>{exito}</Text> : null}
+      <Campo etiqueta="Nombre" value={datos.nombre} onChangeText={cambiar('nombre')} error={errores.nombre} autoComplete="name" />
+      <Text style={estilos.etiqueta}>Correo</Text>
+      <Text style={estilos.fijo}>{usuario.email}</Text>
+      <Campo etiqueta="Celular (opcional)" value={datos.telefono} onChangeText={cambiar('telefono')} error={errores.telefono}
+        placeholder="9 1234 5678" keyboardType="phone-pad" ayuda="Nunca se muestra a la otra parte. Déjalo vacío para quitarlo." />
+      <Campo etiqueta="Comuna" value={datos.comuna} onChangeText={cambiar('comuna')} error={errores.comuna} placeholder="Chillán" />
+      <Boton titulo="Guardar datos" onPress={guardar} cargando={guardando} deshabilitado={datos.nombre.trim().length < 2} />
+    </View>
+  );
+}
+
+function CambiarPassword({ alCambiar }) {
+  const [actual, setActual] = useState('');
+  const [nueva, setNueva] = useState('');
+  const [repetir, setRepetir] = useState('');
+  const [errores, setErrores] = useState({});
+  const [error, setError] = useState(null);
+  const [exito, setExito] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+
+  async function cambiar() {
+    setError(null);
+    setErrores({});
+    setExito(null);
+    if (nueva !== repetir) {
+      setErrores({ repetir: 'Las contraseñas no coinciden' });
+      return;
+    }
+    setGuardando(true);
+    try {
+      // La API cierra las demás sesiones y entrega un token nuevo para seguir en esta
+      await alCambiar(await api.put('/auth/password', { actual, nueva }));
+      setActual(''); setNueva(''); setRepetir('');
+      setExito('Contraseña cambiada. Se cerraron tus sesiones en otros dispositivos.');
+    } catch (e) {
+      setErrores(e.campos ?? {});
+      setError(e.message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <View style={estilos.tarjeta}>
+      <Text style={estilos.titulo}>Cambiar contraseña</Text>
+      <Aviso mensaje={error} />
+      {exito ? <Text style={estilos.exito}>{exito}</Text> : null}
+      <Campo etiqueta="Contraseña actual" value={actual} onChangeText={setActual} error={errores.actual}
+        secureTextEntry autoComplete="current-password" textContentType="password" />
+      <Campo etiqueta="Nueva contraseña" value={nueva} onChangeText={setNueva} error={errores.nueva}
+        secureTextEntry autoComplete="new-password" textContentType="newPassword" ayuda="Mínimo 8 caracteres, con letras y números." />
+      <Campo etiqueta="Repite la nueva contraseña" value={repetir} onChangeText={setRepetir} error={errores.repetir}
+        secureTextEntry autoComplete="new-password" textContentType="newPassword" />
+      <Boton titulo="Cambiar contraseña" onPress={cambiar} cargando={guardando} deshabilitado={!actual || !nueva || !repetir} />
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  tarjeta: {
+    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
+    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
+  },
+  titulo: { fontSize: 17, fontWeight: '700', color: colores.texto, marginBottom: espacio.m },
+  etiqueta: { fontSize: 14, fontWeight: '600', color: colores.texto, marginBottom: espacio.xs },
+  fijo: { fontSize: 16, color: colores.textoSuave, marginBottom: espacio.m },
+  exito: { color: colores.verificado, fontSize: 14, fontWeight: '600', marginBottom: espacio.m },
+  enlaceFila: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: espacio.s },
+  enlace: { color: colores.primario, fontWeight: '700', fontSize: 15 },
+});

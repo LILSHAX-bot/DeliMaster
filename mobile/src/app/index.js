@@ -14,7 +14,7 @@ const POR_PAGINA = 20;
 
 // HU-01: catálogo de prestadores filtrable por categoría y comuna
 export default function Catalogo() {
-  const { usuario, cerrarSesion } = useSesion();
+  const { usuario } = useSesion();
   const { items: enCola } = useCola();
   const [categorias, setCategorias] = useState([]);
   const [comunas, setComunas] = useState([]);
@@ -57,8 +57,8 @@ export default function Catalogo() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable onPress={cerrarSesion} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: espacio.m }}>
-              <Text style={{ color: colores.primario, fontWeight: '600' }}>Salir</Text>
+            <Pressable onPress={() => router.push('/cuenta')} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: espacio.m }}>
+              <Text style={{ color: colores.primario, fontWeight: '600' }}>Mi cuenta</Text>
             </Pressable>
           ),
         }}

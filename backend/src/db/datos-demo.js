@@ -16,6 +16,7 @@ import { pool, enTransaccion } from './pool.js';
 import { config } from '../config/env.js';
 import { calcularComision } from '../modules/pagos/pagos.servicio.js';
 import { digitoVerificador } from '../utils/rut.js';
+import { VERSION_TERMINOS } from '../modules/auth/auth.servicio.js';
 
 const CLAVE_DEMO = 'demo1234';
 const DIA = 86_400_000;
@@ -171,9 +172,10 @@ const CHAT = [
 // ------------------------------------------------------------------ cuentas
 async function asegurarUsuario(db, { rol, nombre, email, comuna, telefono }, hash) {
   await db.query(
-    `INSERT INTO usuarios (rol, nombre, email, telefono, password_hash, comuna, creado_en)
-     VALUES ($1, $2, $3, $4, $5, $6, now() - interval '150 days') ON CONFLICT ((lower(email))) DO NOTHING`,
-    [rol, nombre, email, telefono ?? null, hash, comuna]);
+    `INSERT INTO usuarios (rol, nombre, email, telefono, password_hash, comuna, creado_en, terminos_version, terminos_aceptados_en)
+     VALUES ($1, $2, $3, $4, $5, $6, now() - interval '150 days', $7, now() - interval '150 days')
+     ON CONFLICT ((lower(email))) DO NOTHING`,
+    [rol, nombre, email, telefono ?? null, hash, comuna, VERSION_TERMINOS]);
   const { rows } = await db.query('SELECT id FROM usuarios WHERE lower(email) = $1', [email]);
   return rows[0].id;
 }
@@ -431,6 +433,9 @@ async function cargar() {
     const ids = await cuentas(db, hash);
     const nuevos = await historial(db, ids);
     const casos = await casosParaElPanel(db, ids);
+    // Las cuentas de demostración ya aceptaron los términos vigentes (las sesiones de prueba no se interrumpen)
+    await db.query(`UPDATE usuarios SET terminos_version = $1, terminos_aceptados_en = creado_en
+                     WHERE email LIKE '%demo.cl' AND terminos_version IS DISTINCT FROM $1`, [VERSION_TERMINOS]);
     // Cuentas de demostración creadas por versiones anteriores de este script: también desde hace 5 meses
     await db.query(`UPDATE usuarios SET creado_en = now() - interval '150 days'
                      WHERE email LIKE '%demo.cl' AND creado_en > now() - interval '60 days'`);
