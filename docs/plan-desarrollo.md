@@ -36,7 +36,12 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] Análisis OWASP (API, Mobile y Web Top 10): 15 hallazgos corregidos, 0 críticos o altos abiertos — ver [seguridad-owasp.md](seguridad-owasp.md)
 
 ## Sprint 6 · Evaluación (semana 13) — OE6
-- [ ] Pruebas funcionales de flujos críticos y prueba de usabilidad (SUS)
+- [x] Preparación: kit de evaluación (protocolo, consentimiento, tareas, cuestionario SUS) y planilla con cálculo automático — ver [evaluacion/](evaluacion/README.md)
+- [x] Datos de demostración realistas para las sesiones (`npm run db:demo`)
+- [ ] Entrevistas de validación con 5 clientes y 5 prestadores (OE1)
+- [ ] Prueba de usabilidad con SUS ≥ 68 (OE6)
+- [ ] Pruebas funcionales de los 22 flujos críticos
+- [ ] Corrección de hallazgos de severidad alta e informe de evaluación
 
 ## Decisiones técnicas
 | Decisión | Motivo |
