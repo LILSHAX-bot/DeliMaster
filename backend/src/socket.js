@@ -5,6 +5,7 @@ import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { config } from './config/env.js';
 import { pool } from './db/pool.js';
+import { cuentaActiva } from './middlewares/autenticacion.js';
 
 let io = null;
 
@@ -14,10 +15,12 @@ export function iniciarSocket(servidorHttp) {
   io = new Server(servidorHttp, { cors: { origin: '*' } });
 
   // Solo usuarios con sesión válida pueden conectarse
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const payload = jwt.verify(socket.handshake.auth?.token ?? '', config.jwtSecret, { algorithms: ['HS256'] });
-      socket.data.usuario = { id: payload.sub, rol: payload.rol };
+      const usuario = await cuentaActiva(payload.sub);   // una cuenta desactivada no puede conectarse
+      if (!usuario) return next(new Error('NO_AUTENTICADO'));
+      socket.data.usuario = usuario;
       next();
     } catch {
       next(new Error('NO_AUTENTICADO'));

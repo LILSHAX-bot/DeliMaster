@@ -35,8 +35,8 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
 
   async function aprobarVerificacion(prestadorId, slug) {
     await pool.query(
-      `INSERT INTO verificaciones (prestador_id, categoria_id, organismo, numero_registro, estado, revisado_en)
-       SELECT $1, id, organismo, 'SEC-123', 'aprobada', now() FROM categorias WHERE slug = $2`,
+      `INSERT INTO verificaciones (prestador_id, categoria_id, organismo, numero_registro, estado, revisado_en, vence_en)
+       SELECT $1, id, organismo, 'SEC-123', 'aprobada', now(), current_date + 60 FROM categorias WHERE slug = $2`,
       [prestadorId, slug]);
   }
 

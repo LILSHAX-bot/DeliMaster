@@ -29,8 +29,8 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
       .send({ categorias, comunas_atendidas: ['Chillán'] });
     if (verificar) {
       await pool.query(
-        `INSERT INTO verificaciones (prestador_id, categoria_id, organismo, numero_registro, estado, revisado_en)
-         SELECT $1, id, organismo, 'SEC-1', 'aprobada', now() FROM categorias WHERE slug = $2`, [p.id, verificar]);
+        `INSERT INTO verificaciones (prestador_id, categoria_id, organismo, numero_registro, estado, revisado_en, vence_en)
+         SELECT $1, id, organismo, 'SEC-1', 'aprobada', now(), current_date + 60 FROM categorias WHERE slug = $2`, [p.id, verificar]);
     }
     return p;
   }

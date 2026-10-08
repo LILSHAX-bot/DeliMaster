@@ -1,5 +1,6 @@
 import { pool, enTransaccion } from '../../db/pool.js';
 import { AppError } from '../../utils/AppError.js';
+import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
 
 // ------------------------------------------------------------------ reputación (HU-07)
 // Promedio bayesiano: cada prestador parte con PESO_PREVIO reseñas "virtuales" de
@@ -13,7 +14,7 @@ export function puntajeReputacion(promedio, totalResenas) {
 }
 
 // Categorías en las que un prestador puede aparecer en el catálogo: las no reguladas,
-// y las reguladas solo si tiene una verificación aprobada para esa categoría.
+// y las reguladas solo si tiene una verificación aprobada y vigente para esa categoría (HU-17).
 const CTE_HABILITADAS = `
   habilitadas AS (
     SELECT pc.prestador_id, c.slug, c.nombre, c.requiere_verificacion AS verificada
@@ -24,7 +25,7 @@ const CTE_HABILITADAS = `
              SELECT 1 FROM verificaciones v
               WHERE v.prestador_id = pc.prestador_id
                 AND v.categoria_id = c.id
-                AND v.estado = 'aprobada'))
+                AND ${sqlVigente('v')}))
   )`;
 
 const SQL_PUNTAJE = `(${PESO_PREVIO} * ${CALIFICACION_PREVIA} + p.calificacion_promedio * p.total_resenas)
@@ -85,9 +86,9 @@ export async function perfilPublico(id) {
     pool.query(
       `SELECT url, creado_en FROM fotos_trabajo WHERE prestador_id = $1 ORDER BY creado_en DESC LIMIT 12`, [id]),
     pool.query(
-      `SELECT v.organismo, c.nombre AS categoria, v.revisado_en
+      `SELECT v.organismo, c.nombre AS categoria, v.revisado_en, to_char(v.vence_en, 'YYYY-MM-DD') AS vence_en
          FROM verificaciones v JOIN categorias c ON c.id = v.categoria_id
-        WHERE v.prestador_id = $1 AND v.estado = 'aprobada' ORDER BY v.revisado_en DESC`, [id]),
+        WHERE v.prestador_id = $1 AND ${sqlVigente('v')} ORDER BY v.revisado_en DESC`, [id]),
   ]);
 
   return { ...rows[0], resenas: resenas.rows, fotos: fotos.rows, verificaciones: verificaciones.rows };
@@ -102,10 +103,16 @@ export async function obtenerFicha(id) {
               SELECT json_agg(json_build_object(
                        'slug', c.slug, 'nombre', c.nombre,
                        'requiere_verificacion', c.requiere_verificacion, 'organismo', c.organismo,
-                       -- estado de la verificación más reciente (null si nunca la ha solicitado)
-                       'verificacion', (SELECT v.estado FROM verificaciones v
+                       -- estado de la verificación más reciente (null si nunca la ha solicitado);
+                       -- una aprobada cuyo certificado venció se informa como "vencida" (HU-17)
+                       'verificacion', (SELECT CASE WHEN v.estado = 'aprobada' AND v.vence_en < current_date
+                                                    THEN 'vencida' ELSE v.estado::text END
+                                          FROM verificaciones v
                                          WHERE v.prestador_id = p.usuario_id AND v.categoria_id = c.id
-                                         ORDER BY v.creado_en DESC LIMIT 1))
+                                         ORDER BY v.creado_en DESC LIMIT 1),
+                       'vence_en', (SELECT to_char(v.vence_en, 'YYYY-MM-DD') FROM verificaciones v
+                                     WHERE v.prestador_id = p.usuario_id AND v.categoria_id = c.id
+                                     ORDER BY v.creado_en DESC LIMIT 1))
                      ORDER BY c.nombre)
                 FROM prestador_categorias pc JOIN categorias c ON c.id = pc.categoria_id
                WHERE pc.prestador_id = p.usuario_id), '[]') AS categorias
@@ -147,4 +154,21 @@ export async function actualizarFicha(id, { descripcion, comunas_atendidas, cate
     }
   });
   return obtenerFicha(id);
+}
+
+// ------------------------------------------------------------------ HU-13: datos para recibir pagos
+// Solo los ve el propio prestador y el equipo (para transferir); nunca el cliente.
+export async function obtenerDatosPago(id) {
+  const { rows } = await pool.query(
+    'SELECT rut, banco, tipo_cuenta, numero_cuenta FROM prestadores WHERE usuario_id = $1', [id]);
+  if (!rows[0]) throw new AppError('No tienes una ficha de prestador', 404, 'FICHA_NO_ENCONTRADA');
+  const completos = Boolean(rows[0].rut && rows[0].banco && rows[0].tipo_cuenta && rows[0].numero_cuenta);
+  return { ...rows[0], completos };
+}
+
+export async function guardarDatosPago(id, { rut, banco, tipo_cuenta, numero_cuenta }) {
+  await pool.query(
+    'UPDATE prestadores SET rut = $2, banco = $3, tipo_cuenta = $4, numero_cuenta = $5 WHERE usuario_id = $1',
+    [id, rut, banco, tipo_cuenta, numero_cuenta]);
+  return obtenerDatosPago(id);
 }

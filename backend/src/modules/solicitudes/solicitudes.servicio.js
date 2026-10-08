@@ -3,6 +3,8 @@ import { pool, enTransaccion } from '../../db/pool.js';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { interpretar } from './interprete.js';
+import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
+import { pasarela } from '../pagos/pasarela.js';
 
 // ------------------------------------------------------------------ máquina de estados
 // Transiciones permitidas. Las de pago, cierre y disputa se activan en el Sprint 4.
@@ -207,7 +209,7 @@ export async function asignar(usuario, id, { prestador_id }) {
     exigirTransicion(s, 'asignada', 'Esta solicitud ya tiene un prestador asignado o no está activa');
 
     // El prestador debe estar activo, disponible y habilitado para esa categoría
-    // (si la categoría es regulada, con verificación aprobada).
+    // (si la categoría es regulada, con verificación aprobada y vigente).
     const { rowCount } = await db.query(
       `SELECT 1
          FROM prestadores p
@@ -217,7 +219,7 @@ export async function asignar(usuario, id, { prestador_id }) {
         WHERE p.usuario_id = $1 AND u.activo AND p.disponible AND c.activa
           AND (NOT c.requiere_verificacion OR EXISTS (
                 SELECT 1 FROM verificaciones v
-                 WHERE v.prestador_id = p.usuario_id AND v.categoria_id = c.id AND v.estado = 'aprobada'))`,
+                 WHERE v.prestador_id = p.usuario_id AND v.categoria_id = c.id AND ${sqlVigente('v')}))`,
       [prestador_id, s.categoria_id]);
     if (!rowCount) {
       throw new AppError('Este prestador no está disponible para este servicio', 422, 'PRESTADOR_NO_HABILITADO');
@@ -332,6 +334,49 @@ export async function reportar(usuario, id, { motivo }) {
     await registrarEvento(db, id, s.estado, 'en_disputa', usuario.id, motivo);
   });
   return obtener(usuario, id);
+}
+
+// ------------------------------------------------------------------ HU-16: resolución de disputas
+// El equipo revisa la evidencia (chat, fotos e historial) y decide:
+//  - liberar: el trabajo se da por bien hecho; se cierra y el pago queda liberado para el prestador.
+//  - reembolsar: se devuelve el pago completo al cliente por Webpay y la solicitud se cancela.
+export async function resolverDisputa(admin, id, { decision, observacion }) {
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.estado !== 'en_disputa') {
+      throw new AppError('Esta solicitud no tiene una disputa abierta', 409, 'ESTADO_INVALIDO');
+    }
+    if (decision === 'liberar') {
+      await aplicarCierre(db, s, admin.id, `Disputa resuelta a favor del prestador: ${observacion}`);
+      return;
+    }
+
+    const { rows: [mov] } = await db.query(
+      `SELECT lm.id, lm.estado, lm.monto_bruto, p.id AS pago_id, p.token_webpay
+         FROM ledger_movimientos lm JOIN pagos p ON p.id = lm.pago_id
+        WHERE lm.solicitud_id = $1 FOR UPDATE OF lm`, [id]);
+    if (!mov || mov.estado !== 'retenido') {
+      throw new AppError('El pago de esta solicitud no está retenido', 409, 'ESTADO_INVALIDO');
+    }
+    // Primero Transbank: si el reembolso falla, la transacción se revierte y la disputa sigue abierta
+    let reembolso;
+    try {
+      reembolso = await pasarela.reembolsar(mov.token_webpay, mov.monto_bruto);
+    } catch {
+      throw new AppError('Transbank no aceptó el reembolso; inténtalo de nuevo más tarde', 502, 'REEMBOLSO_FALLIDO');
+    }
+    await db.query("UPDATE ledger_movimientos SET estado = 'reembolsado' WHERE id = $1", [mov.id]);
+    await db.query(
+      `INSERT INTO ledger_eventos (movimiento_id, estado_anterior, estado_nuevo, monto, actor_id)
+       VALUES ($1, 'retenido', 'reembolsado', $2, $3)`, [mov.id, mov.monto_bruto, admin.id]);
+    await db.query(
+      `UPDATE pagos SET estado = 'anulado', respuesta = COALESCE(respuesta, '{}'::jsonb) || $2::jsonb WHERE id = $1`,
+      [mov.pago_id, { reembolso: reembolso ?? 'aceptado' }]);
+    await db.query("UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1", [id]);
+    await registrarEvento(db, id, 'en_disputa', 'cancelada', admin.id,
+      `Disputa resuelta a favor del cliente (reembolso): ${observacion}`);
+  });
+  return obtener(admin, id);
 }
 
 // ------------------------------------------------------------------ HU-06: reseña

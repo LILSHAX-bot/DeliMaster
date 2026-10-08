@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { validar, validarConsulta } from '../../middlewares/validar.js';
 import { autenticar, autorizar } from '../../middlewares/autenticacion.js';
 import { AppError } from '../../utils/AppError.js';
-import { esquemaCatalogo, esquemaFicha } from './prestadores.esquemas.js';
+import { esquemaCatalogo, esquemaFicha, esquemaDatosPago } from './prestadores.esquemas.js';
 import * as servicio from './prestadores.servicio.js';
 
 export const rutasPrestadores = Router();
@@ -21,6 +21,15 @@ rutasPrestadores.get('/yo', autenticar, autorizar('prestador'), async (req, res)
 
 rutasPrestadores.put('/yo', autenticar, autorizar('prestador'), validar(esquemaFicha), async (req, res) => {
   res.json({ ficha: await servicio.actualizarFicha(req.usuario.id, req.body) });
+});
+
+// HU-13: datos bancarios para recibir los pagos liberados
+rutasPrestadores.get('/yo/datos-pago', autenticar, autorizar('prestador'), async (req, res) => {
+  res.json({ datos_pago: await servicio.obtenerDatosPago(req.usuario.id) });
+});
+
+rutasPrestadores.put('/yo/datos-pago', autenticar, autorizar('prestador'), validar(esquemaDatosPago), async (req, res) => {
+  res.json({ datos_pago: await servicio.guardarDatosPago(req.usuario.id, req.body) });
 });
 
 // HU-02: perfil público de un prestador

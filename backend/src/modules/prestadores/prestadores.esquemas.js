@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { esquemaComuna } from '../../utils/comunas.js';
+import { normalizarRut, rutValido } from '../../utils/rut.js';
 
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9-]+$/, 'Categoría no válida');
 
@@ -26,3 +27,17 @@ export const esquemaFicha = z.object({
     .optional(),
   disponible: z.boolean().optional(),
 }).refine((f) => Object.keys(f).length > 0, 'No hay cambios que guardar');
+
+// HU-13: datos para que el equipo transfiera al prestador los pagos liberados
+export const TIPOS_CUENTA = ['Cuenta Corriente', 'Cuenta Vista', 'Cuenta de Ahorro', 'CuentaRUT'];
+
+export const esquemaDatosPago = z.object({
+  rut: z.string().trim()
+    .refine(rutValido, 'El RUT no es válido (revisa el dígito verificador)')
+    .transform(normalizarRut),
+  banco: z.string().trim().min(3, 'Indica el banco').max(60, 'Nombre de banco demasiado largo'),
+  tipo_cuenta: z.enum(TIPOS_CUENTA, { error: 'Elige un tipo de cuenta válido' }),
+  numero_cuenta: z.string().trim()
+    .transform((n) => n.replace(/[\s.-]/g, ''))
+    .pipe(z.string().regex(/^\d{4,20}$/, 'El número de cuenta debe tener solo dígitos (4 a 20)')),
+});

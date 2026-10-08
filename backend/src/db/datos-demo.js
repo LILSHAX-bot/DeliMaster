@@ -45,8 +45,10 @@ async function cargar() {
          SELECT $1, id FROM categorias WHERE slug = ANY ($2)`, [id, p.categorias]);
       if (p.verificar) {
         await db.query(
-          `INSERT INTO verificaciones (prestador_id, categoria_id, organismo, numero_registro, estado, fuente_url, revisado_en)
-           SELECT $1, id, organismo, 'DEMO-0001', 'aprobada', 'https://www.sec.cl', now() FROM categorias WHERE slug = $2`,
+          `INSERT INTO verificaciones (prestador_id, categoria_id, organismo, numero_registro, codigo_certificado,
+                                       estado, fuente_url, revisado_en, vence_en)
+           SELECT $1, id, organismo, 'DEMO-0001', 'DEMO-QR-0001', 'aprobada', 'https://www.sec.cl', now(), current_date + 75
+             FROM categorias WHERE slug = $2`,
           [id, p.verificar]);
       }
     }

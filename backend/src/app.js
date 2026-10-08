@@ -10,6 +10,7 @@ import { rutasSolicitudes } from './modules/solicitudes/solicitudes.rutas.js';
 import { rutasMensajes } from './modules/mensajes/mensajes.rutas.js';
 import { rutasPagoSolicitud, rutasWebpay } from './modules/pagos/pagos.rutas.js';
 import { rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas } from './modules/gastos/gastos.rutas.js';
+import { rutasAdmin } from './modules/admin/admin.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 
 // La app se construye por separado del servidor para poder probarla sin abrir un puerto.
@@ -26,7 +27,7 @@ export function crearApp() {
   app.get('/', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
-      version: '0.8.0',
+      version: '0.9.0',
       rutas: {
         'GET /api/salud': 'Estado del servicio',
         'POST /api/auth/registro': 'Crear cuenta de cliente o prestador (HU-10)',
@@ -40,8 +41,17 @@ export function crearApp() {
         'PUT /api/prestadores/yo': 'Editar ficha: descripción, comunas, categorías, disponibilidad',
         'GET /api/prestadores/yo/verificaciones': 'Mis solicitudes de verificación (HU-11)',
         'POST /api/prestadores/yo/verificaciones': 'Solicitar verificación SEC/SAG (HU-11)',
+        'GET|PUT /api/prestadores/yo/datos-pago': 'Datos bancarios para recibir los pagos (HU-13)',
         'GET /api/admin/verificaciones?estado=pendiente': 'Solicitudes por revisar (admin)',
-        'PATCH /api/admin/verificaciones/:id': 'Aprobar o rechazar una verificación (admin)',
+        'PATCH /api/admin/verificaciones/:id': 'Aprobar o rechazar una verificación, con vencimiento SEC (admin, HU-11, HU-17)',
+        'GET /api/admin/resumen': 'Métricas, indicadores y pendientes del equipo (admin, HU-14)',
+        'GET /api/admin/disputas?estado=abiertas|resueltas': 'Disputas (admin, HU-16)',
+        'GET /api/admin/solicitudes/:id': 'Evidencia completa: chat, pago, ledger e historial (admin)',
+        'POST /api/admin/disputas/:id/resolver': 'Liberar el pago al prestador o reembolsar al cliente (admin, HU-16)',
+        'GET /api/admin/liquidaciones': 'Pagos liberados por transferir y transferencias hechas (admin, HU-13)',
+        'POST /api/admin/liquidaciones/:prestadorId': 'Registrar una transferencia con su comprobante (admin, HU-13)',
+        'GET /api/admin/moderacion': 'Usuarios con mensajes bloqueados por el filtro (admin)',
+        'PATCH /api/admin/usuarios/:id': 'Activar o desactivar una cuenta (admin)',
         'POST /api/solicitudes/interpretar': 'Vista previa de lo que entendió el sistema (HU-08)',
         'POST /api/solicitudes': 'Crear solicitud en lenguaje natural; idempotente por id (HU-08, HU-12)',
         'GET /api/solicitudes': 'Mis solicitudes (cliente o prestador)',
@@ -74,6 +84,7 @@ export function crearApp() {
   app.use('/api/prestadores/yo/finanzas', rutasFinanzas);
   app.use('/api/prestadores', rutasPrestadores);
   app.use('/api/admin/verificaciones', rutasVerificacionAdmin);
+  app.use('/api/admin', rutasAdmin);
   app.use('/api/solicitudes/:id/mensajes', rutasMensajes);
   app.use('/api/solicitudes/:id/pago', rutasPagoSolicitud);
   app.use('/api/pagos/webpay', rutasWebpay);
