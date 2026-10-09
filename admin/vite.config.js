@@ -5,4 +5,10 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   server: { port: 5173, strictPort: true, host: true },
+  // Pruebas automáticas (npm.cmd test): navegador simulado con jsdom y la API simulada
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./tests/preparar.js'],
+    include: ['tests/**/*.test.{js,jsx}'],
+  },
 });

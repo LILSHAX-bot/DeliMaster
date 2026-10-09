@@ -32,3 +32,15 @@ npm.cmd run crear-admin -- --email equipo@delimaster.cl --nombre "Equipo DeliMas
 
 Con los datos de demostración existe `admin@demo.cl` (contraseña `demo1234`). La sesión se guarda
 solo en la pestaña: se cierra al cerrarla.
+
+## Pruebas automáticas
+
+```bash
+npm.cmd test           # una pasada (Vitest + Testing Library, navegador simulado con jsdom)
+npm.cmd run test:watch # se repiten al guardar
+```
+
+No necesitan el backend: cada prueba simula las respuestas de la API y revisa lo que el panel
+muestra y lo que envía. Cubren el ingreso (solo cuentas de administración, sesión por pestaña,
+cierre al vencer el token), verificaciones SEC/SAG, la resolución de disputas con confirmación,
+el registro de transferencias, la moderación de cuentas, el resumen con sus indicadores y el gráfico.
