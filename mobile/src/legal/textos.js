@@ -1,7 +1,7 @@
 // Términos de uso y Política de privacidad de DeliMaster.
 // VERSION_TERMINOS debe coincidir con la del backend (auth.servicio.js): si se publica una versión
 // nueva, la app vuelve a pedir la aceptación a cada persona.
-export const VERSION_TERMINOS = '1.0';
+export const VERSION_TERMINOS = '1.1';
 export const FECHA_TERMINOS = 'octubre de 2026';
 
 export const AVISO_PROYECTO = 'DeliMaster es un proyecto en desarrollo (Proyecto de Título, INACAP Chillán). '
@@ -9,7 +9,7 @@ export const AVISO_PROYECTO = 'DeliMaster es un proyecto en desarrollo (Proyecto
 
 export const TERMINOS = [
   ['Qué es DeliMaster', [
-    'DeliMaster conecta a clientes con prestadores independientes de oficios y trabajos de campo de la Región de Ñuble. Intermedia la contratación, el pago y la comunicación, pero no ejecuta los trabajos: cada prestador es responsable del servicio que presta.',
+    'DeliMaster conecta a clientes con prestadores independientes de oficios y trabajos de campo en Chillán. Intermedia la contratación, el pago y la comunicación, pero no ejecuta los trabajos: cada prestador es responsable del servicio que presta.',
   ]],
   ['Tu cuenta', [
     'Para usar DeliMaster debes ser mayor de 18 años y entregar datos verdaderos. Cada persona tiene una sola cuenta y es responsable de cuidar su contraseña, que puede cambiar o recuperar desde la aplicación.',
