@@ -21,6 +21,10 @@ module.exports = ({ config }) => ({
   // OWASP M9: sin respaldo automático de los datos de la app en la nube de Google
   android: { ...config.android, package: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite', allowBackup: false },
   extra: { ...config.extra, variante: esPro ? 'pro' : 'lite', eas: { projectId: proyecto.id } },
+  // Actualizaciones sin reinstalar (EAS Update): las APK descargan las correcciones al abrirse.
+  // Si cambia algo nativo (un paquete nuevo con código nativo), se sube "version" y se compila otra vez.
+  runtimeVersion: { policy: 'appVersion' },
+  updates: { url: `https://u.expo.dev/${proyecto.id}` },
   // Versión web compilada que entrega el servidor: Lite en / y Pro en /pro (npm.cmd run web:exportar)
   ...(process.env.EXPO_BASE_URL ? { experiments: { ...config.experiments, baseUrl: process.env.EXPO_BASE_URL } } : {}),
 });
