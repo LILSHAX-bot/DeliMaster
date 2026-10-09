@@ -11,6 +11,7 @@ describe('Navegación según la sesión', () => {
     simularApi({});
     const app = await abrirApp({ ruta: '/solicitudes', pantallas: { login: Login } });
     expect(await screen.findByText('DeliMaster Lite')).toBeOnTheScreen();
+    expect(screen.getByText('Maestros y trabajos de campo verificados en Chillán')).toBeOnTheScreen();
     expect(app.ruta()).toBe('/login');
   });
 

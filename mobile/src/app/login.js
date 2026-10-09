@@ -44,7 +44,7 @@ export default function Login() {
             <Text style={estilos.subtitulo}>
               {ES_PRO
                 ? 'Más clientes, cobro asegurado y tus finanzas en orden'
-                : 'Maestros y trabajos de campo verificados en Ñuble'}
+                : 'Maestros y trabajos de campo verificados en Chillán'}
             </Text>
           </View>
 
