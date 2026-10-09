@@ -4,13 +4,21 @@
 // La variante viaja en `extra` y se lee en tiempo de ejecución con expo-constants.
 const esPro = process.env.APP_VARIANTE === 'pro';
 
+// Proyectos en Expo (EAS Build), de la organización delimasters-team: uno por app
+const PROYECTO_EAS = {
+  lite: { slug: 'delimaster', id: 'dc57db4f-4f31-4f92-8973-134f0370369c' },
+  pro: { slug: 'delimaster-pro', id: 'ce7fb789-109b-4d61-8f68-a0843b4d799e' },
+};
+const proyecto = PROYECTO_EAS[esPro ? 'pro' : 'lite'];
+
 module.exports = ({ config }) => ({
   ...config,
   name: esPro ? 'DeliMaster Pro' : 'DeliMaster Lite',
-  slug: esPro ? 'delimaster-pro' : 'delimaster-lite',
+  slug: proyecto.slug,
+  owner: 'delimasters-team',
   scheme: esPro ? 'delimasterpro' : 'delimaster',
   ios: { ...config.ios, bundleIdentifier: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite' },
   // OWASP M9: sin respaldo automático de los datos de la app en la nube de Google
   android: { ...config.android, package: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite', allowBackup: false },
-  extra: { ...config.extra, variante: esPro ? 'pro' : 'lite' },
+  extra: { ...config.extra, variante: esPro ? 'pro' : 'lite', eas: { projectId: proyecto.id } },
 });
