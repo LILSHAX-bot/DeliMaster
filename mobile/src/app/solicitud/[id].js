@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api, consulta } from '../../lib/api';
 import { pagarConWebpay } from '../../lib/pago';
@@ -12,12 +12,13 @@ import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
 import { Campo } from '../../components/Campo';
-import { colores, espacio, radio } from '../../theme';
+import { colores, crearEstilos, espacio, radio } from '../../theme';
+import { useTema } from '../../context/tema';
 
 const RESULTADOS = {
-  aprobado: { texto: '✔ Pago aprobado. Tu dinero quedó protegido.', fondo: '#F0FDF4', borde: '#BBF7D0', color: '#166534' },
-  rechazado: { texto: 'El pago fue rechazado. Puedes intentarlo de nuevo con otro medio de pago.', fondo: '#FEE2E2', borde: '#FCA5A5', color: '#991B1B' },
-  cancelado: { texto: 'Cancelaste el pago en Webpay. Puedes intentarlo de nuevo cuando quieras.', fondo: '#FFFBEB', borde: '#FDE68A', color: '#92400E' },
+  aprobado: { texto: '✔ Pago aprobado. Tu dinero quedó protegido.', fondo: 'exitoFondo', borde: 'exitoBorde', color: 'exitoTexto' },
+  rechazado: { texto: 'El pago fue rechazado. Puedes intentarlo de nuevo con otro medio de pago.', fondo: 'errorSuave', borde: 'errorBorde', color: 'errorTexto' },
+  cancelado: { texto: 'Cancelaste el pago en Webpay. Puedes intentarlo de nuevo cuando quieras.', fondo: 'avisoFondo', borde: 'avisoBorde', color: 'avisoTexto' },
 };
 
 const NOMBRE_EVENTO = {
@@ -28,6 +29,7 @@ const NOMBRE_EVENTO = {
 
 // Detalle de una solicitud del cliente: lo que se puede hacer depende del estado
 export default function DetalleSolicitud() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { id, pago: resultadoPagoUrl } = useLocalSearchParams();
   const [resultadoPago, setResultadoPago] = useState(resultadoPagoUrl ?? null);
   const [s, setS] = useState(null);
@@ -145,8 +147,8 @@ export default function DetalleSolicitud() {
 
       {/* Resultado al volver de Webpay */}
       {resultadoPago && RESULTADOS[resultadoPago] && !(resultadoPago === 'aprobado' && s.estado !== 'pagada') ? (
-        <View style={[estilos.tarjeta, { backgroundColor: RESULTADOS[resultadoPago].fondo, borderColor: RESULTADOS[resultadoPago].borde }]}>
-          <Text style={[estilos.texto, { color: RESULTADOS[resultadoPago].color, fontWeight: '700' }]}>
+        <View style={[estilos.tarjeta, { backgroundColor: colores[RESULTADOS[resultadoPago].fondo], borderColor: colores[RESULTADOS[resultadoPago].borde] }]}>
+          <Text style={[estilos.texto, { color: colores[RESULTADOS[resultadoPago].color], fontWeight: '700' }]}>
             {RESULTADOS[resultadoPago].texto}
           </Text>
         </View>
@@ -301,7 +303,7 @@ export default function DetalleSolicitud() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   tarjeta: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
@@ -315,8 +317,8 @@ const estilos = StyleSheet.create({
   texto: { fontSize: 15, color: colores.texto },
   suave: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.xs },
   precio: { fontSize: 32, fontWeight: '800', color: colores.primarioOscuro, marginVertical: espacio.s },
-  esperando: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
-  confirmada: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', gap: espacio.xs },
+  esperando: { backgroundColor: colores.avisoFondo, borderColor: colores.avisoBorde },
+  confirmada: { backgroundColor: colores.exitoFondo, borderColor: colores.exitoBorde, gap: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '600', fontSize: 15, textAlign: 'center', marginVertical: espacio.m },
   evento: { paddingVertical: espacio.s, borderBottomWidth: 1, borderBottomColor: colores.fondo },
-});
+}));

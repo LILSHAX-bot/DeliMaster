@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { pesos, fechaCorta, hora } from '../../lib/formato';
@@ -11,10 +11,12 @@ import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { GastosDelTrabajo } from '../../components/GastosDelTrabajo';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
-import { colores, espacio, radio } from '../../theme';
+import { colores, crearEstilos, espacio, radio } from '../../theme';
+import { useTema } from '../../context/tema';
 
 // Pro: detalle de un trabajo asignado. HU-05: aceptar (con precio) o rechazar dentro del plazo.
 export default function DetalleTrabajo() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { id } = useLocalSearchParams();
   const [s, setS] = useState(null);
   const [precio, setPrecio] = useState('');
@@ -209,7 +211,7 @@ export default function DetalleTrabajo() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   tarjeta: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
@@ -221,6 +223,6 @@ const estilos = StyleSheet.create({
   titulo: { fontSize: 16, fontWeight: '700', color: colores.texto, marginBottom: espacio.xs },
   texto: { fontSize: 15, color: colores.texto },
   suave: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.xs },
-  responder: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
-  confirmada: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
-});
+  responder: { backgroundColor: colores.avisoFondo, borderColor: colores.avisoBorde },
+  confirmada: { backgroundColor: colores.exitoFondo, borderColor: colores.exitoBorde },
+}));

@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSesion } from '../context/sesion';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Casilla } from '../components/Casilla';
 import { VERSION_TERMINOS } from '../legal/textos';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
 // Se muestra a quien no ha aceptado la versión vigente de los términos (cuenta anterior o versión nueva)
 export default function AceptarTerminos() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { usuario, aceptarTerminos, cerrarSesion } = useSesion();
   const [acepta, setAcepta] = useState(false);
   const [error, setError] = useState(null);
@@ -57,7 +59,7 @@ export default function AceptarTerminos() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.l, maxWidth: 520, width: '100%', alignSelf: 'center' },
   saludo: { fontSize: 22, fontWeight: '800', color: colores.texto, marginBottom: espacio.s },
   texto: { fontSize: 15, lineHeight: 22, color: colores.texto, marginBottom: espacio.m },
@@ -65,4 +67,4 @@ const estilos = StyleSheet.create({
   resumenTitulo: { fontSize: 15, fontWeight: '700', color: colores.texto, marginBottom: espacio.xs },
   punto: { fontSize: 14, lineHeight: 21, color: colores.texto },
   enlace: { color: colores.primario, fontWeight: '700', textDecorationLine: 'underline' },
-});
+}));

@@ -1,18 +1,102 @@
+import { StyleSheet } from 'react-native';
+
 // Identidad visual de DeliMaster: verde azulado (confianza) con acento ámbar (reputación).
-export const colores = {
-  primario: '#0F766E',
-  primarioOscuro: '#115E59',
-  primarioSuave: '#CCFBF1',
-  acento: '#F59E0B',
-  texto: '#1F2937',
-  textoSuave: '#6B7280',
-  borde: '#E5E7EB',
-  fondo: '#F9FAFB',
-  superficie: '#FFFFFF',
-  error: '#DC2626',
-  errorSuave: '#FEE2E2',
-  verificado: '#047857',
+// Dos paletas con los mismos nombres; la vigente la elige TemaProvider (context/tema.js) según
+// la preferencia de "Mi cuenta": automático (la del teléfono), claro u oscuro.
+export const paletas = {
+  claro: {
+    primario: '#0F766E',
+    primarioOscuro: '#115E59',     // texto verde sobre fondos claros (precios, avatares)
+    primarioSuave: '#CCFBF1',
+    sobrePrimario: '#FFFFFF',      // texto e íconos sobre el color primario
+    acento: '#F59E0B',
+    texto: '#1F2937',
+    textoSuave: '#6B7280',
+    borde: '#E5E7EB',
+    estrellaVacia: '#D1D5DB',      // estrellas sin marcar al calificar
+    fondo: '#F9FAFB',
+    superficie: '#FFFFFF',
+    logoPro: '#1F2937',
+    error: '#DC2626',
+    errorSuave: '#FEE2E2',
+    errorBorde: '#FCA5A5',
+    errorTexto: '#991B1B',
+    verificado: '#047857',
+    exitoFondo: '#F0FDF4',
+    exitoBorde: '#BBF7D0',
+    exitoTexto: '#166534',
+    exitoInsignia: '#DCFCE7',
+    exitoSuave: '#ECFDF5',
+    avisoFondo: '#FFFBEB',
+    avisoBorde: '#FDE68A',
+    avisoTexto: '#92400E',
+    avisoInsignia: '#FEF3C7',
+    infoFondo: '#E0F2FE',
+    infoTexto: '#075985',
+    indigoFondo: '#E0E7FF',
+    indigoTexto: '#3730A3',
+    neutroFondo: '#F3F4F6',
+    neutroTexto: '#374151',
+  },
+  oscuro: {
+    primario: '#2DD4BF',
+    primarioOscuro: '#5EEAD4',
+    primarioSuave: '#134E4A',
+    sobrePrimario: '#042F2E',      // texto oscuro: el blanco no contrasta con el verde claro
+    acento: '#FBBF24',
+    texto: '#F3F4F6',
+    textoSuave: '#9CA3AF',
+    borde: '#374151',
+    estrellaVacia: '#6B7280',
+    fondo: '#111827',
+    superficie: '#1F2937',
+    logoPro: '#374151',
+    error: '#F87171',
+    errorSuave: '#450A0A',
+    errorBorde: '#7F1D1D',
+    errorTexto: '#FCA5A5',
+    verificado: '#34D399',
+    exitoFondo: '#052E16',
+    exitoBorde: '#166534',
+    exitoTexto: '#86EFAC',
+    exitoInsignia: '#14532D',
+    exitoSuave: '#064E3B',
+    avisoFondo: '#422006',
+    avisoBorde: '#92400E',
+    avisoTexto: '#FCD34D',
+    avisoInsignia: '#451A03',
+    infoFondo: '#0C4A6E',
+    infoTexto: '#BAE6FD',
+    indigoFondo: '#312E81',
+    indigoTexto: '#C7D2FE',
+    neutroFondo: '#374151',
+    neutroTexto: '#E5E7EB',
+  },
 };
+
+let vigente = paletas.claro;
+
+// Solo TemaProvider la cambia, antes de dibujar las pantallas
+export function usarPaleta(paleta) {
+  vigente = paleta;
+}
+
+// `colores.primario` siempre entrega el color de la paleta vigente al momento de dibujar
+export const colores = {};
+for (const nombre of Object.keys(paletas.claro)) {
+  Object.defineProperty(colores, nombre, { get: () => vigente[nombre], enumerable: true });
+}
+
+// Estilos que dependen de la paleta: se calculan una vez por paleta y se entregan los de la vigente.
+//   const estilos = crearEstilos((colores) => ({ caja: { backgroundColor: colores.superficie } }));
+export function crearEstilos(fabrica) {
+  const calculados = new Map();
+  const actuales = () => {
+    if (!calculados.has(vigente)) calculados.set(vigente, StyleSheet.create(fabrica(vigente)));
+    return calculados.get(vigente);
+  };
+  return new Proxy({}, { get: (_objeto, nombre) => actuales()[nombre] });
+}
 
 export const espacio = { xs: 4, s: 8, m: 16, l: 24, xl: 32 };
 

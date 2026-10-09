@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { api, consulta } from '../lib/api';
 import { useSesion } from '../context/sesion';
@@ -8,12 +8,14 @@ import { Chip } from '../components/Chip';
 import { SelectorComuna } from '../components/SelectorComuna';
 import { TarjetaPrestador } from '../components/TarjetaPrestador';
 import { Aviso } from '../components/Aviso';
-import { colores, espacio } from '../theme';
+import { colores, crearEstilos, espacio } from '../theme';
+import { useTema } from '../context/tema';
 
 const POR_PAGINA = 20;
 
 // HU-01: catálogo de prestadores filtrable por categoría y comuna
 export default function Catalogo() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { usuario } = useSesion();
   const { items: enCola } = useCola();
   const [categorias, setCategorias] = useState([]);
@@ -123,19 +125,19 @@ export default function Catalogo() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   lista: { padding: espacio.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
   saludo: { fontSize: 15, color: colores.textoSuave },
   pregunta: { fontSize: 24, fontWeight: '800', color: colores.texto, marginBottom: espacio.m },
   pedir: { backgroundColor: colores.primario, borderRadius: 12, padding: espacio.m },
-  pedirTitulo: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  pedirTitulo: { color: colores.sobrePrimario, fontSize: 17, fontWeight: '700' },
   pedirTexto: { color: colores.primarioSuave, fontSize: 13, marginTop: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '600', fontSize: 15, marginTop: espacio.s, textAlign: 'right' },
-  pendientes: { color: '#92400E', backgroundColor: '#FFFBEB', borderRadius: 8, padding: espacio.s, marginTop: espacio.s, fontSize: 14 },
+  pendientes: { color: colores.avisoTexto, backgroundColor: colores.avisoFondo, borderRadius: 8, padding: espacio.s, marginTop: espacio.s, fontSize: 14 },
   oExplora: { fontSize: 15, fontWeight: '700', color: colores.texto, marginTop: espacio.m, marginBottom: espacio.s },
   chips: { marginBottom: espacio.m, flexGrow: 0 },
   resultado: { color: colores.textoSuave, fontSize: 14, marginVertical: espacio.m },
   vacio: { alignItems: 'center', padding: espacio.xl },
   vacioTitulo: { fontSize: 17, fontWeight: '700', color: colores.texto },
   vacioTexto: { fontSize: 15, color: colores.textoSuave, marginTop: espacio.xs },
-});
+}));

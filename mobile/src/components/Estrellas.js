@@ -1,5 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colores } from '../theme';
+import { Text, View } from 'react-native';
+import { colores, crearEstilos } from '../theme';
 
 // Muestra la reputación: "★ 4,8 (32)" o "Nuevo" si aún no tiene reseñas.
 export function Estrellas({ promedio, total, tamano = 14 }) {
@@ -19,7 +19,7 @@ export function Estrellas({ promedio, total, tamano = 14 }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   nuevo: { backgroundColor: colores.primarioSuave, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
   textoNuevo: { color: colores.primarioOscuro, fontWeight: '600' },
-});
+}));

@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colores, espacio } from '../theme';
+import { Pressable, Text, View } from 'react-native';
+import { colores, crearEstilos, espacio } from '../theme';
 
 // Casilla de verificación con texto (que puede incluir enlaces) y mensaje de error
 export function Casilla({ marcada, onCambio, error, children }) {
@@ -17,7 +17,7 @@ export function Casilla({ marcada, onCambio, error, children }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenedor: { marginBottom: espacio.m },
   fila: { flexDirection: 'row', alignItems: 'flex-start', gap: espacio.s },
   caja: {
@@ -26,7 +26,7 @@ const estilos = StyleSheet.create({
   },
   cajaMarcada: { backgroundColor: colores.primario, borderColor: colores.primario },
   cajaError: { borderColor: colores.error },
-  check: { color: '#fff', fontWeight: '800', fontSize: 15, lineHeight: 18 },
+  check: { color: colores.sobrePrimario, fontWeight: '800', fontSize: 15, lineHeight: 18 },
   texto: { flex: 1, fontSize: 14, lineHeight: 21, color: colores.texto },
   error: { color: colores.error, fontSize: 13, marginTop: espacio.xs, marginLeft: 32 },
-});
+}));

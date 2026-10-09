@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { NOMBRE_APP } from '../lib/variante';
-import { colores, espacio } from '../theme';
+import { useTema } from '../context/tema';
+import { colores, crearEstilos, espacio } from '../theme';
 
 const CLAVE = 'delimaster.aviso-instalar';
 
@@ -15,6 +16,7 @@ export function debeSugerirInstalar({ os = Platform.OS, nav = globalThis.navigat
 
 // En el iPhone no hay botón de "Instalar": se explica cómo agregarla a la pantalla de inicio
 export function InstalarEnIphone() {
+  useTema();   // está fuera de las pantallas: se suscribe al modo claro/oscuro por su cuenta
   const [visible, setVisible] = useState(() => {
     if (!debeSugerirInstalar()) return false;
     try { return localStorage.getItem(CLAVE) !== 'cerrado'; } catch { return true; }
@@ -39,7 +41,7 @@ export function InstalarEnIphone() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   caja: {
     flexDirection: 'row', alignItems: 'center', gap: espacio.s,
     backgroundColor: colores.primarioSuave, paddingHorizontal: espacio.m, paddingVertical: espacio.s,
@@ -47,4 +49,4 @@ const estilos = StyleSheet.create({
   texto: { flex: 1, fontSize: 14, lineHeight: 20, color: colores.primarioOscuro },
   negrita: { fontWeight: '700' },
   cerrar: { fontSize: 18, color: colores.primarioOscuro, paddingHorizontal: espacio.xs },
-});
+}));

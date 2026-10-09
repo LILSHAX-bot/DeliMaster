@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colores, espacio } from '../theme';
+import { Pressable, Text, View } from 'react-native';
+import { colores, crearEstilos, espacio } from '../theme';
 
 const ETIQUETAS = ['', 'Malo', 'Regular', 'Bueno', 'Muy bueno', 'Excelente'];
 
@@ -12,7 +12,7 @@ export function SelectorEstrellas({ valor, onCambio, soloLectura = false, tamano
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable key={n} disabled={soloLectura} onPress={() => onCambio?.(n)} hitSlop={4}
             accessibilityRole="button" accessibilityLabel={`${n} estrellas`}>
-            <Text style={{ fontSize: tamano, color: n <= valor ? colores.acento : colores.borde }}>★</Text>
+            <Text style={{ fontSize: tamano, color: n <= valor ? colores.acento : colores.estrellaVacia }}>★</Text>
           </Pressable>
         ))}
       </View>
@@ -21,7 +21,7 @@ export function SelectorEstrellas({ valor, onCambio, soloLectura = false, tamano
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   fila: { flexDirection: 'row', gap: espacio.xs },
   etiqueta: { fontSize: 14, color: colores.textoSuave, marginTop: espacio.xs },
-});
+}));

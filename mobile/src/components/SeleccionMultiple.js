@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colores, espacio } from '../theme';
+import { Pressable, Text, View } from 'react-native';
+import { colores, crearEstilos, espacio } from '../theme';
 
 // Lista de opciones que se marcan y desmarcan (comunas, categorías).
 // opciones: [{ valor, etiqueta }]   seleccion: array de valores
@@ -27,7 +27,7 @@ export function SeleccionMultiple({ opciones, seleccion, onCambio }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenedor: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
   opcion: {
     paddingHorizontal: 14,
@@ -41,4 +41,4 @@ const estilos = StyleSheet.create({
   activa: { backgroundColor: colores.primarioSuave, borderColor: colores.primario },
   texto: { color: colores.texto, fontSize: 14 },
   textoActivo: { color: colores.primarioOscuro, fontWeight: '600' },
-});
+}));

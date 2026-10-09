@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { router } from 'expo-router';
 import { Casilla } from '../components/Casilla';
 import { useSesion } from '../context/sesion';
@@ -7,10 +7,12 @@ import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { Aviso } from '../components/Aviso';
 import { ES_PRO, ROL_APP } from '../lib/variante';
-import { colores, espacio } from '../theme';
+import { colores, crearEstilos, espacio } from '../theme';
+import { useTema } from '../context/tema';
 
 // Lite registra clientes; Pro registra prestadores (que luego completan su ficha).
 export default function Registro() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { registrar } = useSesion();
   const [datos, setDatos] = useState({ nombre: '', email: '', telefono: '', comuna: '', password: '' });
   const [errores, setErrores] = useState({});
@@ -69,8 +71,8 @@ export default function Registro() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.l, maxWidth: 480, width: '100%', alignSelf: 'center' },
   intro: { fontSize: 15, color: colores.textoSuave, marginBottom: espacio.l },
   enlace: { color: colores.primario, fontWeight: '700', textDecorationLine: 'underline' },
-});
+}));

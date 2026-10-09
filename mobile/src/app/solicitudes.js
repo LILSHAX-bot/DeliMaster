@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../lib/api';
 import { fechaCorta, pesos } from '../lib/formato';
@@ -8,10 +8,12 @@ import { Boton } from '../components/Boton';
 import { EstadoSolicitud } from '../components/EstadoSolicitud';
 import { PendientesDeEnvio } from '../components/PendientesDeEnvio';
 import { useCola } from '../context/cola';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
 // Lite: mis solicitudes (cliente)
 export default function MisSolicitudes() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { guardada } = useLocalSearchParams();
   const { items: enCola } = useCola();
   const [lista, setLista] = useState(null);
@@ -72,7 +74,7 @@ export default function MisSolicitudes() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
   tarjeta: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
@@ -84,4 +86,4 @@ const estilos = StyleSheet.create({
   suave: { fontSize: 13, color: colores.textoSuave, textAlign: 'left' },
   vacio: { alignItems: 'center', padding: espacio.l },
   vacioTitulo: { fontSize: 17, fontWeight: '700', color: colores.texto, marginBottom: espacio.xs },
-});
+}));

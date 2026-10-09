@@ -1,5 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colores, espacio, radio } from '../theme';
+import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 
 export function Boton({ titulo, onPress, cargando = false, variante = 'primario', deshabilitado = false }) {
   const inactivo = cargando || deshabilitado;
@@ -18,7 +18,7 @@ export function Boton({ titulo, onPress, cargando = false, variante = 'primario'
       ]}
     >
       {cargando ? (
-        <ActivityIndicator color={secundario ? colores.primario : '#fff'} />
+        <ActivityIndicator color={secundario ? colores.primario : colores.sobrePrimario} />
       ) : (
         <Text style={[estilos.texto, secundario && { color: colores.primario }]}>{titulo}</Text>
       )}
@@ -26,7 +26,7 @@ export function Boton({ titulo, onPress, cargando = false, variante = 'primario'
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   base: {
     minHeight: 50,
     borderRadius: radio.m,
@@ -36,5 +36,5 @@ const estilos = StyleSheet.create({
   },
   primario: { backgroundColor: colores.primario },
   secundario: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colores.primario },
-  texto: { color: '#fff', fontSize: 16, fontWeight: '600' },
-});
+  texto: { color: colores.sobrePrimario, fontSize: 16, fontWeight: '600' },
+}));

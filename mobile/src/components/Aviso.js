@@ -1,5 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colores, espacio, radio } from '../theme';
+import { Text, View } from 'react-native';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 
 // Mensaje de error general (por ejemplo, credenciales incorrectas o sin conexión).
 // Se agrupa como un solo elemento y los lectores de pantalla lo anuncian apenas aparece.
@@ -12,7 +12,7 @@ export function Aviso({ mensaje }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   caja: {
     backgroundColor: colores.errorSuave,
     borderRadius: radio.s,
@@ -20,4 +20,4 @@ const estilos = StyleSheet.create({
     marginBottom: espacio.m,
   },
   texto: { color: colores.error, fontSize: 14 },
-});
+}));

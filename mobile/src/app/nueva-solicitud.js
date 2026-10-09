@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { api } from '../lib/api';
@@ -9,7 +9,8 @@ import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { SeleccionMultiple } from '../components/SeleccionMultiple';
 import { SelectorComuna } from '../components/SelectorComuna';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
 const EJEMPLOS = [
   'Se me quemó un enchufe y saltó el automático',
@@ -20,6 +21,7 @@ const EJEMPLOS = [
 // para confirmarlo o corregirlo antes de publicar la solicitud.
 // Si viene desde el perfil de un prestador (?prestador=id), al publicar se le asigna directamente.
 export default function NuevaSolicitud() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { usuario } = useSesion();
   const { prestador: prestadorId } = useLocalSearchParams();
   const [paso, setPaso] = useState('escribir');
@@ -204,7 +206,7 @@ export default function NuevaSolicitud() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   titulo: { fontSize: 24, fontWeight: '800', color: colores.texto },
   subtitulo: { fontSize: 16, fontWeight: '700', color: colores.texto, marginTop: espacio.l, marginBottom: espacio.s },
@@ -216,10 +218,10 @@ const estilos = StyleSheet.create({
   },
   ejemplos: { marginBottom: espacio.m, gap: espacio.xs },
   ejemplo: { color: colores.primario, fontSize: 14 },
-  noDisponible: { color: '#92400E', fontSize: 14, marginTop: espacio.s },
-  sinSenal: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: radio.m, padding: espacio.m, marginBottom: espacio.m },
-  sinSenalTitulo: { fontSize: 16, fontWeight: '700', color: '#92400E' },
-  sinSenalTexto: { fontSize: 14, color: '#92400E', marginTop: espacio.xs },
+  noDisponible: { color: colores.avisoTexto, fontSize: 14, marginTop: espacio.s },
+  sinSenal: { backgroundColor: colores.avisoFondo, borderWidth: 1, borderColor: colores.avisoBorde, borderRadius: radio.m, padding: espacio.m, marginBottom: espacio.m },
+  sinSenalTitulo: { fontSize: 16, fontWeight: '700', color: colores.avisoTexto },
+  sinSenalTexto: { fontSize: 14, color: colores.avisoTexto, marginTop: espacio.xs },
   contratando: { backgroundColor: colores.primarioSuave, borderRadius: radio.s, padding: espacio.m, marginBottom: espacio.m },
   contratandoTexto: { color: colores.primarioOscuro, fontSize: 15 },
-});
+}));

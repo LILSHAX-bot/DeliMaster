@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colores, espacio, radio } from '../theme';
+import { Pressable, Text, View } from 'react-native';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 import { Estrellas } from './Estrellas';
 
 export function iniciales(nombre) {
@@ -40,7 +40,7 @@ export function TarjetaPrestador({ prestador, onPress }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   tarjeta: {
     flexDirection: 'row',
     backgroundColor: colores.superficie,
@@ -67,4 +67,4 @@ const estilos = StyleSheet.create({
   verificado: { color: colores.verificado },
   descripcion: { color: colores.textoSuave, fontSize: 14, marginTop: espacio.xs },
   comunas: { color: colores.textoSuave, fontSize: 13, marginTop: espacio.xs },
-});
+}));

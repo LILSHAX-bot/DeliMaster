@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
@@ -8,7 +8,8 @@ import { obtenerSocket } from '../../lib/socket';
 import { hora } from '../../lib/formato';
 import { useSesion } from '../../context/sesion';
 import { Aviso } from '../../components/Aviso';
-import { colores, espacio, radio } from '../../theme';
+import { colores, crearEstilos, espacio, radio } from '../../theme';
+import { useTema } from '../../context/tema';
 
 const MOTIVOS = {
   telefono: 'teléfono o número de cuenta',
@@ -22,6 +23,7 @@ const MOTIVOS = {
 // HU-04: chat de una solicitud (Lite y Pro). Los mensajes se envían por la API, que aplica
 // el filtro anti-fuga; Socket.io entrega en tiempo real los de la otra persona.
 export default function Chat() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { id } = useLocalSearchParams();
   const { usuario } = useSesion();
   const [mensajes, setMensajes] = useState(null);
@@ -110,7 +112,7 @@ export default function Chat() {
           return (
             <View style={[estilos.burbuja, mio ? estilos.mia : estilos.suya, m.bloqueado && estilos.bloqueada]}>
               {!mio ? <Text style={estilos.autor}>{m.emisor_nombre}</Text> : null}
-              <Text style={[estilos.texto, mio && !m.bloqueado && { color: '#fff' }, m.bloqueado && estilos.textoBloqueado]}>
+              <Text style={[estilos.texto, mio && !m.bloqueado && { color: colores.sobrePrimario }, m.bloqueado && estilos.textoBloqueado]}>
                 {m.contenido}
               </Text>
               {m.bloqueado ? (
@@ -152,15 +154,15 @@ export default function Chat() {
   );
 }
 
-const estilos = StyleSheet.create({
-  banner: { backgroundColor: '#FFFBEB', borderBottomWidth: 1, borderBottomColor: '#FDE68A', padding: espacio.s, paddingHorizontal: espacio.m },
-  bannerTexto: { color: '#92400E', fontSize: 13 },
+const estilos = crearEstilos((colores) => ({
+  banner: { backgroundColor: colores.avisoFondo, borderBottomWidth: 1, borderBottomColor: colores.avisoBorde, padding: espacio.s, paddingHorizontal: espacio.m },
+  bannerTexto: { color: colores.avisoTexto, fontSize: 13 },
   lista: { padding: espacio.m, gap: espacio.s, flexGrow: 1, maxWidth: 720, width: '100%', alignSelf: 'center' },
   vacio: { textAlign: 'center', color: colores.textoSuave, marginTop: espacio.xl },
   burbuja: { maxWidth: '80%', borderRadius: radio.m, padding: espacio.s, paddingHorizontal: 12 },
   mia: { alignSelf: 'flex-end', backgroundColor: colores.primario, borderBottomRightRadius: 4 },
   suya: { alignSelf: 'flex-start', backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.borde, borderBottomLeftRadius: 4 },
-  bloqueada: { backgroundColor: colores.errorSuave, borderWidth: 1, borderColor: '#FCA5A5' },
+  bloqueada: { backgroundColor: colores.errorSuave, borderWidth: 1, borderColor: colores.errorBorde },
   autor: { fontSize: 12, fontWeight: '700', color: colores.primarioOscuro, marginBottom: 2 },
   texto: { fontSize: 15, color: colores.texto },
   textoBloqueado: { color: colores.textoSuave, textDecorationLine: 'line-through' },
@@ -174,6 +176,6 @@ const estilos = StyleSheet.create({
     paddingHorizontal: espacio.m, paddingVertical: 10, fontSize: 15, color: colores.texto, backgroundColor: colores.fondo,
   },
   enviar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colores.primario, alignItems: 'center', justifyContent: 'center' },
-  enviarTexto: { color: '#fff', fontSize: 18 },
+  enviarTexto: { color: colores.sobrePrimario, fontSize: 18 },
   cerrado: { textAlign: 'center', color: colores.textoSuave, padding: espacio.s },
-});
+}));

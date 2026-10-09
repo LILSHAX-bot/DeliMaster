@@ -1,14 +1,16 @@
 import { ActivityIndicator, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SesionProvider, useSesion } from '../context/sesion';
 import { ColaProvider } from '../context/cola';
+import { TemaProvider, useTema } from '../context/tema';
 import { InstalarEnIphone } from '../components/InstalarEnIphone';
 import { ES_PRO, NOMBRE_APP } from '../lib/variante';
 import { colores } from '../theme';
 
 function Navegacion() {
   const { usuario, cargando } = useSesion();
+  const { esOscuro } = useTema();
 
   // Mientras se revisa si hay una sesión guardada
   if (cargando) {
@@ -24,71 +26,86 @@ function Navegacion() {
   const pendientes = conSesion && usuario.terminos_pendientes;
   const habilitado = conSesion && !pendientes;
   // El orden importa: si una ruta queda bloqueada, Expo Router lleva a la primera disponible.
+  // Colores de la navegación (encabezados, fondo entre pantallas) según el modo claro u oscuro
+  const base = esOscuro ? DarkTheme : DefaultTheme;
+  const temaNavegacion = {
+    ...base,
+    colors: {
+      ...base.colors, primary: colores.primario, background: colores.fondo, card: colores.superficie,
+      text: colores.texto, border: colores.borde, notification: colores.error,
+    },
+  };
   return (
-    <Stack
-      screenOptions={{
-        headerTintColor: colores.primario,
-        headerTitleStyle: { color: colores.texto, fontWeight: '700' },
-        contentStyle: { backgroundColor: colores.fondo },
-      }}
-    >
-      {/* Sin sesión: inicio de sesión y registro */}
-      <Stack.Protected guard={!conSesion}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-        <Stack.Screen name="registro" options={{ title: 'Crear cuenta' }} />
-        <Stack.Screen name="recuperar" options={{ title: 'Recuperar contraseña' }} />
-      </Stack.Protected>
+    <ThemeProvider value={temaNavegacion}>
+      <StatusBar style={esOscuro ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerTintColor: colores.primario,
+          headerStyle: { backgroundColor: colores.superficie },
+          headerTitleStyle: { color: colores.texto, fontWeight: '700' },
+          contentStyle: { backgroundColor: colores.fondo },
+        }}
+      >
+        {/* Sin sesión: inicio de sesión y registro */}
+        <Stack.Protected guard={!conSesion}>
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="registro" options={{ title: 'Crear cuenta' }} />
+          <Stack.Screen name="recuperar" options={{ title: 'Recuperar contraseña' }} />
+        </Stack.Protected>
 
-      {/* Términos de uso y privacidad pendientes (versión nueva o cuenta anterior a ellos) */}
-      <Stack.Protected guard={Boolean(pendientes)}>
-        <Stack.Screen name="aceptar-terminos" options={{ title: 'Términos actualizados', headerBackVisible: false }} />
-      </Stack.Protected>
+        {/* Términos de uso y privacidad pendientes (versión nueva o cuenta anterior a ellos) */}
+        <Stack.Protected guard={Boolean(pendientes)}>
+          <Stack.Screen name="aceptar-terminos" options={{ title: 'Términos actualizados', headerBackVisible: false }} />
+        </Stack.Protected>
 
-      {/* DeliMaster Pro (prestador): panel, ficha y verificaciones */}
-      <Stack.Protected guard={habilitado && ES_PRO}>
-        <Stack.Screen name="panel" options={{ title: NOMBRE_APP }} />
-        <Stack.Screen name="ficha" options={{ title: 'Editar mi ficha' }} />
-        <Stack.Screen name="verificaciones" options={{ title: 'Verificaciones' }} />
-        <Stack.Screen name="recibidas" options={{ title: 'Solicitudes recibidas' }} />
-        <Stack.Screen name="trabajo/[id]" options={{ title: 'Detalle del trabajo' }} />
-        <Stack.Screen name="finanzas" options={{ title: 'Mis finanzas' }} />
-        <Stack.Screen name="datos-pago" options={{ title: 'Datos para recibir pagos' }} />
-      </Stack.Protected>
+        {/* DeliMaster Pro (prestador): panel, ficha y verificaciones */}
+        <Stack.Protected guard={habilitado && ES_PRO}>
+          <Stack.Screen name="panel" options={{ title: NOMBRE_APP }} />
+          <Stack.Screen name="ficha" options={{ title: 'Editar mi ficha' }} />
+          <Stack.Screen name="verificaciones" options={{ title: 'Verificaciones' }} />
+          <Stack.Screen name="recibidas" options={{ title: 'Solicitudes recibidas' }} />
+          <Stack.Screen name="trabajo/[id]" options={{ title: 'Detalle del trabajo' }} />
+          <Stack.Screen name="finanzas" options={{ title: 'Mis finanzas' }} />
+          <Stack.Screen name="datos-pago" options={{ title: 'Datos para recibir pagos' }} />
+        </Stack.Protected>
 
-      {/* DeliMaster Lite (cliente): catálogo (HU-01) y perfil del prestador (HU-02) */}
-      <Stack.Protected guard={habilitado && !ES_PRO}>
-        <Stack.Screen name="index" options={{ title: 'DeliMaster' }} />
-        <Stack.Screen name="prestador/[id]" options={{ title: 'Perfil del prestador' }} />
-        <Stack.Screen name="nueva-solicitud" options={{ title: 'Pedir un servicio' }} />
-        <Stack.Screen name="solicitudes" options={{ title: 'Mis solicitudes' }} />
-        <Stack.Screen name="solicitud/[id]" options={{ title: 'Mi solicitud' }} />
-      </Stack.Protected>
+        {/* DeliMaster Lite (cliente): catálogo (HU-01) y perfil del prestador (HU-02) */}
+        <Stack.Protected guard={habilitado && !ES_PRO}>
+          <Stack.Screen name="index" options={{ title: 'DeliMaster' }} />
+          <Stack.Screen name="prestador/[id]" options={{ title: 'Perfil del prestador' }} />
+          <Stack.Screen name="nueva-solicitud" options={{ title: 'Pedir un servicio' }} />
+          <Stack.Screen name="solicitudes" options={{ title: 'Mis solicitudes' }} />
+          <Stack.Screen name="solicitud/[id]" options={{ title: 'Mi solicitud' }} />
+        </Stack.Protected>
 
-      {/* Compartido por ambas apps: chat de una solicitud (HU-04) y la cuenta */}
-      <Stack.Protected guard={habilitado}>
-        <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
-        <Stack.Screen name="cuenta" options={{ title: 'Mi cuenta' }} />
-      </Stack.Protected>
+        {/* Compartido por ambas apps: chat de una solicitud (HU-04) y la cuenta */}
+        <Stack.Protected guard={habilitado}>
+          <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
+          <Stack.Screen name="cuenta" options={{ title: 'Mi cuenta' }} />
+        </Stack.Protected>
 
-      {/* Documentos legales: se pueden leer siempre, con o sin sesión */}
-      <Stack.Screen name="terminos" options={{ title: 'Términos de uso' }} />
-      <Stack.Screen name="privacidad" options={{ title: 'Política de privacidad' }} />
-    </Stack>
+        {/* Documentos legales: se pueden leer siempre, con o sin sesión */}
+        <Stack.Screen name="terminos" options={{ title: 'Términos de uso' }} />
+        <Stack.Screen name="privacidad" options={{ title: 'Política de privacidad' }} />
+      </Stack>
+    </ThemeProvider>
   );
 }
 
 export default function RootLayout() {
   return (
-    <SesionProvider>
-      {/* HU-12: la cola sin conexión necesita la sesión para saber de quién son las solicitudes */}
-      <ColaProvider>
-        <StatusBar style="dark" />
-        <View style={{ flex: 1 }}>
-          {/* Versión web en iPhone: cómo instalarla en la pantalla de inicio */}
-          <InstalarEnIphone />
-          <Navegacion />
-        </View>
-      </ColaProvider>
-    </SesionProvider>
+    // Modo claro u oscuro (Mi cuenta → Apariencia): envuelve todo para que la paleta esté lista antes de dibujar
+    <TemaProvider>
+      <SesionProvider>
+        {/* HU-12: la cola sin conexión necesita la sesión para saber de quién son las solicitudes */}
+        <ColaProvider>
+          <View style={{ flex: 1 }}>
+            {/* Versión web en iPhone: cómo instalarla en la pantalla de inicio */}
+            <InstalarEnIphone />
+            <Navegacion />
+          </View>
+        </ColaProvider>
+      </SesionProvider>
+    </TemaProvider>
   );
 }

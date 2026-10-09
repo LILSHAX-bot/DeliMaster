@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '../lib/api';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { SeleccionMultiple } from '../components/SeleccionMultiple';
-import { colores, espacio } from '../theme';
+import { colores, crearEstilos, espacio } from '../theme';
+import { useTema } from '../context/tema';
 
 // DeliMaster Pro: edición de la ficha del prestador (PUT /prestadores/yo)
 export default function Ficha() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const [opciones, setOpciones] = useState(null);
   const [descripcion, setDescripcion] = useState('');
   const [comunas, setComunas] = useState([]);
@@ -97,7 +99,7 @@ export default function Ficha() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   titulo: { fontSize: 17, fontWeight: '700', color: colores.texto, marginBottom: espacio.xs },
   ayuda: { fontSize: 13, color: colores.textoSuave, marginBottom: espacio.m },
@@ -106,4 +108,4 @@ const estilos = StyleSheet.create({
     minHeight: 110, textAlignVertical: 'top', paddingTop: 12, borderWidth: 1, borderColor: colores.borde,
     borderRadius: 8, paddingHorizontal: espacio.m, fontSize: 16, color: colores.texto, backgroundColor: colores.superficie,
   },
-});
+}));

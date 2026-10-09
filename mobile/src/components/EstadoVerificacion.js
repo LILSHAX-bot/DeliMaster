@@ -1,24 +1,26 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { colores, crearEstilos } from '../theme';
 
 // Etiqueta de color según el estado de una verificación (HU-11, HU-17)
+// fondo y color son nombres de la paleta (theme.js), así sirven en modo claro y oscuro
 const ESTADOS = {
-  aprobada: { texto: '✓ Verificado', fondo: '#ECFDF5', color: '#047857' },
-  pendiente: { texto: '⏳ En revisión', fondo: '#FEF3C7', color: '#92400E' },
-  rechazada: { texto: '✕ Rechazada', fondo: '#FEE2E2', color: '#B91C1C' },
-  vencida: { texto: '⚠ Vencida', fondo: '#FEE2E2', color: '#B91C1C' },
-  sin_solicitar: { texto: 'Sin verificar', fondo: '#F3F4F6', color: '#4B5563' },
+  aprobada: { texto: '✓ Verificado', fondo: 'exitoSuave', color: 'verificado' },
+  pendiente: { texto: '⏳ En revisión', fondo: 'avisoInsignia', color: 'avisoTexto' },
+  rechazada: { texto: '✕ Rechazada', fondo: 'errorSuave', color: 'errorTexto' },
+  vencida: { texto: '⚠ Vencida', fondo: 'errorSuave', color: 'errorTexto' },
+  sin_solicitar: { texto: 'Sin verificar', fondo: 'neutroFondo', color: 'neutroTexto' },
 };
 
 export function EstadoVerificacion({ estado }) {
   const e = ESTADOS[estado ?? 'sin_solicitar'] ?? ESTADOS.sin_solicitar;
   return (
-    <View style={[estilos.etiqueta, { backgroundColor: e.fondo }]}>
-      <Text style={[estilos.texto, { color: e.color }]}>{e.texto}</Text>
+    <View style={[estilos.etiqueta, { backgroundColor: colores[e.fondo] }]}>
+      <Text style={[estilos.texto, { color: colores[e.color] }]}>{e.texto}</Text>
     </View>
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   etiqueta: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
   texto: { fontSize: 12, fontWeight: '700' },
-});
+}));

@@ -1,21 +1,24 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '../lib/api';
 import { useSesion } from '../context/sesion';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
-// Mi cuenta (ambas apps): datos personales, cambio de contraseña, documentos legales y cierre de sesión
+// Mi cuenta (ambas apps): datos personales, apariencia, cambio de contraseña, documentos legales y cierre de sesión
 export default function Cuenta() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { usuario, actualizarUsuario, abrirSesion, cerrarSesion } = useSesion();
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
         <MisDatos usuario={usuario} alGuardar={actualizarUsuario} />
+        <Apariencia />
         <CambiarPassword alCambiar={abrirSesion} />
 
         <View style={estilos.tarjeta}>
@@ -27,6 +30,40 @@ export default function Cuenta() {
         <Boton titulo="Cerrar sesión" variante="secundario" onPress={cerrarSesion} />
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+// Modo claro u oscuro: el cambio se ve de inmediato y queda guardado en este dispositivo
+const OPCIONES_TEMA = [
+  ['sistema', 'Automático', '📱'],
+  ['claro', 'Claro', '☀️'],
+  ['oscuro', 'Oscuro', '🌙'],
+];
+
+function Apariencia() {
+  const { preferencia, cambiarPreferencia } = useTema();
+  return (
+    <View style={estilos.tarjeta}>
+      <Text style={estilos.titulo}>Apariencia</Text>
+      <View style={estilos.opcionesTema} accessibilityRole="radiogroup">
+        {OPCIONES_TEMA.map(([valor, nombre, icono]) => {
+          const elegida = preferencia === valor;
+          return (
+            <Pressable key={valor} onPress={() => cambiarPreferencia(valor)} accessibilityRole="radio"
+              accessibilityState={{ checked: elegida }} accessibilityLabel={`Modo ${nombre.toLowerCase()}`}
+              style={[estilos.opcionTema, elegida && estilos.opcionTemaElegida]}>
+              <Text style={estilos.opcionIcono}>{icono}</Text>
+              <Text style={[estilos.opcionTexto, elegida && estilos.opcionTextoElegida]}>{nombre}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={estilos.ayudaTema}>
+        {preferencia === 'sistema'
+          ? 'Cambia sola según el modo claro u oscuro de tu teléfono.'
+          : 'Queda guardado en este dispositivo.'}
+      </Text>
+    </View>
   );
 }
 
@@ -131,7 +168,7 @@ function CambiarPassword({ alCambiar }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   tarjeta: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
@@ -143,4 +180,14 @@ const estilos = StyleSheet.create({
   exito: { color: colores.verificado, fontSize: 14, fontWeight: '600', marginBottom: espacio.m },
   enlaceFila: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: espacio.s },
   enlace: { color: colores.primario, fontWeight: '700', fontSize: 15 },
-});
+  opcionesTema: { flexDirection: 'row', gap: espacio.s },
+  opcionTema: {
+    flex: 1, alignItems: 'center', gap: espacio.xs, paddingVertical: espacio.m, borderRadius: radio.m,
+    borderWidth: 1.5, borderColor: colores.borde, backgroundColor: colores.fondo,
+  },
+  opcionTemaElegida: { borderColor: colores.primario, backgroundColor: colores.primarioSuave },
+  opcionIcono: { fontSize: 22, color: colores.texto },
+  opcionTexto: { fontSize: 14, fontWeight: '600', color: colores.texto },
+  opcionTextoElegida: { color: colores.primarioOscuro },
+  ayudaTema: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.s },
+}));

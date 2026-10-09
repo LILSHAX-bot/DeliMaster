@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { api } from '../lib/api';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { Chip } from '../components/Chip';
 import { EstadoVerificacion } from '../components/EstadoVerificacion';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
 const fecha = (iso) => new Date(iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' });
 // Fecha sin hora (AAAA-MM-DD) y días que faltan para ella
@@ -18,6 +19,7 @@ const diasHasta = (dia) => {
 
 // DeliMaster Pro: solicitud, seguimiento y renovación de verificaciones oficiales (HU-11, HU-17)
 export default function Verificaciones() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const [reguladas, setReguladas] = useState(null);
   const [lista, setLista] = useState([]);
   const [categoria, setCategoria] = useState(null);
@@ -146,7 +148,7 @@ export default function Verificaciones() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   tarjeta: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
@@ -161,4 +163,4 @@ const estilos = StyleSheet.create({
   suave: { fontSize: 14, color: colores.textoSuave, marginTop: espacio.xs },
   motivo: { fontSize: 14, color: colores.error, marginTop: espacio.s },
   exito: { color: colores.verificado, fontSize: 14, marginBottom: espacio.m, fontWeight: '600' },
-});
+}));

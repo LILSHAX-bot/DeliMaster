@@ -1,17 +1,19 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
 import { pesos, fechaCorta } from '../lib/formato';
 import { Aviso } from '../components/Aviso';
 import { EstadoSolicitud } from '../components/EstadoSolicitud';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const claveMes = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
 // HU-09: panel contable del prestador — ingresos netos, gastos y ganancia del mes
 export default function Finanzas() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const [fecha, setFecha] = useState(() => new Date());
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
@@ -103,14 +105,14 @@ function Cifra({ etiqueta, valor }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   selector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: espacio.m },
   flecha: { fontSize: 32, color: colores.primario, paddingHorizontal: espacio.m },
   mes: { fontSize: 18, fontWeight: '700', color: colores.texto, textTransform: 'capitalize' },
   principal: { backgroundColor: colores.primario, borderRadius: radio.m, padding: espacio.l, alignItems: 'center' },
   principalEtiqueta: { color: colores.primarioSuave, fontSize: 14 },
-  principalValor: { color: '#fff', fontSize: 34, fontWeight: '800', marginVertical: 4 },
+  principalValor: { color: colores.sobrePrimario, fontSize: 34, fontWeight: '800', marginVertical: 4 },
   principalNota: { color: colores.primarioSuave, fontSize: 13 },
   cifras: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.m },
   cifra: { flex: 1, backgroundColor: colores.superficie, borderRadius: radio.s, padding: espacio.s, borderWidth: 1, borderColor: colores.borde },
@@ -126,4 +128,4 @@ const estilos = StyleSheet.create({
   categoria: { fontSize: 15, fontWeight: '700', color: colores.texto, flex: 1 },
   suave: { fontSize: 13, color: colores.textoSuave },
   ganancia: { fontSize: 16, fontWeight: '800', color: colores.primarioOscuro },
-});
+}));

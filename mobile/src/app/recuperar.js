@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { api } from '../lib/api';
 import { useSesion } from '../context/sesion';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
-import { colores, espacio } from '../theme';
+import { colores, crearEstilos, espacio } from '../theme';
+import { useTema } from '../context/tema';
 
 // Recuperar la contraseña en dos pasos: 1) pedir un código al correo · 2) crear una nueva con él
 export default function Recuperar() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { abrirSesion } = useSesion();
   const [paso, setPaso] = useState(1);
   const [email, setEmail] = useState('');
@@ -88,9 +90,9 @@ export default function Recuperar() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.l, maxWidth: 480, width: '100%', alignSelf: 'center' },
   intro: { fontSize: 15, lineHeight: 22, color: colores.textoSuave, marginBottom: espacio.l },
   exito: { fontSize: 14, color: colores.verificado, fontWeight: '600', marginBottom: espacio.s },
   enlace: { color: colores.primario, fontWeight: '700', textAlign: 'center', marginTop: espacio.l },
-});
+}));

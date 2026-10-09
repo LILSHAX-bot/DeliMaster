@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { Estrellas } from '../../components/Estrellas';
 import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
 import { iniciales } from '../../components/TarjetaPrestador';
-import { colores, espacio, radio } from '../../theme';
+import { colores, crearEstilos, espacio, radio } from '../../theme';
+import { useTema } from '../../context/tema';
 
 const fecha = (iso) => new Date(iso).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
 
 // HU-02: perfil del prestador (sin teléfono ni correo: el contacto ocurre dentro de la app)
 export default function PerfilPrestador() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { id } = useLocalSearchParams();
   const [p, setP] = useState(null);
   const [error, setError] = useState(null);
@@ -87,7 +89,7 @@ function Seccion({ titulo, children }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
   cabecera: { alignItems: 'center', paddingVertical: espacio.l, gap: espacio.xs },
   avatar: {
@@ -97,7 +99,7 @@ const estilos = StyleSheet.create({
   avatarTexto: { color: colores.primarioOscuro, fontSize: 30, fontWeight: '800' },
   nombre: { fontSize: 22, fontWeight: '800', color: colores.texto },
   meta: { fontSize: 13, color: colores.textoSuave, textAlign: 'center', marginTop: espacio.xs },
-  verificado: { backgroundColor: '#ECFDF5', borderRadius: radio.s, padding: espacio.m, gap: espacio.xs },
+  verificado: { backgroundColor: colores.exitoSuave, borderRadius: radio.s, padding: espacio.m, gap: espacio.xs },
   verificadoTexto: { color: colores.verificado, fontWeight: '600', fontSize: 14 },
   seccion: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
@@ -109,4 +111,4 @@ const estilos = StyleSheet.create({
   resena: { paddingVertical: espacio.s, borderTopWidth: 1, borderTopColor: colores.fondo },
   resenaCabecera: { fontSize: 14, fontWeight: '600', color: colores.texto, marginBottom: 2 },
   nota: { textAlign: 'center', color: colores.textoSuave, fontSize: 13, marginTop: espacio.s },
-});
+}));

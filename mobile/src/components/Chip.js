@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { colores, espacio } from '../theme';
+import { Pressable, Text } from 'react-native';
+import { colores, crearEstilos, espacio } from '../theme';
 
 export function Chip({ texto, activo, onPress }) {
   return (
@@ -14,7 +14,7 @@ export function Chip({ texto, activo, onPress }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   chip: {
     paddingHorizontal: espacio.m,
     height: 36,
@@ -27,5 +27,5 @@ const estilos = StyleSheet.create({
   },
   activo: { backgroundColor: colores.primario, borderColor: colores.primario },
   texto: { color: colores.texto, fontSize: 14 },
-  textoActivo: { color: '#fff', fontWeight: '600' },
-});
+  textoActivo: { color: colores.sobrePrimario, fontWeight: '600' },
+}));

@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useCola } from '../context/cola';
 import { fechaCorta } from '../lib/formato';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 
 // HU-12: solicitudes guardadas en el celular que aún no llegan al servidor
 export function PendientesDeEnvio({ recienGuardada = false }) {
@@ -44,19 +44,19 @@ export function PendientesDeEnvio({ recienGuardada = false }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenedor: { marginBottom: espacio.m },
   titulo: { fontSize: 17, fontWeight: '700', color: colores.texto, marginBottom: espacio.s },
   aviso: { color: colores.verificado, fontWeight: '600', fontSize: 14, marginBottom: espacio.s },
   tarjeta: {
-    backgroundColor: '#FFFBEB', borderRadius: radio.m, padding: espacio.m, marginBottom: espacio.s,
-    borderWidth: 1, borderColor: '#FDE68A', borderStyle: 'dashed',
+    backgroundColor: colores.avisoFondo, borderRadius: radio.m, padding: espacio.m, marginBottom: espacio.s,
+    borderWidth: 1, borderColor: colores.avisoBorde, borderStyle: 'dashed',
   },
-  revisar: { backgroundColor: colores.errorSuave, borderColor: '#FCA5A5' },
+  revisar: { backgroundColor: colores.errorSuave, borderColor: colores.errorBorde },
   descripcion: { fontSize: 15, color: colores.texto, fontStyle: 'italic' },
   suave: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.xs },
-  estado: { fontSize: 14, color: '#92400E', fontWeight: '600', marginTop: espacio.s },
+  estado: { fontSize: 14, color: colores.avisoTexto, fontWeight: '600', marginTop: espacio.s },
   error: { fontSize: 14, color: colores.error, marginTop: espacio.s },
   acciones: { flexDirection: 'row', gap: espacio.l, marginTop: espacio.s },
   enlace: { color: colores.primario, fontWeight: '600', fontSize: 14 },
-});
+}));

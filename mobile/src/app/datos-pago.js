@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '../lib/api';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { Chip } from '../components/Chip';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
 const TIPOS_CUENTA = ['Cuenta Corriente', 'Cuenta Vista', 'Cuenta de Ahorro', 'CuentaRUT'];
 const BANCOS = ['BancoEstado', 'Banco de Chile', 'Santander', 'BCI', 'Scotiabank', 'Itaú', 'Banco Falabella', 'Mercado Pago', 'Tenpo'];
@@ -14,6 +15,7 @@ const BANCOS = ['BancoEstado', 'Banco de Chile', 'Santander', 'BCI', 'Scotiabank
 // HU-13: datos para que DeliMaster transfiera al prestador los pagos de sus trabajos cerrados.
 // Solo los ven el prestador y el equipo; nunca el cliente.
 export default function DatosPago() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const [datos, setDatos] = useState(null);
   const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
@@ -104,7 +106,7 @@ export default function DatosPago() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   tarjeta: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
@@ -116,4 +118,4 @@ const estilos = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m },
   error: { color: colores.error, fontSize: 13, marginTop: -espacio.s, marginBottom: espacio.m },
   exito: { color: colores.verificado, fontSize: 14, marginBottom: espacio.m, fontWeight: '600' },
-});
+}));

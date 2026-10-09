@@ -14,6 +14,8 @@ jest.mock('expo-secure-store', () => {
     setItemAsync: async (clave, valor) => { datos.set(clave, valor); },
     getItemAsync: async (clave) => datos.get(clave) ?? null,
     deleteItemAsync: async (clave) => { datos.delete(clave); },
+    getItem: (clave) => datos.get(clave) ?? null,
+    setItem: (clave, valor) => { datos.set(clave, valor); },
   };
 });
 

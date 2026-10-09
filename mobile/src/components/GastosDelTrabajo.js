@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '../lib/api';
 import { pesos } from '../lib/formato';
 import { Boton } from './Boton';
 import { Campo } from './Campo';
 import { Aviso } from './Aviso';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 
 const aEntero = (texto) => Number(String(texto).replace(/\D/g, '')) || 0;
 
@@ -141,7 +141,7 @@ export function GastosDelTrabajo({ solicitudId }) {
           {propuesta ? (
             <>
               <Image source={{ uri: propuesta.imagen_url }} style={estilos.vistaBoleta} resizeMode="contain" />
-              <Text style={[estilos.texto, propuesta.revisar && { color: '#92400E' }]}>
+              <Text style={[estilos.texto, propuesta.revisar && { color: colores.avisoTexto }]}>
                 {propuesta.monto_propuesto == null
                   ? 'No pudimos leer el total. Escríbelo a mano.'
                   : propuesta.revisar
@@ -182,7 +182,7 @@ function Fila({ etiqueta, valor, suave, destacado }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   tarjeta: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
     marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
@@ -202,4 +202,4 @@ const estilos = StyleSheet.create({
   leyendo: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, padding: espacio.m },
   formulario: { marginTop: espacio.s, gap: espacio.xs },
   vistaBoleta: { width: '100%', height: 220, borderRadius: radio.s, backgroundColor: colores.fondo, marginBottom: espacio.s },
-});
+}));

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
 import { useSesion } from '../context/sesion';
@@ -7,13 +7,15 @@ import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Estrellas } from '../components/Estrellas';
 import { EstadoVerificacion } from '../components/EstadoVerificacion';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
 // Una categoría aparece en el catálogo si no es regulada, o si su verificación está aprobada.
 const esVisible = (c) => !c.requiere_verificacion || c.verificacion === 'aprobada';
 
 // DeliMaster Pro: panel del prestador
 export default function Panel() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { usuario } = useSesion();
   const [ficha, setFicha] = useState(null);
   const [error, setError] = useState(null);
@@ -79,7 +81,7 @@ export default function Panel() {
       <Pressable style={[estilos.tarjeta, estilos.fila, porResponder > 0 && estilos.pendientes]}
         onPress={() => router.push('/recibidas')} accessibilityRole="button">
         <View style={{ flex: 1 }}>
-          <Text style={[estilos.tarjetaTitulo, porResponder > 0 && { color: '#fff' }]}>
+          <Text style={[estilos.tarjetaTitulo, porResponder > 0 && { color: colores.sobrePrimario }]}>
             {porResponder > 0
               ? `${porResponder} ${porResponder === 1 ? 'solicitud espera' : 'solicitudes esperan'} tu respuesta`
               : 'Solicitudes y trabajos'}
@@ -88,7 +90,7 @@ export default function Panel() {
             {porResponder > 0 ? 'Tienes 30 minutos para responder cada una.' : 'Revisa tus trabajos aceptados.'}
           </Text>
         </View>
-        <Text style={[estilos.enlace, porResponder > 0 && { color: '#fff' }]}>Ver →</Text>
+        <Text style={[estilos.enlace, porResponder > 0 && { color: colores.sobrePrimario }]}>Ver →</Text>
       </Pressable>
 
       {/* Disponibilidad: controla si aparece o no en el catálogo */}
@@ -137,8 +139,8 @@ export default function Panel() {
       <Pressable style={[estilos.tarjeta, estilos.fila, !datosPagoCompletos && estilos.alerta]}
         onPress={() => router.push('/datos-pago')} accessibilityRole="button">
         <View style={{ flex: 1 }}>
-          <Text style={[estilos.tarjetaTitulo, !datosPagoCompletos && { color: '#92400E' }]}>💳 Datos para recibir pagos</Text>
-          <Text style={[estilos.suave, !datosPagoCompletos && { color: '#92400E' }]}>
+          <Text style={[estilos.tarjetaTitulo, !datosPagoCompletos && { color: colores.avisoTexto }]}>💳 Datos para recibir pagos</Text>
+          <Text style={[estilos.suave, !datosPagoCompletos && { color: colores.avisoTexto }]}>
             {datosPagoCompletos
               ? 'Tu cuenta para las transferencias de DeliMaster.'
               : 'Complétalos para que podamos transferirte lo que cobres.'}
@@ -192,7 +194,7 @@ export default function Panel() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   saludo: { fontSize: 24, fontWeight: '800', color: colores.texto, marginBottom: espacio.m },
   tarjeta: {
@@ -205,8 +207,8 @@ const estilos = StyleSheet.create({
   texto: { fontSize: 15, color: colores.texto },
   etiqueta: { fontSize: 13, fontWeight: '700', color: colores.textoSuave, marginTop: espacio.m, marginBottom: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '700', fontSize: 15 },
-  alerta: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+  alerta: { backgroundColor: colores.avisoFondo, borderColor: colores.avisoBorde },
   pendientes: { backgroundColor: colores.primario, borderColor: colores.primario },
-  alertaTitulo: { fontSize: 15, fontWeight: '700', color: '#92400E', marginBottom: espacio.xs },
-  alertaTexto: { fontSize: 14, color: '#92400E', marginTop: 2 },
-});
+  alertaTitulo: { fontSize: 15, fontWeight: '700', color: colores.avisoTexto, marginBottom: espacio.xs },
+  alertaTexto: { fontSize: 14, color: colores.avisoTexto, marginTop: 2 },
+}));

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 
 // Botón que abre una lista con las comunas de Ñuble. valor = null significa "todas".
 export function SelectorComuna({ comunas, valor, onCambio }) {
@@ -43,7 +43,7 @@ export function SelectorComuna({ comunas, valor, onCambio }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   boton: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -71,4 +71,4 @@ const estilos = StyleSheet.create({
   opcion: { paddingVertical: 14, paddingHorizontal: espacio.m, borderBottomWidth: 1, borderBottomColor: colores.fondo },
   opcionTexto: { fontSize: 16, color: colores.texto },
   opcionActiva: { color: colores.primario, fontWeight: '700' },
-});
+}));

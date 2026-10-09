@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import { useSesion } from '../context/sesion';
@@ -7,9 +7,11 @@ import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { Aviso } from '../components/Aviso';
 import { ES_PRO, NOMBRE_APP } from '../lib/variante';
-import { colores, espacio } from '../theme';
+import { colores, crearEstilos, espacio } from '../theme';
+import { useTema } from '../context/tema';
 
 export default function Login() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { iniciarSesion } = useSesion();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,8 +39,8 @@ export default function Login() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
           <View style={estilos.marca}>
-            <View style={[estilos.logo, ES_PRO && { backgroundColor: colores.texto }]}>
-              <Text style={estilos.logoTexto}>D</Text>
+            <View style={[estilos.logo, ES_PRO && { backgroundColor: colores.logoPro }]}>
+              <Text style={[estilos.logoTexto, ES_PRO && { color: '#FFFFFF' }]}>D</Text>
             </View>
             <Text style={estilos.titulo}>{NOMBRE_APP}</Text>
             <Text style={estilos.subtitulo}>
@@ -82,18 +84,18 @@ export default function Login() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { flexGrow: 1, justifyContent: 'center', padding: espacio.l, maxWidth: 480, width: '100%', alignSelf: 'center' },
   marca: { alignItems: 'center', marginBottom: espacio.xl },
   logo: {
     width: 64, height: 64, borderRadius: 18, backgroundColor: colores.primario,
     alignItems: 'center', justifyContent: 'center', marginBottom: espacio.m,
   },
-  logoTexto: { color: '#fff', fontSize: 32, fontWeight: '800' },
+  logoTexto: { color: colores.sobrePrimario, fontSize: 32, fontWeight: '800' },
   titulo: { fontSize: 28, fontWeight: '800', color: colores.texto },
   subtitulo: { fontSize: 15, color: colores.textoSuave, marginTop: espacio.xs, textAlign: 'center' },
   pie: { flexDirection: 'row', justifyContent: 'center', marginTop: espacio.l },
   pieTexto: { color: colores.textoSuave, fontSize: 15 },
   enlace: { color: colores.primario, fontSize: 15, fontWeight: '700' },
   olvido: { textAlign: 'center', marginTop: espacio.m },
-});
+}));

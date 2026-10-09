@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '../lib/api';
 import { fechaCorta } from '../lib/formato';
 import { Aviso } from './Aviso';
 import { Boton } from './Boton';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 
 // Fotos de evidencia de un trabajo (ambas apps): el prestador muestra el trabajo terminado y el
 // cliente el problema que reporta. El equipo las revisa si hay una disputa (HU-16).
@@ -99,7 +99,7 @@ export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   tarjeta: {
     backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
     marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
@@ -113,5 +113,6 @@ const estilos = StyleSheet.create({
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginTop: espacio.s },
   fondoModal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', alignItems: 'center', justifyContent: 'center', padding: espacio.m },
   ampliada: { width: '100%', height: '75%' },
-  pieModal: { color: '#fff', fontSize: 14, marginTop: espacio.s, textAlign: 'center' },
-});
+  pieModal: { color: '#FFFFFF',   // siempre sobre el fondo negro de la foto ampliada
+    fontSize: 14, marginTop: espacio.s, textAlign: 'center' },
+}));

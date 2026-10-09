@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
 import { fechaCorta, pesos } from '../lib/formato';
 import { Aviso } from '../components/Aviso';
 import { EstadoSolicitud } from '../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../components/CuentaRegresiva';
-import { colores, espacio, radio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
+import { useTema } from '../context/tema';
 
 // Pro: solicitudes que los clientes asignaron a este prestador (HU-05)
 export default function Recibidas() {
+  useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const [lista, setLista] = useState(null);
   const [error, setError] = useState(null);
   const [recargando, setRecargando] = useState(false);
@@ -74,7 +76,7 @@ export default function Recibidas() {
   );
 }
 
-const estilos = StyleSheet.create({
+const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
   subtitulo: { fontSize: 17, fontWeight: '700', color: colores.texto, marginVertical: espacio.s },
   tarjeta: {
@@ -87,4 +89,4 @@ const estilos = StyleSheet.create({
   descripcion: { fontSize: 15, color: colores.texto, marginVertical: espacio.xs, fontStyle: 'italic' },
   suave: { fontSize: 13, color: colores.textoSuave },
   plazo: { fontSize: 14, color: colores.texto, marginTop: espacio.s },
-});
+}));
