@@ -10,6 +10,7 @@ import { EstadoSolicitud } from '../../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { GastosDelTrabajo } from '../../components/GastosDelTrabajo';
+import { FotosEvidencia } from '../../components/FotosEvidencia';
 import { colores, espacio, radio } from '../../theme';
 
 // Pro: detalle de un trabajo asignado. HU-05: aceptar (con precio) o rechazar dentro del plazo.
@@ -182,6 +183,12 @@ export default function DetalleTrabajo() {
           {s.motivo_disputa ? <Text style={estilos.texto}>“{s.motivo_disputa}”</Text> : null}
           <Text style={estilos.suave}>El equipo DeliMaster revisará el caso. El pago sigue retenido mientras tanto.</Text>
         </View>
+      ) : null}
+
+      {/* HU-16: fotos del trabajo terminado, como respaldo si el cliente reclama */}
+      {['pagada', 'finalizada', 'en_disputa', 'cerrada'].includes(s.estado) ? (
+        <FotosEvidencia solicitudId={s.id} titulo="Fotos del trabajo"
+          ayuda="Sube fotos del trabajo terminado: son tu respaldo si el cliente reporta un problema." />
       ) : null}
 
       {/* HU-09: panel contable del trabajo (desde que el prestador aceptó) */}

@@ -48,3 +48,6 @@ export const limiteCambioPassword = crear({ minutos: 15, maximo: 5, nombre: 'cam
 const porCorreo = (prefijo) => (req) => `${prefijo}:${String(req.body?.email ?? '').trim().toLowerCase() || ipKeyGenerator(req.ip)}`;
 export const limiteRecuperacion = crear({ minutos: 15, maximo: 3, nombre: 'recuperacion', clave: porCorreo('recuperar') });
 export const limiteRestablecer = crear({ minutos: 15, maximo: 10, nombre: 'restablecer', clave: porCorreo('restablecer') });
+
+// Fotos de evidencia de un trabajo (cada una pesa hasta 6 MB)
+export const limiteFotos = crear({ minutos: 10, maximo: 20, nombre: 'fotos_evidencia' });

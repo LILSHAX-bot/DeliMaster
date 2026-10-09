@@ -11,6 +11,7 @@ import { rutasMensajes } from './modules/mensajes/mensajes.rutas.js';
 import { rutasPagoSolicitud, rutasWebpay } from './modules/pagos/pagos.rutas.js';
 import { rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas } from './modules/gastos/gastos.rutas.js';
 import { rutasAdmin } from './modules/admin/admin.rutas.js';
+import { rutasFotosSolicitud, rutasImagenEvidencia } from './modules/evidencias/evidencias.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 import { limiteGeneral } from './middlewares/limites.js';
 import { config } from './config/env.js';
@@ -27,6 +28,7 @@ export function crearApp() {
   app.use(limiteGeneral);
   // Las fotos de boletas (HU-09) se aceptan más grandes; esta ruta va antes del lector JSON general
   app.use('/api/solicitudes/:id/boletas', rutasBoletas);
+  app.use('/api/solicitudes/:id/fotos', rutasFotosSolicitud);
   app.use(express.json({ limit: '1mb' }));
 
   // Índice de la API: útil en desarrollo; en producción no se publica el inventario de rutas (OWASP API9)
@@ -83,6 +85,7 @@ export function crearApp() {
         'GET|POST /api/solicitudes/:id/gastos': 'Gastos del trabajo y ganancia neta (HU-09)',
         'DELETE /api/gastos/:id': 'Eliminar un gasto',
         'GET /api/prestadores/yo/finanzas?mes=AAAA-MM': 'Panel contable del mes (HU-09)',
+        'GET|POST /api/solicitudes/:id/fotos': 'Fotos de evidencia del trabajo o del problema (HU-16)',
       },
     });
   });
@@ -102,6 +105,7 @@ export function crearApp() {
   app.use('/api/solicitudes/:id/gastos', rutasGastosTrabajo);
   app.use('/api/gastos', rutasGastos);
   app.use('/api/boletas', rutasImagenBoleta);
+  app.use('/api/evidencias', rutasImagenEvidencia);
   app.use('/api/solicitudes', rutasSolicitudes);
 
   app.use(rutaNoEncontrada);

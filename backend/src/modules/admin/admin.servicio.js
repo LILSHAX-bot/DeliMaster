@@ -3,6 +3,7 @@ import { pool, enTransaccion } from '../../db/pool.js';
 import { AppError } from '../../utils/AppError.js';
 import { obtener as obtenerSolicitud } from '../solicitudes/solicitudes.servicio.js';
 import { DIAS_AVISO_RENOVACION } from '../verificaciones/verificaciones.servicio.js';
+import { evidencias as almacenEvidencias } from '../gastos/almacen.js';
 
 // Un usuario con esta cantidad de mensajes bloqueados queda marcado para revisión
 export const UMBRAL_MODERACION = 3;
@@ -145,7 +146,7 @@ export async function listarDisputas({ estado }) {
 
 // Toda la evidencia de una solicitud para el equipo: partes con contacto, chat completo
 // (incluidos los mensajes bloqueados), pago, ledger, fotos e historial.
-export async function detalleSolicitud(admin, id) {
+export async function detalleSolicitud(admin, id, urlApi) {
   const solicitud = await obtenerSolicitud(admin, id);
   const [partes, mensajes, pago, ledger, fotos] = await Promise.all([
     pool.query(
@@ -176,7 +177,7 @@ export async function detalleSolicitud(admin, id) {
                           FROM ledger_eventos le LEFT JOIN usuarios u ON u.id = le.actor_id
                          WHERE le.movimiento_id = lm.id), '[]') AS eventos
          FROM ledger_movimientos lm WHERE lm.solicitud_id = $1`, [id]),
-    pool.query('SELECT url, creado_en FROM fotos_trabajo WHERE solicitud_id = $1 ORDER BY creado_en', [id]),
+    pool.query('SELECT id, rol, descripcion, creado_en FROM evidencias WHERE solicitud_id = $1 ORDER BY creado_en, id', [id]),
   ]);
   return {
     ...solicitud,
@@ -184,7 +185,8 @@ export async function detalleSolicitud(admin, id) {
     mensajes: mensajes.rows,
     pago: pago.rows[0] ?? null,
     ledger: ledger.rows[0] ?? null,
-    fotos: fotos.rows,
+    // Fotos de evidencia del cliente y del prestador, con enlace firmado que vence en una hora
+    fotos: fotos.rows.map((f) => ({ ...f, url: almacenEvidencias.urlFirmada(urlApi, f.id) })),
   };
 }
 

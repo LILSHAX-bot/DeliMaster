@@ -102,16 +102,22 @@ export default function Solicitud() {
               </li>
             ))}
           </ol>
+          <h3>Fotos de evidencia</h3>
           {s.fotos?.length ? (
-            <>
-              <h3>Fotos del trabajo</h3>
-              <div className="fotos">
-                {s.fotos.map((f) => (
-                  <a key={f.url} href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt="Foto del trabajo" /></a>
-                ))}
-              </div>
-            </>
-          ) : null}
+            <div className="fotos">
+              {s.fotos.map((f) => (
+                <figure key={f.id} className="foto">
+                  <a href={f.url} target="_blank" rel="noreferrer">
+                    <img src={f.url} alt={`Foto subida por el ${f.rol}`} />
+                  </a>
+                  <figcaption className="pequeno suave">
+                    {f.rol === 'cliente' ? 'Cliente' : 'Prestador'} · {fechaHora(f.creado_en)}
+                    {f.descripcion ? <span className="bloque">{f.descripcion}</span> : null}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : <p className="suave pequeno">Ninguna de las partes subió fotos.</p>}
         </div>
       </section>
     </>

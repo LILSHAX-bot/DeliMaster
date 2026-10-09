@@ -36,6 +36,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] Términos de uso y Política de privacidad con aceptación registrada (versión y fecha)
 - [x] Mi cuenta: editar nombre, celular y comuna; cambiar contraseña (cierra las demás sesiones)
 - [x] Recuperar contraseña con código de un solo uso (hash, 15 minutos, 5 intentos)
+- [x] Fotos de evidencia del trabajo (prestador) y del problema (cliente), visibles en las disputas del panel
 - [x] Análisis OWASP (API, Mobile y Web Top 10): 15 hallazgos corregidos, 0 críticos o altos abiertos — ver [seguridad-owasp.md](seguridad-owasp.md)
 
 ## Sprint 6 · Evaluación (semana 13) — OE6
@@ -82,3 +83,4 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Aceptación de términos con versión y fecha | Prueba el consentimiento (Ley 21.719); una versión nueva se vuelve a pedir en la app. |
 | Código de 6 dígitos y no enlace para recuperar la contraseña | Se escribe en la misma app del celular; se guarda solo su hash, vence en 15 minutos y se anula al quinto intento. |
 | `sesiones_desde` en la cuenta | Cambiar o recuperar la contraseña cierra las demás sesiones aunque los JWT no hayan vencido. |
+| Las fotos de evidencia no se pueden borrar (disparador en la base) | Si se pudieran borrar, perderían su valor para resolver una disputa. |

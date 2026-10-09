@@ -10,6 +10,7 @@ import { Estrellas } from '../../components/Estrellas';
 import { EstadoSolicitud } from '../../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
+import { FotosEvidencia } from '../../components/FotosEvidencia';
 import { Campo } from '../../components/Campo';
 import { colores, espacio, radio } from '../../theme';
 
@@ -254,6 +255,12 @@ export default function DetalleSolicitud() {
             El banco puede tardar unos días en reflejarlo.
           </Text>
         </View>
+      ) : null}
+
+      {/* HU-16: fotos de evidencia (desde el pago); sirven si hay que reportar un problema */}
+      {['pagada', 'finalizada', 'en_disputa', 'cerrada'].includes(s.estado) ? (
+        <FotosEvidencia solicitudId={s.id} titulo="Fotos"
+          ayuda="Si algo quedó mal, sube una foto: ayuda al equipo a resolver tu reclamo." />
       ) : null}
 
       {/* HU-04: chat con el prestador asignado */}

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { validar, validarConsulta } from '../../middlewares/validar.js';
 import { autenticar, autorizar } from '../../middlewares/autenticacion.js';
 import { AppError } from '../../utils/AppError.js';
+import { urlApi } from '../../utils/seguridad.js';
 import { resolverDisputa } from '../solicitudes/solicitudes.servicio.js';
 import {
   esquemaResolverDisputa, esquemaFiltroDisputas, esquemaTransferencia, esquemaEstadoUsuario,
@@ -31,12 +32,12 @@ rutasAdmin.get('/disputas', validarConsulta(esquemaFiltroDisputas), async (req, 
 rutasAdmin.post('/disputas/:id/resolver', exigirId('Solicitud', 'SOLICITUD_NO_ENCONTRADA'),
   validar(esquemaResolverDisputa), async (req, res) => {
     await resolverDisputa(req.usuario, req.params.id, req.body);
-    res.json({ solicitud: await servicio.detalleSolicitud(req.usuario, req.params.id) });
+    res.json({ solicitud: await servicio.detalleSolicitud(req.usuario, req.params.id, urlApi(req)) });
   });
 
 // Evidencia completa de una solicitud (chat, pago, ledger, historial)
 rutasAdmin.get('/solicitudes/:id', exigirId('Solicitud', 'SOLICITUD_NO_ENCONTRADA'), async (req, res) => {
-  res.json({ solicitud: await servicio.detalleSolicitud(req.usuario, req.params.id) });
+  res.json({ solicitud: await servicio.detalleSolicitud(req.usuario, req.params.id, urlApi(req)) });
 });
 
 // HU-13: pagos liberados por transferir y registro de transferencias
