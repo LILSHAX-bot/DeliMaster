@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SesionProvider, useSesion } from '../context/sesion';
 import { ColaProvider } from '../context/cola';
+import { InstalarEnIphone } from '../components/InstalarEnIphone';
 import { ES_PRO, NOMBRE_APP } from '../lib/variante';
 import { colores } from '../theme';
 
@@ -82,7 +83,11 @@ export default function RootLayout() {
       {/* HU-12: la cola sin conexión necesita la sesión para saber de quién son las solicitudes */}
       <ColaProvider>
         <StatusBar style="dark" />
-        <Navegacion />
+        <View style={{ flex: 1 }}>
+          {/* Versión web en iPhone: cómo instalarla en la pantalla de inicio */}
+          <InstalarEnIphone />
+          <Navegacion />
+        </View>
       </ColaProvider>
     </SesionProvider>
   );

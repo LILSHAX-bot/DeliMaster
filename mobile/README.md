@@ -49,6 +49,13 @@ Abrir la dirección en Safari o Chrome del celular.
 - **iPhone (SDK 57):** Expo Go exige iniciar sesión con la misma cuenta de Expo en el computador
   (`npx.cmd expo login`) y en la app.
 
+## Instalar la versión web en el iPhone
+
+`npm.cmd run web:exportar` compila Lite y Pro y las deja instalables (`scripts/web-instalable.js`: manifiesto,
+íconos de `assets/web/` y etiquetas de Apple). En Safari: Compartir → «Agregar a pantalla de inicio». Queda con su
+ícono ("DeliMaster" y "DM Pro") y se abre a pantalla completa, sin la barra de Safari. En el iPhone, mientras no
+esté instalada, la app muestra un aviso con esas instrucciones (`src/components/InstalarEnIphone.js`).
+
 ## Pruebas automáticas
 
 ```bash
