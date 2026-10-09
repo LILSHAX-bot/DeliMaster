@@ -21,4 +21,6 @@ module.exports = ({ config }) => ({
   // OWASP M9: sin respaldo automático de los datos de la app en la nube de Google
   android: { ...config.android, package: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite', allowBackup: false },
   extra: { ...config.extra, variante: esPro ? 'pro' : 'lite', eas: { projectId: proyecto.id } },
+  // Versión web compilada que entrega el servidor: Lite en / y Pro en /pro (npm.cmd run web:exportar)
+  ...(process.env.EXPO_BASE_URL ? { experiments: { ...config.experiments, baseUrl: process.env.EXPO_BASE_URL } } : {}),
 });

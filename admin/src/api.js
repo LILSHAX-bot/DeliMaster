@@ -1,6 +1,9 @@
-// Cliente de la API de DeliMaster. Por defecto usa el mismo equipo en el puerto 3000,
-// así el panel funciona en cualquier red sin configurar nada (VITE_API_URL lo reemplaza).
-const BASE = import.meta.env.VITE_API_URL ?? `${location.protocol}//${location.hostname}:3000/api`;
+// Cliente de la API de DeliMaster (VITE_API_URL la reemplaza):
+// - En desarrollo (npm.cmd run dev, puerto 5173): el mismo equipo en el puerto 3000, así el panel
+//   funciona en cualquier red sin configurar nada.
+// - Compilado y entregado por el servidor en /admin: la misma dirección de la página.
+const BASE = import.meta.env.VITE_API_URL
+  ?? (import.meta.env.DEV ? `${location.protocol}//${location.hostname}:3000/api` : `${location.origin}/api`);
 
 export class ApiError extends Error {
   constructor(status, { codigo, mensaje, campos } = {}) {

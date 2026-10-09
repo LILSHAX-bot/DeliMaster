@@ -82,6 +82,27 @@ npm.cmd install
 npm.cmd run dev             # panel en http://localhost:5173
 ```
 
+## Servidor para el equipo (desde cualquier lugar)
+
+El backend también entrega la versión web compilada, así todo queda en una sola dirección:
+`/` Lite, `/pro` Pro, `/admin` panel y `/api` la API (que usan las APK).
+
+```bash
+cd mobile; npm.cmd run web:exportar        # compila Lite (dist-lite) y Pro (dist-pro)
+cd admin; npm.cmd run build:servidor       # compila el panel para /admin
+```
+
+Desde la red local: `http://IP-DEL-PC:3000`. Desde internet, con [Tailscale](https://tailscale.com) instalado
+en este PC y `TRUST_PROXY=loopback` en `backend/.env`:
+
+```bash
+tailscale funnel --bg 3000                 # publica https://delimaster.tail9c0ea1.ts.net
+tailscale funnel --https=443 off           # deja de publicarlo
+```
+
+El PC debe quedar encendido y sin suspenderse mientras el equipo lo use. Después de cambiar código de
+las apps o del panel, hay que volver a compilar la versión web (los dos primeros comandos).
+
 ## Pruebas automáticas
 
 | Proyecto | Comando | Qué cubre |

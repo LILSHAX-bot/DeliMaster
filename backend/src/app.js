@@ -15,13 +15,23 @@ import { rutasFotosSolicitud, rutasImagenEvidencia } from './modules/evidencias/
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 import { limiteGeneral } from './middlewares/limites.js';
 import { config } from './config/env.js';
+import { servirWeb } from './web.js';
 
 // La app se construye por separado del servidor para poder probarla sin abrir un puerto.
 export function crearApp() {
   const app = express();
   if (config.confiarEnProxy) app.set('trust proxy', config.confiarEnProxy);   // IP y protocolo reales detrás del PaaS
 
-  app.use(helmet());
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        // Fotos elegidas en la versión web (vista previa local) y enlaces firmados de la propia API
+        'img-src': ["'self'", 'data:', 'blob:'],
+        // La versión web también se usa por http en la red local; forzar https la rompería ahí
+        'upgrade-insecure-requests': null,
+      },
+    },
+  }));
   // Sin lista (desarrollo) se acepta cualquier origen; en producción solo los dominios configurados.
   // La API usa tokens en el encabezado, no cookies, por lo que no es vulnerable a CSRF.
   app.use(cors(config.corsOrigenes.length ? { origin: config.corsOrigenes } : {}));
@@ -32,7 +42,7 @@ export function crearApp() {
   app.use(express.json({ limit: '1mb' }));
 
   // Índice de la API: útil en desarrollo; en producción no se publica el inventario de rutas (OWASP API9)
-  if (!config.esProduccion) app.get('/', (_req, res) => {
+  if (!config.esProduccion) app.get('/api', (_req, res) => {
     res.json({
       servicio: 'DeliMaster API',
       version: '0.10.0',
@@ -107,6 +117,9 @@ export function crearApp() {
   app.use('/api/boletas', rutasImagenBoleta);
   app.use('/api/evidencias', rutasImagenEvidencia);
   app.use('/api/solicitudes', rutasSolicitudes);
+
+  // Versión web de Lite y Pro y panel de administración, si están compilados
+  servirWeb(app);
 
   app.use(rutaNoEncontrada);
   app.use(manejadorErrores);

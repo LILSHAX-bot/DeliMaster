@@ -27,6 +27,7 @@
     "start:pro": "cross-env APP_VARIANTE=pro expo start --port 8082",
     "web": "expo start --web",
     "web:pro": "cross-env APP_VARIANTE=pro expo start --web --port 8082",
+    "web:exportar": "expo export --platform web --output-dir dist-lite && cross-env APP_VARIANTE=pro EXPO_BASE_URL=/pro expo export --platform web --output-dir dist-pro",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "test": "jest",
