@@ -30,7 +30,8 @@ Los administradores no se registran por la app. Se crean desde `backend/`:
 npm.cmd run crear-admin -- --email equipo@delimaster.cl --nombre "Equipo DeliMaster"
 ```
 
-Con los datos de demostración existe `admin@demo.cl` (contraseña `demo1234`). La sesión se guarda
+Con los datos de demostración existe `admin@demo.cl` (se crea con `demo1234`). **Antes de publicar el servidor en
+internet, cámbiale la contraseña** con el mismo comando `crear-admin` y ese correo. La sesión se guarda
 solo en la pestaña: se cierra al cerrarla.
 
 ## Pruebas automáticas

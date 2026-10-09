@@ -100,7 +100,8 @@ tailscale funnel --bg 3000                 # publica https://delimaster.tail9c0e
 tailscale funnel --https=443 off           # deja de publicarlo
 ```
 
-El PC debe quedar encendido y sin suspenderse mientras el equipo lo use. Después de cambiar código de
+Antes de publicarlo, cambia la contraseña de `admin@demo.cl` (`npm.cmd run crear-admin -- --email admin@demo.cl
+--nombre "Administrador DeliMaster"` en `backend/`). El PC debe quedar encendido y sin suspenderse mientras el equipo lo use. Después de cambiar código de
 las apps o del panel, hay que volver a compilar la versión web (los dos primeros comandos).
 
 ## Pruebas automáticas
