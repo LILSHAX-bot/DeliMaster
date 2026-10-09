@@ -63,7 +63,7 @@ const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.l, maxWidth: 520, width: '100%', alignSelf: 'center' },
   saludo: { fontSize: 22, fontWeight: '800', color: colores.texto, marginBottom: espacio.s },
   texto: { fontSize: 15, lineHeight: 22, color: colores.texto, marginBottom: espacio.m },
-  resumen: { backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.borde, borderRadius: radio.m, padding: espacio.m, marginBottom: espacio.m },
+  resumen: { backgroundColor: colores.superficie, boxShadow: colores.sombra, borderWidth: 1, borderColor: colores.bordeTarjeta, borderRadius: radio.m, padding: espacio.m, marginBottom: espacio.m },
   resumenTitulo: { fontSize: 15, fontWeight: '700', color: colores.texto, marginBottom: espacio.xs },
   punto: { fontSize: 14, lineHeight: 21, color: colores.texto },
   enlace: { color: colores.primario, fontWeight: '700', textDecorationLine: 'underline' },

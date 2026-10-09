@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, Text } from 'react-native';
-import { colores, crearEstilos, espacio, radio } from '../theme';
+import { colores, crearEstilos, degradado, espacio, radio } from '../theme';
 
+// Botón tipo píldora: el principal con degradado y sombra; al tocarlo se hunde levemente
 export function Boton({ titulo, onPress, cargando = false, variante = 'primario', deshabilitado = false }) {
   const inactivo = cargando || deshabilitado;
   const secundario = variante === 'secundario';
@@ -12,15 +13,15 @@ export function Boton({ titulo, onPress, cargando = false, variante = 'primario'
       disabled={inactivo}
       style={({ pressed }) => [
         estilos.base,
-        secundario ? estilos.secundario : estilos.primario,
-        pressed && !inactivo && { opacity: 0.85 },
-        inactivo && { opacity: 0.6 },
+        secundario ? estilos.secundario : [estilos.primario, degradado(colores.degradadoBoton)],
+        pressed && !inactivo && { transform: [{ scale: 0.97 }], opacity: 0.92 },
+        inactivo && { opacity: 0.55 },
       ]}
     >
       {cargando ? (
         <ActivityIndicator color={secundario ? colores.primario : colores.sobrePrimario} />
       ) : (
-        <Text style={[estilos.texto, secundario && { color: colores.primario }]}>{titulo}</Text>
+        <Text style={[estilos.texto, secundario && { color: colores.primarioOscuro }]}>{titulo}</Text>
       )}
     </Pressable>
   );
@@ -28,13 +29,13 @@ export function Boton({ titulo, onPress, cargando = false, variante = 'primario'
 
 const estilos = crearEstilos((colores) => ({
   base: {
-    minHeight: 50,
-    borderRadius: radio.m,
+    minHeight: 52,
+    borderRadius: radio.pildora,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: espacio.l,
   },
-  primario: { backgroundColor: colores.primario },
-  secundario: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colores.primario },
-  texto: { color: colores.sobrePrimario, fontSize: 16, fontWeight: '600' },
+  primario: { backgroundColor: colores.primario, boxShadow: colores.sombraFuerte },
+  secundario: { backgroundColor: colores.primarioSuave, borderWidth: 1.5, borderColor: colores.primario },
+  texto: { color: colores.sobrePrimario, fontSize: 16, fontWeight: '700', letterSpacing: 0.2 },
 }));

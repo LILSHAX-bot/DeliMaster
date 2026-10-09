@@ -109,8 +109,8 @@ export default function DatosPago() {
 const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   tarjeta: {
-    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
-    borderWidth: 1, borderColor: colores.borde,
+    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.m, padding: espacio.m,
+    borderWidth: 1, borderColor: colores.bordeTarjeta,
   },
   titulo: { fontSize: 17, fontWeight: '700', color: colores.texto },
   ayuda: { fontSize: 14, color: colores.textoSuave, marginTop: espacio.xs, marginBottom: espacio.m },

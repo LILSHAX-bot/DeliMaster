@@ -19,12 +19,17 @@ export function EstadoSolicitud({ estado, vista = 'cliente' }) {
   const e = ESTADOS[estado] ?? ESTADOS.cerrada;
   return (
     <View style={[estilos.etiqueta, { backgroundColor: colores[e.fondo] }]}>
+      <View style={[estilos.punto, { backgroundColor: colores[e.color] }]} />
       <Text style={[estilos.texto, { color: colores[e.color] }]}>{e[vista]}</Text>
     </View>
   );
 }
 
 const estilos = crearEstilos((colores) => ({
-  etiqueta: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
+  etiqueta: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999,
+    paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start',
+  },
+  punto: { width: 7, height: 7, borderRadius: 4 },
   texto: { fontSize: 12, fontWeight: '700' },
 }));

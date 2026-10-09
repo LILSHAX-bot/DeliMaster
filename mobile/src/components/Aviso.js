@@ -16,6 +16,8 @@ const estilos = crearEstilos((colores) => ({
   caja: {
     backgroundColor: colores.errorSuave,
     borderRadius: radio.s,
+    borderWidth: 1,
+    borderColor: colores.errorBorde,
     padding: espacio.m,
     marginBottom: espacio.m,
   },

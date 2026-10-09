@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import { colores, crearEstilos, espacio } from '../theme';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 
 // Lista de opciones que se marcan y desmarcan (comunas, categorías).
 // opciones: [{ valor, etiqueta }]   seleccion: array de valores
@@ -17,7 +17,7 @@ export function SeleccionMultiple({ opciones, seleccion, onCambio }) {
             onPress={() => alternar(valor)}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: activo }}
-            style={[estilos.opcion, activo && estilos.activa]}
+            style={({ pressed }) => [estilos.opcion, activo && estilos.activa, pressed && { transform: [{ scale: 0.96 }] }]}
           >
             <Text style={[estilos.texto, activo && estilos.textoActivo]}>{activo ? '✓ ' : ''}{etiqueta}</Text>
           </Pressable>
@@ -31,12 +31,13 @@ const estilos = crearEstilos((colores) => ({
   contenedor: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
   opcion: {
     paddingHorizontal: 14,
-    height: 36,
+    height: 40,
     justifyContent: 'center',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colores.borde,
+    borderRadius: radio.pildora,
+    borderWidth: 1.5,
+    borderColor: colores.bordeTarjeta,
     backgroundColor: colores.superficie,
+    boxShadow: colores.sombra,
   },
   activa: { backgroundColor: colores.primarioSuave, borderColor: colores.primario },
   texto: { color: colores.texto, fontSize: 14 },

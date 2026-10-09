@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 // Identidad visual de DeliMaster: verde azulado (confianza) con acento ámbar (reputación).
 // Dos paletas con los mismos nombres; la vigente la elige TemaProvider (context/tema.js) según
@@ -13,7 +13,7 @@ export const paletas = {
     texto: '#1F2937',
     textoSuave: '#6B7280',
     borde: '#E5E7EB',
-    estrellaVacia: '#D1D5DB',      // estrellas sin marcar al calificar
+    estrellaVacia: '#9CA3AF',      // estrellas sin marcar al calificar
     fondo: '#F9FAFB',
     superficie: '#FFFFFF',
     logoPro: '#1F2937',
@@ -37,6 +37,19 @@ export const paletas = {
     indigoTexto: '#3730A3',
     neutroFondo: '#F3F4F6',
     neutroTexto: '#374151',
+    // Diseño: degradados (de más oscuro arriba a más claro abajo), sombras y tarjetas
+    fondoArriba: '#CCFBF1',        // color del encabezado: continúa el degradado del fondo
+    degradadoFondo: 'linear-gradient(180deg, #CCFBF1 0%, #E3F8F3 26%, #F3F9F8 58%, #FFFFFF 100%)',
+    degradadoHeroe: 'linear-gradient(135deg, #0B4F4A 0%, #0F766E 52%, #14B8A6 100%)',
+    degradadoHeroePro: 'linear-gradient(135deg, #0F172A 0%, #1F2937 55%, #0F766E 100%)',
+    degradadoBoton: 'linear-gradient(135deg, #0F766E 0%, #14B8A6 100%)',
+    sombra: '0px 8px 24px rgba(15, 118, 110, 0.10)',
+    sombraFuerte: '0px 12px 28px rgba(15, 118, 110, 0.30)',
+    bordeTarjeta: 'rgba(15, 118, 110, 0.08)',
+    campoFondo: '#FFFFFF',
+    sobreHeroe: '#FFFFFF',
+    sobreHeroeSuave: 'rgba(255, 255, 255, 0.82)',
+    burbujaHeroe: 'rgba(255, 255, 255, 0.10)',
   },
   oscuro: {
     primario: '#2DD4BF',
@@ -71,6 +84,18 @@ export const paletas = {
     indigoTexto: '#C7D2FE',
     neutroFondo: '#374151',
     neutroTexto: '#E5E7EB',
+    fondoArriba: '#042F2E',
+    degradadoFondo: 'linear-gradient(180deg, #042F2E 0%, #0A2A2F 28%, #111827 62%, #1E293B 100%)',
+    degradadoHeroe: 'linear-gradient(135deg, #062E2B 0%, #115E59 55%, #0D9488 100%)',
+    degradadoHeroePro: 'linear-gradient(135deg, #020617 0%, #1E293B 55%, #115E59 100%)',
+    degradadoBoton: 'linear-gradient(135deg, #14B8A6 0%, #5EEAD4 100%)',
+    sombra: '0px 8px 24px rgba(0, 0, 0, 0.35)',
+    sombraFuerte: '0px 12px 28px rgba(45, 212, 191, 0.22)',
+    bordeTarjeta: 'rgba(255, 255, 255, 0.07)',
+    campoFondo: '#111827',
+    sobreHeroe: '#FFFFFF',
+    sobreHeroeSuave: 'rgba(255, 255, 255, 0.80)',
+    burbujaHeroe: 'rgba(255, 255, 255, 0.08)',
   },
 };
 
@@ -98,6 +123,10 @@ export function crearEstilos(fabrica) {
   return new Proxy({}, { get: (_objeto, nombre) => actuales()[nombre] });
 }
 
+// Fondo degradado (CSS linear-gradient): React Native lo dibuja de forma nativa y la web con CSS
+export const degradado = (css) => (Platform.OS === 'web' ? { backgroundImage: css } : { experimental_backgroundImage: css });
+
 export const espacio = { xs: 4, s: 8, m: 16, l: 24, xl: 32 };
 
-export const radio = { s: 8, m: 12, l: 20 };
+// Esquinas redondeadas: tarjetas suaves y botones tipo píldora
+export const radio = { s: 12, m: 20, l: 28, pildora: 999 };

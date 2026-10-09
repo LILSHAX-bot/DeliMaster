@@ -7,8 +7,9 @@ import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Estrellas } from '../components/Estrellas';
 import { EstadoVerificacion } from '../components/EstadoVerificacion';
-import { colores, crearEstilos, espacio, radio } from '../theme';
+import { colores, crearEstilos, degradado, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
+import { BotonCuenta } from '../components/BotonCuenta';
 
 // Una categoría aparece en el catálogo si no es regulada, o si su verificación está aprobada.
 const esVisible = (c) => !c.requiere_verificacion || c.verificacion === 'aprobada';
@@ -48,11 +49,7 @@ export default function Panel() {
   const cabecera = (
     <Stack.Screen
       options={{
-        headerRight: () => (
-          <Pressable onPress={() => router.push('/cuenta')} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: espacio.m }}>
-            <Text style={{ color: colores.primario, fontWeight: '600' }}>Mi cuenta</Text>
-          </Pressable>
-        ),
+        headerRight: () => <BotonCuenta />,
       }}
     />
   );
@@ -74,11 +71,37 @@ export default function Panel() {
   return (
     <ScrollView contentContainerStyle={estilos.contenido}>
       {cabecera}
-      <Text style={estilos.saludo}>Hola, {usuario.nombre.split(' ')[0]} 👋</Text>
+      {/* Portada: saludo, estado en el catálogo y reputación de un vistazo */}
+      <View style={[estilos.portada, degradado(colores.degradadoHeroePro)]}>
+        <View style={[estilos.burbuja, { width: 170, height: 170, top: -60, right: -50 }]} />
+        <View style={[estilos.burbuja, { width: 70, height: 70, bottom: -20, right: 90 }]} />
+        <Text style={estilos.portadaEtiqueta}>TU NEGOCIO HOY</Text>
+        <Text style={estilos.saludo}>Hola, {usuario.nombre.split(' ')[0]} 👋</Text>
+        <View style={estilos.estadoFila}>
+          <View style={[estilos.estadoPunto, { backgroundColor: enCatalogo ? '#34D399' : '#FBBF24' }]} />
+          <Text style={estilos.estadoTexto}>{enCatalogo ? 'Visible en el catálogo' : 'Hoy no apareces en el catálogo'}</Text>
+        </View>
+        <View style={estilos.metricas}>
+          <View style={estilos.metrica}>
+            <Text style={estilos.metricaValor}>
+              {ficha.total_resenas ? `★ ${Number(ficha.calificacion_promedio).toFixed(1).replace('.', ',')}` : 'Nuevo'}
+            </Text>
+            <Text style={estilos.metricaNombre}>{ficha.total_resenas ? `${ficha.total_resenas} reseñas` : 'sin reseñas'}</Text>
+          </View>
+          <View style={estilos.metrica}>
+            <Text style={estilos.metricaValor}>{ficha.trabajos_cerrados}</Text>
+            <Text style={estilos.metricaNombre}>trabajos cerrados</Text>
+          </View>
+          <View style={estilos.metrica}>
+            <Text style={estilos.metricaValor}>{porResponder}</Text>
+            <Text style={estilos.metricaNombre}>por responder</Text>
+          </View>
+        </View>
+      </View>
       <Aviso mensaje={error} />
 
       {/* HU-05: solicitudes que esperan respuesta */}
-      <Pressable style={[estilos.tarjeta, estilos.fila, porResponder > 0 && estilos.pendientes]}
+      <Pressable style={[estilos.tarjeta, estilos.fila, porResponder > 0 && [estilos.pendientes, degradado(colores.degradadoBoton)]]}
         onPress={() => router.push('/recibidas')} accessibilityRole="button">
         <View style={{ flex: 1 }}>
           <Text style={[estilos.tarjetaTitulo, porResponder > 0 && { color: colores.sobrePrimario }]}>
@@ -196,19 +219,32 @@ export default function Panel() {
 
 const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  saludo: { fontSize: 24, fontWeight: '800', color: colores.texto, marginBottom: espacio.m },
+  portada: {
+    backgroundColor: colores.logoPro, borderRadius: radio.l, padding: espacio.l, marginBottom: espacio.m,
+    overflow: 'hidden', boxShadow: colores.sombraFuerte,
+  },
+  burbuja: { position: 'absolute', borderRadius: 999, backgroundColor: colores.burbujaHeroe },
+  portadaEtiqueta: { color: colores.sobreHeroeSuave, fontSize: 11, fontWeight: '800', letterSpacing: 1.2 },
+  saludo: { fontSize: 28, fontWeight: '900', color: colores.sobreHeroe, marginTop: 2, letterSpacing: -0.5 },
+  estadoFila: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: espacio.xs },
+  estadoPunto: { width: 9, height: 9, borderRadius: 5 },
+  estadoTexto: { color: colores.sobreHeroeSuave, fontSize: 14, fontWeight: '600' },
+  metricas: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.m },
+  metrica: { flex: 1, backgroundColor: 'rgba(255, 255, 255, 0.12)', borderRadius: radio.s, paddingVertical: 10, paddingHorizontal: espacio.s },
+  metricaValor: { color: colores.sobreHeroe, fontSize: 18, fontWeight: '900' },
+  metricaNombre: { color: colores.sobreHeroeSuave, fontSize: 12, marginTop: 2 },
   tarjeta: {
-    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
-    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
+    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.m, padding: espacio.m,
+    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.bordeTarjeta,
   },
   fila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s },
-  tarjetaTitulo: { fontSize: 16, fontWeight: '700', color: colores.texto },
+  tarjetaTitulo: { fontSize: 16, fontWeight: '800', color: colores.texto },
   suave: { fontSize: 14, color: colores.textoSuave },
   texto: { fontSize: 15, color: colores.texto },
   etiqueta: { fontSize: 13, fontWeight: '700', color: colores.textoSuave, marginTop: espacio.m, marginBottom: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '700', fontSize: 15 },
   alerta: { backgroundColor: colores.avisoFondo, borderColor: colores.avisoBorde },
-  pendientes: { backgroundColor: colores.primario, borderColor: colores.primario },
+  pendientes: { backgroundColor: colores.primario, borderColor: 'transparent', boxShadow: colores.sombraFuerte },
   alertaTitulo: { fontSize: 15, fontWeight: '700', color: colores.avisoTexto, marginBottom: espacio.xs },
   alertaTexto: { fontSize: 14, color: colores.avisoTexto, marginTop: 2 },
 }));

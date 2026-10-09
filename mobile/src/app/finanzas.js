@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { pesos, fechaCorta } from '../lib/formato';
 import { Aviso } from '../components/Aviso';
 import { EstadoSolicitud } from '../components/EstadoSolicitud';
-import { colores, crearEstilos, espacio, radio } from '../theme';
+import { colores, crearEstilos, degradado, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -57,7 +57,7 @@ export default function Finanzas() {
 
           {t ? (
             <>
-              <View style={estilos.principal}>
+              <View style={[estilos.principal, degradado(colores.degradadoHeroe)]}>
                 <Text style={estilos.principalEtiqueta}>Ganancia neta del mes</Text>
                 <Text style={estilos.principalValor}>{pesos(t.ganancia_neta)}</Text>
                 <Text style={estilos.principalNota}>{t.trabajos} {t.trabajos === 1 ? 'trabajo' : 'trabajos'}</Text>
@@ -110,19 +110,19 @@ const estilos = crearEstilos((colores) => ({
   selector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: espacio.m },
   flecha: { fontSize: 32, color: colores.primario, paddingHorizontal: espacio.m },
   mes: { fontSize: 18, fontWeight: '700', color: colores.texto, textTransform: 'capitalize' },
-  principal: { backgroundColor: colores.primario, borderRadius: radio.m, padding: espacio.l, alignItems: 'center' },
-  principalEtiqueta: { color: colores.primarioSuave, fontSize: 14 },
-  principalValor: { color: colores.sobrePrimario, fontSize: 34, fontWeight: '800', marginVertical: 4 },
-  principalNota: { color: colores.primarioSuave, fontSize: 13 },
+  principal: { backgroundColor: colores.primario, borderRadius: radio.l, padding: espacio.l, alignItems: 'center', boxShadow: colores.sombraFuerte },
+  principalEtiqueta: { color: colores.sobreHeroeSuave, fontSize: 14, fontWeight: '600' },
+  principalValor: { color: colores.sobreHeroe, fontSize: 38, fontWeight: '900', marginVertical: 4, letterSpacing: -1 },
+  principalNota: { color: colores.sobreHeroeSuave, fontSize: 13 },
   cifras: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.m },
-  cifra: { flex: 1, backgroundColor: colores.superficie, borderRadius: radio.s, padding: espacio.s, borderWidth: 1, borderColor: colores.borde },
+  cifra: { flex: 1, backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.s, padding: espacio.s, borderWidth: 1, borderColor: colores.bordeTarjeta },
   cifraValor: { fontSize: 15, fontWeight: '700', color: colores.texto },
   cifraEtiqueta: { fontSize: 12, color: colores.textoSuave, marginTop: 2 },
   ayuda: { fontSize: 12, color: colores.textoSuave, marginTop: espacio.s },
   subtitulo: { fontSize: 17, fontWeight: '700', color: colores.texto, marginTop: espacio.l, marginBottom: espacio.s },
   tarjeta: {
-    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
-    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
+    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.m, padding: espacio.m,
+    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.bordeTarjeta,
   },
   fila: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: espacio.s },
   categoria: { fontSize: 15, fontWeight: '700', color: colores.texto, flex: 1 },

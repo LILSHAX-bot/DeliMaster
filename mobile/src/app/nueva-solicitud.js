@@ -213,7 +213,7 @@ const estilos = crearEstilos((colores) => ({
   ayuda: { fontSize: 14, color: colores.textoSuave, marginTop: espacio.xs, marginBottom: espacio.m },
   areaTexto: {
     minHeight: 120, textAlignVertical: 'top', padding: espacio.m, fontSize: 16, color: colores.texto,
-    backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.borde, borderRadius: radio.m,
+    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderWidth: 1, borderColor: colores.bordeTarjeta, borderRadius: radio.m,
     marginBottom: espacio.m,
   },
   ejemplos: { marginBottom: espacio.m, gap: espacio.xs },

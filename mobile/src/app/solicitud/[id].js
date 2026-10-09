@@ -306,8 +306,8 @@ export default function DetalleSolicitud() {
 const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, paddingBottom: espacio.xl, maxWidth: 720, width: '100%', alignSelf: 'center' },
   tarjeta: {
-    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
-    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
+    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.m, padding: espacio.m,
+    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.bordeTarjeta,
   },
   fila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s },
   categoria: { fontSize: 18, fontWeight: '800', color: colores.texto, flex: 1 },

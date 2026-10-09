@@ -5,8 +5,9 @@ import { SesionProvider, useSesion } from '../context/sesion';
 import { ColaProvider } from '../context/cola';
 import { TemaProvider, useTema } from '../context/tema';
 import { InstalarEnIphone } from '../components/InstalarEnIphone';
+import { FondoPantalla } from '../components/FondoPantalla';
 import { ES_PRO, NOMBRE_APP } from '../lib/variante';
-import { colores } from '../theme';
+import { colores, degradado } from '../theme';
 
 function Navegacion() {
   const { usuario, cargando } = useSesion();
@@ -15,7 +16,7 @@ function Navegacion() {
   // Mientras se revisa si hay una sesión guardada
   if (cargando) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.fondo }}>
+      <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.fondo }, degradado(colores.degradadoFondo)]}>
         <ActivityIndicator size="large" color={colores.primario} />
       </View>
     );
@@ -39,10 +40,13 @@ function Navegacion() {
     <ThemeProvider value={temaNavegacion}>
       <StatusBar style={esOscuro ? 'light' : 'dark'} />
       <Stack
+        // Cada pantalla se dibuja sobre el fondo degradado; el encabezado toma su color de arriba
+        screenLayout={({ children }) => <FondoPantalla>{children}</FondoPantalla>}
         screenOptions={{
-          headerTintColor: colores.primario,
-          headerStyle: { backgroundColor: colores.superficie },
-          headerTitleStyle: { color: colores.texto, fontWeight: '700' },
+          headerTintColor: colores.primarioOscuro,
+          headerStyle: { backgroundColor: colores.fondoArriba },
+          headerShadowVisible: false,
+          headerTitleStyle: { color: colores.texto, fontWeight: '800', fontSize: 18 },
           contentStyle: { backgroundColor: colores.fondo },
         }}
       >

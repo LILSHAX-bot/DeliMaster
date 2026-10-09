@@ -184,8 +184,8 @@ function Fila({ etiqueta, valor, suave, destacado }) {
 
 const estilos = crearEstilos((colores) => ({
   tarjeta: {
-    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
-    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.borde,
+    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.m, padding: espacio.m,
+    marginBottom: espacio.m, borderWidth: 1, borderColor: colores.bordeTarjeta,
   },
   titulo: { fontSize: 16, fontWeight: '700', color: colores.texto, marginBottom: espacio.s },
   resumen: { backgroundColor: colores.fondo, borderRadius: radio.s, padding: espacio.m, marginBottom: espacio.m, gap: 4 },

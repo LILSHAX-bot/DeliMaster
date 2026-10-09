@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { Estrellas } from '../../components/Estrellas';
 import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
-import { iniciales } from '../../components/TarjetaPrestador';
+import { Avatar } from '../../components/Avatar';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
 import { useTema } from '../../context/tema';
 
@@ -28,7 +28,7 @@ export default function PerfilPrestador() {
   return (
     <ScrollView contentContainerStyle={estilos.contenido}>
       <View style={estilos.cabecera}>
-        <View style={estilos.avatar}><Text style={estilos.avatarTexto}>{iniciales(p.nombre)}</Text></View>
+        <View style={estilos.avatar}><Avatar nombre={p.nombre} tamano={92} /></View>
         <Text style={estilos.nombre}>{p.nombre}</Text>
         <Estrellas promedio={p.calificacion_promedio} total={p.total_resenas} tamano={16} />
         <Text style={estilos.meta}>
@@ -92,18 +92,14 @@ function Seccion({ titulo, children }) {
 const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
   cabecera: { alignItems: 'center', paddingVertical: espacio.l, gap: espacio.xs },
-  avatar: {
-    width: 84, height: 84, borderRadius: 42, backgroundColor: colores.primarioSuave,
-    alignItems: 'center', justifyContent: 'center', marginBottom: espacio.s,
-  },
-  avatarTexto: { color: colores.primarioOscuro, fontSize: 30, fontWeight: '800' },
-  nombre: { fontSize: 22, fontWeight: '800', color: colores.texto },
+  avatar: { marginBottom: espacio.s, borderRadius: 999, padding: 4, backgroundColor: colores.superficie, boxShadow: colores.sombra },
+  nombre: { fontSize: 24, fontWeight: '900', color: colores.texto, letterSpacing: -0.3 },
   meta: { fontSize: 13, color: colores.textoSuave, textAlign: 'center', marginTop: espacio.xs },
   verificado: { backgroundColor: colores.exitoSuave, borderRadius: radio.s, padding: espacio.m, gap: espacio.xs },
   verificadoTexto: { color: colores.verificado, fontWeight: '600', fontSize: 14 },
   seccion: {
-    backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.m,
-    marginTop: espacio.m, borderWidth: 1, borderColor: colores.borde,
+    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.m, padding: espacio.m,
+    marginTop: espacio.m, borderWidth: 1, borderColor: colores.bordeTarjeta,
   },
   seccionTitulo: { fontSize: 15, fontWeight: '700', color: colores.texto, marginBottom: espacio.s },
   texto: { fontSize: 15, color: colores.texto, lineHeight: 21 },

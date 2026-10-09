@@ -8,8 +8,9 @@ import { Chip } from '../components/Chip';
 import { SelectorComuna } from '../components/SelectorComuna';
 import { TarjetaPrestador } from '../components/TarjetaPrestador';
 import { Aviso } from '../components/Aviso';
-import { colores, crearEstilos, espacio } from '../theme';
+import { colores, crearEstilos, degradado, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
+import { BotonCuenta } from '../components/BotonCuenta';
 
 const POR_PAGINA = 20;
 
@@ -58,11 +59,7 @@ export default function Catalogo() {
     <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
-          headerRight: () => (
-            <Pressable onPress={() => router.push('/cuenta')} accessibilityRole="button" hitSlop={8} style={{ paddingHorizontal: espacio.m }}>
-              <Text style={{ color: colores.primario, fontWeight: '600' }}>Mi cuenta</Text>
-            </Pressable>
-          ),
+          headerRight: () => <BotonCuenta />,
         }}
       />
       <FlatList
@@ -75,9 +72,14 @@ export default function Catalogo() {
             <Text style={estilos.pregunta}>¿Qué necesitas hoy?</Text>
 
             {/* HU-08: pedir el servicio con tus propias palabras */}
-            <Pressable style={estilos.pedir} onPress={() => router.push('/nueva-solicitud')} accessibilityRole="button">
+            <Pressable onPress={() => router.push('/nueva-solicitud')} accessibilityRole="button"
+              style={({ pressed }) => [estilos.pedir, degradado(colores.degradadoHeroe), pressed && { transform: [{ scale: 0.98 }] }]}>
+              <View style={[estilos.burbuja, { width: 150, height: 150, top: -50, right: -40 }]} />
+              <View style={[estilos.burbuja, { width: 80, height: 80, bottom: -30, right: 70 }]} />
+              <Text style={estilos.pedirEtiqueta}>PIDE CON TUS PALABRAS</Text>
               <Text style={estilos.pedirTitulo}>✍️  Escríbelo y lo resolvemos</Text>
               <Text style={estilos.pedirTexto}>“Se me quemó un enchufe…” · “Necesito podar un árbol…”</Text>
+              <View style={estilos.pedirBoton}><Text style={estilos.pedirBotonTexto}>Pedir un servicio →</Text></View>
             </Pressable>
             {enCola.length ? (
               <Text style={estilos.pendientes} onPress={() => router.push('/solicitudes')}>
@@ -87,7 +89,7 @@ export default function Catalogo() {
             <Text style={estilos.enlace} onPress={() => router.push('/solicitudes')}>Ver mis solicitudes →</Text>
 
             <Text style={estilos.oExplora}>O explora prestadores</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.chips}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.chips} contentContainerStyle={estilos.chipsContenido}>
               <Chip texto="Todas" activo={!categoria} onPress={() => setCategoria(null)} />
               {categorias.map((c) => (
                 <Chip key={c.slug} texto={c.nombre} activo={categoria === c.slug} onPress={() => setCategoria(c.slug)} />
@@ -127,15 +129,27 @@ export default function Catalogo() {
 
 const estilos = crearEstilos((colores) => ({
   lista: { padding: espacio.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  saludo: { fontSize: 15, color: colores.textoSuave },
-  pregunta: { fontSize: 24, fontWeight: '800', color: colores.texto, marginBottom: espacio.m },
-  pedir: { backgroundColor: colores.primario, borderRadius: 12, padding: espacio.m },
-  pedirTitulo: { color: colores.sobrePrimario, fontSize: 17, fontWeight: '700' },
-  pedirTexto: { color: colores.primarioSuave, fontSize: 13, marginTop: espacio.xs },
+  saludo: { fontSize: 15, color: colores.textoSuave, fontWeight: '600' },
+  pregunta: { fontSize: 28, fontWeight: '900', color: colores.texto, marginBottom: espacio.m, letterSpacing: -0.5 },
+  pedir: {
+    backgroundColor: colores.primario, borderRadius: radio.l, padding: espacio.l, overflow: 'hidden',
+    boxShadow: colores.sombraFuerte,
+  },
+  burbuja: { position: 'absolute', borderRadius: 999, backgroundColor: colores.burbujaHeroe },
+  pedirEtiqueta: { color: colores.sobreHeroeSuave, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginBottom: espacio.xs },
+  pedirTitulo: { color: colores.sobreHeroe, fontSize: 20, fontWeight: '800' },
+  pedirTexto: { color: colores.sobreHeroeSuave, fontSize: 13, marginTop: espacio.xs, lineHeight: 19 },
+  pedirBoton: {
+    alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: radio.pildora,
+    paddingHorizontal: espacio.m, paddingVertical: 9, marginTop: espacio.m,
+  },
+  pedirBotonTexto: { color: '#0F766E', fontWeight: '800', fontSize: 14 },
   enlace: { color: colores.primario, fontWeight: '600', fontSize: 15, marginTop: espacio.s, textAlign: 'right' },
-  pendientes: { color: colores.avisoTexto, backgroundColor: colores.avisoFondo, borderRadius: 8, padding: espacio.s, marginTop: espacio.s, fontSize: 14 },
-  oExplora: { fontSize: 15, fontWeight: '700', color: colores.texto, marginTop: espacio.m, marginBottom: espacio.s },
-  chips: { marginBottom: espacio.m, flexGrow: 0 },
+  pendientes: { color: colores.avisoTexto, backgroundColor: colores.avisoFondo, borderRadius: radio.s, padding: espacio.s, marginTop: espacio.s, fontSize: 14 },
+  oExplora: { fontSize: 17, fontWeight: '800', color: colores.texto, marginTop: espacio.l, marginBottom: espacio.s },
+  chips: { marginBottom: espacio.s, flexGrow: 0, marginHorizontal: -espacio.m },
+  // Margen para que la sombra de los filtros no se corte en el borde de la fila
+  chipsContenido: { paddingVertical: 10, paddingHorizontal: espacio.m },
   resultado: { color: colores.textoSuave, fontSize: 14, marginVertical: espacio.m },
   vacio: { alignItems: 'center', padding: espacio.xl },
   vacioTitulo: { fontSize: 17, fontWeight: '700', color: colores.texto },

@@ -1,10 +1,9 @@
 import { Pressable, Text, View } from 'react-native';
-import { colores, crearEstilos, espacio, radio } from '../theme';
+import { crearEstilos, espacio, radio } from '../theme';
+import { Avatar } from './Avatar';
 import { Estrellas } from './Estrellas';
 
-export function iniciales(nombre) {
-  return nombre.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
-}
+export { iniciales } from './Avatar';
 
 export function TarjetaPrestador({ prestador, onPress }) {
   return (
@@ -12,15 +11,17 @@ export function TarjetaPrestador({ prestador, onPress }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Ver perfil de ${prestador.nombre}`}
-      style={({ pressed }) => [estilos.tarjeta, pressed && { opacity: 0.9 }]}
+      style={({ pressed }) => [estilos.tarjeta, pressed && { transform: [{ scale: 0.98 }] }]}
     >
-      <View style={estilos.avatar}>
-        <Text style={estilos.avatarTexto}>{iniciales(prestador.nombre)}</Text>
-      </View>
+      <View style={estilos.avatar}><Avatar nombre={prestador.nombre} /></View>
       <View style={estilos.cuerpo}>
         <View style={estilos.fila}>
           <Text style={estilos.nombre} numberOfLines={1}>{prestador.nombre}</Text>
-          <Estrellas promedio={prestador.calificacion_promedio} total={prestador.total_resenas} />
+          {prestador.total_resenas ? (
+            <View style={estilos.nota}>
+              <Estrellas promedio={prestador.calificacion_promedio} total={prestador.total_resenas} />
+            </View>
+          ) : <Estrellas promedio={prestador.calificacion_promedio} total={prestador.total_resenas} />}
         </View>
         <Text style={estilos.categorias} numberOfLines={1}>
           {prestador.categorias.map((c, i) => (
@@ -44,27 +45,20 @@ const estilos = crearEstilos((colores) => ({
   tarjeta: {
     flexDirection: 'row',
     backgroundColor: colores.superficie,
-    borderRadius: radio.m,
+    borderRadius: radio.l,
     padding: espacio.m,
     marginBottom: espacio.m,
     borderWidth: 1,
-    borderColor: colores.borde,
+    borderColor: colores.bordeTarjeta,
+    boxShadow: colores.sombra,
   },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colores.primarioSuave,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: espacio.m,
-  },
-  avatarTexto: { color: colores.primarioOscuro, fontWeight: '700', fontSize: 18 },
+  avatar: { marginRight: espacio.m },
   cuerpo: { flex: 1 },
   fila: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: espacio.s },
-  nombre: { flex: 1, fontSize: 16, fontWeight: '700', color: colores.texto },
-  categorias: { color: colores.texto, fontSize: 13, marginTop: 2, fontWeight: '600' },
+  nombre: { flex: 1, fontSize: 16, fontWeight: '800', color: colores.texto },
+  nota: { backgroundColor: colores.avisoFondo, borderRadius: radio.pildora, paddingHorizontal: 8, paddingVertical: 2 },
+  categorias: { color: colores.texto, fontSize: 13, marginTop: 4, fontWeight: '600' },
   verificado: { color: colores.verificado },
-  descripcion: { color: colores.textoSuave, fontSize: 14, marginTop: espacio.xs },
+  descripcion: { color: colores.textoSuave, fontSize: 14, marginTop: espacio.xs, lineHeight: 20 },
   comunas: { color: colores.textoSuave, fontSize: 13, marginTop: espacio.xs },
 }));
