@@ -82,6 +82,16 @@ npm.cmd install
 npm.cmd run dev             # panel en http://localhost:5173
 ```
 
+## Pruebas automáticas
+
+| Proyecto | Comando | Qué cubre |
+|---|---|---|
+| `backend/` | `npm.cmd test` | API completa contra la base `delimaster_test`: reglas de negocio, pagos simulados, seguridad (172 pruebas) |
+| `admin/` | `npm.cmd test` | Panel con la API simulada: sesión, verificaciones, disputas, transferencias, moderación (29 pruebas) |
+| `mobile/` | `npm.cmd test` | Apps Lite y Pro con la API simulada: rutas protegidas, cuentas, cola sin conexión, pedir un servicio, fotos (43 pruebas) |
+
+Las pruebas del panel y de las apps no necesitan el backend ni la base de datos.
+
 ## Seguridad
 
 Análisis OWASP y configuración obligatoria para producción: [docs/seguridad-owasp.md](docs/seguridad-owasp.md).

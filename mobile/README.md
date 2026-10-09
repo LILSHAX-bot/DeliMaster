@@ -49,6 +49,25 @@ Abrir la dirección en Safari o Chrome del celular.
 - **iPhone (SDK 57):** Expo Go exige iniciar sesión con la misma cuenta de Expo en el computador
   (`npx.cmd expo login`) y en la app.
 
+## Pruebas automáticas
+
+```bash
+npm.cmd test           # Jest + jest-expo + Testing Library (no necesitan el backend)
+```
+
+Se prueban las dos apps con la navegación real (`src/app/_layout.js`) y la API simulada:
+
+- **Rutas protegidas:** sin sesión todo lleva al ingreso, cada app acepta solo su rol (cliente en Lite, prestador en
+  Pro), un token vencido se descarta y quien tiene términos pendientes solo puede aceptarlos.
+- **Cuentas:** registro con términos obligatorios, errores por campo y recuperación de contraseña con código.
+- **Cola sin conexión (HU-12):** guarda la solicitud con el mismo UUID, la envía al volver la señal o cada 30 s,
+  se detiene si se corta a mitad de camino, separa lo rechazado para revisión y no duplica.
+- **Pedir un servicio (HU-08):** vista previa de lo que entendió la app, servicios no ofrecidos y guardado sin señal.
+- **Fotos de evidencia (HU-16):** cámara con permiso, tope de 6 fotos y ampliación.
+
+El almacenamiento cifrado, la red, SQLite, la cámara y Socket.io se reemplazan por versiones en memoria
+(`tests/preparar.js`).
+
 ## Configuración
 Copia `.env.example` como `.env.local` y pon la IP de tu computador
 (`ipconfig` → "Dirección IPv4"). Si el celular no conecta, permite **Node.js** en el

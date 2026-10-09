@@ -2,10 +2,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colores, espacio, radio } from '../theme';
 
 // Mensaje de error general (por ejemplo, credenciales incorrectas o sin conexión).
+// Se agrupa como un solo elemento y los lectores de pantalla lo anuncian apenas aparece.
 export function Aviso({ mensaje }) {
   if (!mensaje) return null;
   return (
-    <View style={estilos.caja} accessibilityRole="alert">
+    <View style={estilos.caja} accessible accessibilityRole="alert" accessibilityLiveRegion="polite">
       <Text style={estilos.texto}>{mensaje}</Text>
     </View>
   );
