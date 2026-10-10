@@ -17,9 +17,22 @@ module.exports = ({ config }) => ({
   slug: proyecto.slug,
   owner: 'delimasters-team',
   scheme: esPro ? 'delimasterpro' : 'delimaster',
+  // Íconos de DeliMaster: Lite verde azulado, Pro gris oscuro (la "D" con el punto ámbar)
+  icon: `./assets/web/${esPro ? 'pro' : 'lite'}/icono-1024.png`,
   ios: { ...config.ios, bundleIdentifier: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite' },
-  // OWASP M9: sin respaldo automático de los datos de la app en la nube de Google
-  android: { ...config.android, package: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite', allowBackup: false },
+  android: {
+    ...config.android,
+    package: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite',
+    // Sube con cada APK nueva para que Android la instale como actualización de la anterior
+    versionCode: 2,
+    // OWASP M9: sin respaldo automático de los datos de la app en la nube de Google
+    allowBackup: false,
+    adaptiveIcon: {
+      foregroundImage: './assets/android/adaptable-primer-plano.png',
+      monochromeImage: './assets/android/adaptable-monocromo.png',
+      backgroundColor: esPro ? '#1F2937' : '#0F766E',
+    },
+  },
   extra: { ...config.extra, variante: esPro ? 'pro' : 'lite', eas: { projectId: proyecto.id } },
   // Actualizaciones sin reinstalar (EAS Update): las APK descargan las correcciones al abrirse.
   // Si cambia algo nativo (un paquete nuevo con código nativo), se sube "version" y se compila otra vez.
