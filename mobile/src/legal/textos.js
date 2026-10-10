@@ -1,7 +1,7 @@
 // Términos de uso y Política de privacidad de DeliMaster.
 // VERSION_TERMINOS debe coincidir con la del backend (auth.servicio.js): si se publica una versión
 // nueva, la app vuelve a pedir la aceptación a cada persona.
-export const VERSION_TERMINOS = '1.1';
+export const VERSION_TERMINOS = '1.2';
 export const FECHA_TERMINOS = 'octubre de 2026';
 
 export const AVISO_PROYECTO = 'DeliMaster es un proyecto en desarrollo (Proyecto de Título, INACAP Chillán). '
@@ -15,17 +15,29 @@ export const TERMINOS = [
     'Para usar DeliMaster debes ser mayor de 18 años y entregar datos verdaderos. Cada persona tiene una sola cuenta y es responsable de cuidar su contraseña, que puede cambiar o recuperar desde la aplicación.',
   ]],
   ['Cómo se contrata', [
-    'El cliente describe lo que necesita y elige a un prestador del catálogo. El prestador tiene 30 minutos para aceptar, indicando su precio, o rechazar. El precio aceptado es el que se paga.',
+    'El cliente describe lo que necesita y elige a un prestador del catálogo. El prestador tiene 30 minutos para aceptar o rechazar. Al aceptar elige cómo cobrar: con precio cerrado, cuando ya sabe cuánto cuesta el trabajo (el cliente paga ese precio), o con una visita de diagnóstico y una cotización en la aplicación.',
+  ]],
+  ['Visita de diagnóstico y cotización', [
+    'El prestador fija la tarifa de la visita dentro del rango que DeliMaster define para cada comuna, e indica el día y la hora. El cliente paga la visita en la aplicación y recibe un código de 4 dígitos.',
+    'Al llegar, el prestador ingresa ese código: así se confirma la visita y su pago pasa al prestador. El cliente no debe entregar el código antes de que el prestador llegue.',
+    'Después del diagnóstico, el prestador envía la cotización por la aplicación, con el detalle del trabajo. Si el cliente la acepta, paga el saldo (el total menos la visita ya pagada), que queda protegido igual que cualquier pago. Si la rechaza, la solicitud termina y la visita queda para el prestador por el diagnóstico realizado.',
+    'El trabajo cotizado se paga en la aplicación. Si el cliente y el prestador lo acuerdan por fuera, pierden la garantía de pago, la revisión de reclamos y la reseña.',
   ]],
   ['Pago protegido', [
     'El cliente paga con Webpay (Transbank). DeliMaster nunca ve ni guarda los datos de la tarjeta.',
-    'El dinero queda retenido por DeliMaster hasta el cierre del trabajo: cuando el cliente confirma que quedó bien o, si no responde, 72 horas después de que el prestador lo marca como terminado. Luego se transfiere al prestador dentro de 48 horas hábiles, descontada la comisión.',
+    'El dinero queda retenido por DeliMaster: la visita, hasta que el prestador confirma su llegada; el pago del trabajo, hasta el cierre, cuando el cliente confirma que quedó bien o, si no responde, 72 horas después de que el prestador lo marca como terminado. Luego se transfiere al prestador dentro de 48 horas hábiles, descontada la comisión.',
+  ]],
+  ['Cancelaciones y devoluciones', [
+    'Antes de pagar, el cliente puede cancelar sin costo.',
+    'Con la visita pagada, si el cliente cancela con al menos 2 horas de anticipación se le devuelve la visita; con menos anticipación, la visita queda para el prestador.',
+    'Si el prestador no llega, desde 30 minutos después de la hora acordada el cliente puede pedir en la aplicación que se le devuelva la visita; si no lo pide, se devuelve automáticamente a las 24 horas.',
+    'Las devoluciones se hacen por Webpay a la misma tarjeta; el banco puede tardar algunos días en reflejarlas.',
   ]],
   ['Comisión', [
-    'DeliMaster cobra una comisión de 12% sobre el precio de cada trabajo cerrado, que se descuenta del monto que recibe el prestador. Registrarse y usar la aplicación no tiene costo. Si la comisión cambia, se avisará con anticipación.',
+    'DeliMaster cobra una comisión de 12% sobre cada pago del trabajo (la visita y el saldo, o el precio cerrado), que se descuenta del monto que recibe el prestador. Registrarse y usar la aplicación no tiene costo. Si la comisión cambia, se avisará con anticipación.',
   ]],
   ['Reclamos y disputas', [
-    'Antes del cierre, el cliente puede reportar un problema. El dinero sigue retenido y el equipo revisa la evidencia (chat, fotos e historial) para decidir si libera el pago al prestador o reembolsa el total al cliente a través de Webpay. La decisión y su fundamento quedan registrados.',
+    'Antes del cierre, el cliente puede reportar un problema. El dinero sigue retenido y el equipo revisa la evidencia (chat, fotos, cotización e historial) para decidir si libera el pago del trabajo al prestador o lo reembolsa al cliente a través de Webpay. La visita no se reembolsa en una disputa sobre el trabajo, porque corresponde al diagnóstico ya realizado. La decisión y su fundamento quedan registrados.',
   ]],
   ['Chat y filtro de seguridad', [
     'Hasta que el pago está protegido, el chat bloquea teléfonos, correos, datos bancarios, enlaces y propuestas de pagar por fuera de la plataforma. Después del pago se pueden compartir teléfonos para coordinar la visita, pero se siguen bloqueando las propuestas de pago por fuera y los datos bancarios.',

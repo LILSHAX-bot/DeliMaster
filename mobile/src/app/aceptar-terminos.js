@@ -39,6 +39,7 @@ export default function AceptarTerminos() {
         <Text style={estilos.resumenTitulo}>Lo más importante</Text>
         {[
           'Tu pago queda retenido hasta que el trabajo se cierra.',
+          'Si el prestador cobra visita, se descuenta del total al contratar y te la devolvemos si no llega.',
           'Antes del pago, el chat no deja compartir teléfonos, correos ni pagos por fuera.',
           'Solo se califican trabajos cerrados en DeliMaster.',
           'Tu teléfono y tus datos bancarios nunca se muestran a la otra parte.',
