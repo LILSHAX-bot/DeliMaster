@@ -83,7 +83,10 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
     pool.query(
       `SELECT id, monto, origen, confianza_ocr::float AS confianza_ocr, descripcion, boleta_id, creado_en
          FROM gastos WHERE solicitud_id = $1 AND prestador_id = $2 ORDER BY creado_en`, [solicitudId, usuario.id]),
-    pool.query('SELECT monto_neto, comision FROM ledger_movimientos WHERE solicitud_id = $1', [solicitudId]),
+    // Suma de los pagos del trabajo (visita y saldo, o el total), sin los devueltos al cliente
+    pool.query(
+      `SELECT sum(monto_neto)::int AS monto_neto, sum(comision)::int AS comision, count(*)::int AS pagos
+         FROM ledger_movimientos WHERE solicitud_id = $1 AND estado <> 'reembolsado'`, [solicitudId]),
   ]);
   const precio = s.precio_acordado ?? 0;
   const neto = ingresoNeto(precio, ledger[0]?.monto_neto);
@@ -96,7 +99,7 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
       ingreso_neto: neto,
       gastos: totalGastos,
       ganancia_neta: neto - totalGastos,
-      ingreso_confirmado: ledger.length > 0,   // false = aún es una estimación (no hay pago)
+      ingreso_confirmado: ledger[0]?.pagos > 0,   // false = aún es una estimación (no hay pago)
     },
   };
 }
@@ -132,10 +135,12 @@ export async function finanzasDelMes(usuario, mes) {
        FROM solicitudes s
        JOIN categorias c ON c.id = s.categoria_id
        JOIN usuarios cu ON cu.id = s.cliente_id
-       LEFT JOIN ledger_movimientos lm ON lm.solicitud_id = s.id
+       LEFT JOIN (SELECT solicitud_id, sum(monto_neto)::int AS monto_neto FROM ledger_movimientos
+                    WHERE estado <> 'reembolsado' GROUP BY solicitud_id) lm ON lm.solicitud_id = s.id
        LEFT JOIN (SELECT solicitud_id, sum(monto) AS total, count(*) AS cantidad
                     FROM gastos WHERE prestador_id = $1 GROUP BY solicitud_id) g ON g.solicitud_id = s.id
-      WHERE s.prestador_id = $1 AND s.estado IN ('pagada', 'finalizada', 'cerrada', 'en_disputa')
+      WHERE s.prestador_id = $1
+        AND (s.estado IN ('pagada', 'finalizada', 'cerrada', 'en_disputa') OR (s.estado = 'cancelada' AND lm.monto_neto > 0))
         AND COALESCE(s.cerrado_en, s.confirmada_en, s.creado_en) >= $2
         AND COALESCE(s.cerrado_en, s.confirmada_en, s.creado_en) < $3
       ORDER BY fecha DESC`,

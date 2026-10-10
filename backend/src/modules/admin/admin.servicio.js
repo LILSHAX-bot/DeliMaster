@@ -22,7 +22,7 @@ export async function resumen() {
       (SELECT count(DISTINCT solicitud_id) FROM solicitud_eventos
         WHERE estado_nuevo = 'asignada' AND creado_en > now() - interval '90 days')::int AS asignadas_90d,
       (SELECT count(*) FROM ledger_movimientos lm
-        WHERE EXISTS (SELECT 1 FROM solicitud_eventos e WHERE e.solicitud_id = lm.solicitud_id
+        WHERE lm.concepto <> 'visita' AND EXISTS (SELECT 1 FROM solicitud_eventos e WHERE e.solicitud_id = lm.solicitud_id
                          AND e.estado_nuevo = 'asignada' AND e.creado_en > now() - interval '90 days'))::int AS pagadas_90d,
       -- Disputas sobre los servicios que llegaron a terminarse o a disputa
       (SELECT count(DISTINCT solicitud_id) FROM solicitud_eventos WHERE estado_nuevo IN ('finalizada', 'en_disputa'))::int AS terminadas,
@@ -121,7 +121,7 @@ export async function listarDisputas({ estado }) {
         JOIN categorias c ON c.id = s.categoria_id
         JOIN usuarios cu ON cu.id = s.cliente_id
         JOIN usuarios pu ON pu.id = s.prestador_id
-        LEFT JOIN ledger_movimientos lm ON lm.solicitud_id = s.id
+        LEFT JOIN ledger_movimientos lm ON lm.solicitud_id = s.id AND lm.concepto <> 'visita'
         LEFT JOIN LATERAL (SELECT creado_en FROM solicitud_eventos
                             WHERE solicitud_id = s.id AND estado_nuevo = 'en_disputa'
                             ORDER BY creado_en DESC LIMIT 1) e ON true
@@ -144,11 +144,16 @@ export async function listarDisputas({ estado }) {
   return rows;
 }
 
+const visitaDe = (pagos, ledger) => {
+  const pago = pagos.find((p) => p.concepto === 'visita');
+  return pago ? { pago, ledger: ledger.find((m) => m.concepto === 'visita') ?? null } : null;
+};
+
 // Toda la evidencia de una solicitud para el equipo: partes con contacto, chat completo
 // (incluidos los mensajes bloqueados), pago, ledger, fotos e historial.
 export async function detalleSolicitud(admin, id, urlApi) {
   const solicitud = await obtenerSolicitud(admin, id);
-  const [partes, mensajes, pago, ledger, fotos] = await Promise.all([
+  const [partes, mensajes, pagos, ledger, fotos] = await Promise.all([
     pool.query(
       `SELECT json_build_object('id', cu.id, 'nombre', cu.nombre, 'email', cu.email, 'telefono', cu.telefono, 'activo', cu.activo) AS cliente,
               CASE WHEN pu.id IS NULL THEN NULL ELSE
@@ -164,12 +169,12 @@ export async function detalleSolicitud(admin, id, urlApi) {
          FROM mensajes m JOIN solicitudes s ON s.id = m.solicitud_id
         WHERE m.solicitud_id = $1 ORDER BY m.creado_en, m.id`, [id]),
     pool.query(
-      `SELECT orden_compra, monto, estado, creado_en,
+      `SELECT DISTINCT ON (concepto) concepto, orden_compra, monto, estado, creado_en,
               respuesta -> 'confirmacion' ->> 'authorization_code' AS codigo_autorizacion
          FROM pagos WHERE solicitud_id = $1 AND estado IN ('autorizado', 'anulado')
-        ORDER BY creado_en DESC LIMIT 1`, [id]),
+        ORDER BY concepto, creado_en DESC`, [id]),
     pool.query(
-      `SELECT lm.id, lm.estado, lm.monto_bruto, lm.comision, lm.monto_neto, lm.comprobante,
+      `SELECT lm.id, lm.concepto, lm.estado, lm.monto_bruto, lm.comision, lm.monto_neto, lm.comprobante,
               lm.liberado_en, lm.transferido_en,
               COALESCE((SELECT json_agg(json_build_object('estado_anterior', le.estado_anterior, 'estado_nuevo', le.estado_nuevo,
                                                           'monto', le.monto, 'creado_en', le.creado_en, 'actor', u.nombre)
@@ -183,8 +188,10 @@ export async function detalleSolicitud(admin, id, urlApi) {
     ...solicitud,
     ...partes.rows[0],
     mensajes: mensajes.rows,
-    pago: pago.rows[0] ?? null,
-    ledger: ledger.rows[0] ?? null,
+    // Pago del trabajo (total o saldo) y, en la modalidad con visita, el de la visita aparte
+    pago: pagos.rows.find((p) => p.concepto !== 'visita') ?? null,
+    ledger: ledger.rows.find((m) => m.concepto !== 'visita') ?? null,
+    visita: visitaDe(pagos.rows, ledger.rows),
     // Fotos de evidencia del cliente y del prestador, con enlace firmado que vence en una hora
     fotos: fotos.rows.map((f) => ({ ...f, url: almacenEvidencias.urlFirmada(urlApi, f.id) })),
   };
@@ -198,7 +205,7 @@ export async function liquidaciones() {
            sum(lm.monto_neto)::int AS total, count(*)::int AS cantidad,
            min(lm.liberado_en) AS liberado_desde,
            bool_or(lm.liberado_en < now() - make_interval(hours => ${HORAS_SLA_TRANSFERENCIA})) AS atrasado,
-           json_agg(json_build_object('id', lm.id, 'solicitud_id', lm.solicitud_id, 'categoria', c.nombre,
+           json_agg(json_build_object('id', lm.id, 'solicitud_id', lm.solicitud_id, 'categoria', c.nombre, 'concepto', lm.concepto,
                                       'monto_bruto', lm.monto_bruto, 'comision', lm.comision, 'monto_neto', lm.monto_neto,
                                       'liberado_en', lm.liberado_en) ORDER BY lm.liberado_en) AS movimientos
       FROM ledger_movimientos lm

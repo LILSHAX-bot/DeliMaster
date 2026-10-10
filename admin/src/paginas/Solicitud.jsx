@@ -59,7 +59,14 @@ export default function Solicitud() {
                 </>
               ) : null}
             </dl>
-          ) : <p className="suave">Sin pago registrado.</p>}
+          ) : <p className="suave">{s.visita ? 'El saldo del trabajo aún no se paga.' : 'Sin pago registrado.'}</p>}
+          {/* Modalidad con visita: el pago de la visita va aparte (se libera al llegar el prestador) */}
+          {s.visita ? (
+            <dl className="montos">
+              <div><dt>Visita · orden {s.visita.pago.orden_compra}</dt><dd>{pesos(s.visita.pago.monto)}</dd></div>
+              {s.visita.ledger ? <div><dt>Estado de la visita</dt><dd>{ESTADOS_PAGO[s.visita.ledger.estado]}</dd></div> : null}
+            </dl>
+          ) : null}
           {s.ledger?.eventos?.length ? (
             <ol className="linea-tiempo pequeno">
               {s.ledger.eventos.map((e, i) => (

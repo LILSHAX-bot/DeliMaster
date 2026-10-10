@@ -21,7 +21,9 @@ export const MOTIVOS = {
 };
 
 export const ESTADOS = {
-  creada: 'Creada', asignada: 'Asignada', confirmada: 'Confirmada', pagada: 'Pagada',
+  creada: 'Creada', asignada: 'Asignada',
+  visita_por_pagar: 'Visita por pagar', visita_pagada: 'Visita agendada', en_diagnostico: 'En diagnóstico', cotizada: 'Cotizada',
+  confirmada: 'Confirmada', pagada: 'Pagada',
   finalizada: 'Terminada', cerrada: 'Cerrada', cancelada: 'Cancelada', en_disputa: 'En disputa',
 };
 

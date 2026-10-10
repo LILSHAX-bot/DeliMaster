@@ -25,14 +25,45 @@ export const esquemaAsignar = z.object({
   prestador_id: z.uuid('Prestador no válido'),
 });
 
+const pesosEnteros = (mensaje) => z.number({ error: mensaje }).int('Debe ser un número entero de pesos');
+
 export const esquemaResponder = z.object({
   aceptar: z.boolean({ error: 'Indica si aceptas o rechazas el trabajo' }),
-  // Precio en pesos chilenos (enteros) que el prestador propone al aceptar
-  precio: z.number().int('El precio debe ser un número entero de pesos')
-    .min(1000, 'El precio mínimo es $1.000').max(10_000_000, 'El precio es demasiado alto').optional(),
-}).refine((r) => !r.aceptar || r.precio !== undefined, {
-  path: ['precio'],
-  message: 'Indica el precio del trabajo para aceptarlo',
+  // precio_cerrado: el cliente paga el total al contratar · visita: paga la visita y luego el saldo cotizado
+  modalidad: z.enum(['precio_cerrado', 'visita'], { error: 'Modalidad no válida' }).default('precio_cerrado'),
+  // Precio en pesos chilenos (enteros) que el prestador propone al aceptar con precio cerrado
+  precio: pesosEnteros('Indica el precio').min(1000, 'El precio mínimo es $1.000').max(10_000_000, 'El precio es demasiado alto').optional(),
+  // Visita de diagnóstico: tarifa (el rango de la comuna se valida en el servicio) y fecha y hora
+  tarifa_visita: pesosEnteros('Indica la tarifa de visita').min(1000).max(200_000).optional(),
+  visita_programada_en: z.iso.datetime({ offset: true, error: 'Indica la fecha y hora de la visita' }).optional(),
+}).superRefine((r, ctx) => {
+  if (!r.aceptar) return;
+  if (r.modalidad === 'precio_cerrado' && r.precio === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['precio'], message: 'Indica el precio del trabajo para aceptarlo' });
+  }
+  if (r.modalidad === 'visita' && r.tarifa_visita === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['tarifa_visita'], message: 'Indica la tarifa de la visita' });
+  }
+  if (r.modalidad === 'visita' && !r.visita_programada_en) {
+    ctx.addIssue({ code: 'custom', path: ['visita_programada_en'], message: 'Indica cuándo harás la visita' });
+  }
+});
+
+// El prestador llegó: ingresa el código de 4 dígitos que le dicta el cliente
+export const esquemaLlegada = z.object({
+  codigo: z.string({ error: 'Ingresa el código' }).trim().regex(/^[0-9]{4}$/, 'El código tiene 4 dígitos'),
+});
+
+// Cotización después del diagnóstico (el total = mano de obra + materiales, e incluye la visita)
+export const esquemaCotizacion = z.object({
+  mano_obra: pesosEnteros('Indica el valor de la mano de obra').min(0).max(20_000_000, 'El monto es demasiado alto'),
+  materiales: pesosEnteros('Indica el valor de los materiales').min(0).max(20_000_000, 'El monto es demasiado alto').default(0),
+  detalle: z.string({ error: 'Describe el trabajo' }).trim()
+    .min(10, 'Describe qué incluye el trabajo (al menos 10 caracteres)').max(1000, 'Máximo 1000 caracteres'),
+});
+
+export const esquemaRespuestaCotizacion = z.object({
+  aceptar: z.boolean({ error: 'Indica si aceptas o rechazas la cotización' }),
 });
 
 export const esquemaCancelar = z.object({
@@ -40,7 +71,10 @@ export const esquemaCancelar = z.object({
 });
 
 export const esquemaListado = z.object({
-  estado: z.enum(['creada', 'asignada', 'confirmada', 'pagada', 'finalizada', 'cerrada', 'cancelada', 'en_disputa']).optional(),
+  estado: z.enum([
+    'creada', 'asignada', 'visita_por_pagar', 'visita_pagada', 'en_diagnostico', 'cotizada',
+    'confirmada', 'pagada', 'finalizada', 'cerrada', 'cancelada', 'en_disputa',
+  ]).optional(),
 });
 
 export const esquemaReportar = z.object({

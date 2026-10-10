@@ -51,3 +51,5 @@ export const limiteRestablecer = crear({ minutos: 15, maximo: 10, nombre: 'resta
 
 // Fotos de evidencia de un trabajo (cada una pesa hasta 6 MB)
 export const limiteFotos = crear({ minutos: 10, maximo: 20, nombre: 'fotos_evidencia' });
+// Código de llegada: además del tope de 5 intentos por visita, un límite por cuenta
+export const limiteCodigoLlegada = crear({ minutos: 15, maximo: 15, nombre: 'codigo_llegada' });

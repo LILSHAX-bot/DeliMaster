@@ -121,7 +121,7 @@ function Prestador({ p, alRegistrar }) {
           {p.movimientos.map((m) => (
             <tr key={m.id}>
               <td><input type="checkbox" checked={elegidos.has(m.id)} onChange={() => alternar(m.id)} aria-label={`Incluir ${m.categoria}`} /></td>
-              <td><Link to={`/solicitudes/${m.solicitud_id}`}>{m.categoria}</Link></td>
+              <td><Link to={`/solicitudes/${m.solicitud_id}`}>{m.categoria}</Link>{m.concepto === 'visita' ? <span className="suave pequeno"> · visita</span> : null}</td>
               <td>{fecha(m.liberado_en)}</td>
               <td className="num">{pesos(m.monto_bruto)}</td>
               <td className="num">−{pesos(m.comision)}</td>

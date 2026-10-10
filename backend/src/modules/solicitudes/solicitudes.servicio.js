@@ -6,12 +6,21 @@ import { interpretar } from './interprete.js';
 import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
 import { pasarela } from '../pagos/pasarela.js';
 import { expulsarDeSala } from '../../socket.js';
+import { rangoVisita, REGLAS_VISITA } from './visita.js';
 
 // ------------------------------------------------------------------ máquina de estados
-// Transiciones permitidas. Las de pago, cierre y disputa se activan en el Sprint 4.
+// Transiciones permitidas. Dos modalidades de cobro, que el prestador elige al aceptar:
+//  · precio cerrado:     asignada → confirmada → pagada (el cliente paga el total)
+//  · visita + cotización: asignada → visita_por_pagar → visita_pagada → en_diagnostico → cotizada
+//                         → confirmada (paga el saldo) → pagada
+// Desde "pagada" ambas siguen igual: finalizada → cerrada, o en_disputa.
 const TRANSICIONES = {
   creada: ['asignada', 'cancelada'],
-  asignada: ['confirmada', 'creada', 'cancelada'], // volver a "creada" = rechazo o plazo vencido
+  asignada: ['confirmada', 'visita_por_pagar', 'creada', 'cancelada'], // volver a "creada" = rechazo o plazo vencido
+  visita_por_pagar: ['visita_pagada', 'cancelada'],
+  visita_pagada: ['en_diagnostico', 'cancelada'],
+  en_diagnostico: ['cotizada', 'cancelada'],
+  cotizada: ['confirmada', 'pagada', 'cancelada'],   // "pagada" directo si la visita cubre el total
   confirmada: ['pagada', 'cancelada'],
   pagada: ['finalizada', 'en_disputa'],
   finalizada: ['cerrada', 'en_disputa'],
@@ -58,7 +67,22 @@ export async function liberarVencidas(db = pool) {
       }
     });
   }
-  return rows.length + vencidas.rows.length;
+  // Visitas pagadas a las que el prestador nunca llegó: se devuelven solas al cliente
+  const sinLlegada = await db.query(
+    `SELECT id FROM solicitudes
+      WHERE estado = 'visita_pagada' AND visita_programada_en < now() - make_interval(hours => $1)`,
+    [REGLAS_VISITA.reembolsoAutomaticoHoras]);
+  for (const { id } of sinLlegada.rows) {
+    // Si Transbank no responde, se reintenta en la próxima revisión
+    await enTransaccion(async (tx) => {
+      const s = await bloquear(tx, id);
+      if (s.estado === 'visita_pagada') {
+        await devolverVisita(tx, s, null,
+          `Devolución automática: el prestador no llegó en ${REGLAS_VISITA.reembolsoAutomaticoHoras} h`);
+      }
+    }).catch(() => {});
+  }
+  return rows.length + vencidas.rows.length + sinLlegada.rows.length;
 }
 
 // ------------------------------------------------------------------ lectura
@@ -71,8 +95,21 @@ const sqlSolicitud = (where, extra = '') => `
          s.finalizada_en, s.cerrado_en, s.motivo_disputa,
          CASE WHEN s.estado = 'finalizada'
               THEN s.finalizada_en + make_interval(hours => ${Number(config.plazoCierreHoras)}) END AS cierre_automatico_en,
-         -- Estado del dinero en el ledger de garantía (retenido / liberado / transferido / reembolsado)
-         lm.estado AS estado_pago, lm.comision, lm.monto_neto, lm.transferido_en,
+         -- Modalidad "visita + cotización"
+         s.modalidad, s.tarifa_visita, s.visita_programada_en, s.llegada_en, s.codigo_llegada,
+         CASE WHEN s.estado = 'visita_pagada'
+              THEN s.visita_programada_en + make_interval(mins => ${Number(REGLAS_VISITA.toleranciaMin)}) END AS reclamo_no_llego_desde,
+         -- Lo que el cliente paga al confirmar: el total, o el saldo (total − visita) si ya pagó la visita
+         CASE WHEN s.precio_acordado IS NULL THEN NULL
+              WHEN s.modalidad = 'visita' THEN s.precio_acordado - s.tarifa_visita
+              ELSE s.precio_acordado END AS monto_por_pagar,
+         (SELECT json_build_object('id', q.id, 'mano_obra', q.mano_obra, 'materiales', q.materiales, 'total', q.total,
+                                   'detalle', q.detalle, 'estado', q.estado, 'creado_en', q.creado_en,
+                                   'respondida_en', q.respondida_en)
+            FROM cotizaciones q WHERE q.solicitud_id = s.id ORDER BY q.creado_en DESC LIMIT 1) AS cotizacion,
+         -- Estado del dinero en el ledger de garantía (retenido / liberado / transferido / reembolsado):
+         -- el del pago principal (total o saldo) y, aparte, el de la visita
+         lm.estado AS estado_pago, lm.comision, lm.monto_neto, lm.transferido_en, lm.estado_visita,
          CASE WHEN r.id IS NULL THEN NULL
               ELSE json_build_object('estrellas', r.estrellas, 'comentario', r.comentario, 'creado_en', r.creado_en) END AS resena,
          c.slug AS categoria, c.nombre AS categoria_nombre,
@@ -84,9 +121,25 @@ const sqlSolicitud = (where, extra = '') => `
     JOIN categorias c  ON c.id = s.categoria_id
     JOIN usuarios cu   ON cu.id = s.cliente_id
     LEFT JOIN usuarios pu ON pu.id = s.prestador_id
-    LEFT JOIN ledger_movimientos lm ON lm.solicitud_id = s.id
+    LEFT JOIN LATERAL (
+      SELECT (array_agg(m.estado ORDER BY m.concepto = 'visita'))[1] AS estado,
+             (sum(m.comision) FILTER (WHERE m.estado <> 'reembolsado'))::int AS comision,
+             (sum(m.monto_neto) FILTER (WHERE m.estado <> 'reembolsado'))::int AS monto_neto,
+             max(m.transferido_en) AS transferido_en,
+             max(m.estado::text) FILTER (WHERE m.concepto = 'visita') AS estado_visita
+        FROM ledger_movimientos m WHERE m.solicitud_id = s.id) lm ON true
     LEFT JOIN resenas r ON r.solicitud_id = s.id
   ${where} ${extra}`;
+
+// Lo que ve cada parte: el código de llegada solo lo ve el cliente (lo dicta cuando llega el prestador),
+// y el prestador recibe el rango permitido para la tarifa de visita mientras decide si acepta.
+function vistaPara(usuario, s) {
+  const { codigo_llegada: codigo, ...resto } = s;
+  const vista = { ...resto };
+  if ((usuario.id === s.cliente?.id || usuario.rol === 'admin') && s.estado === 'visita_pagada') vista.codigo_llegada = codigo;
+  if (usuario.rol === 'prestador' && s.estado === 'asignada') vista.rango_visita = rangoVisita(s.comuna);
+  return vista;
+}
 
 export async function listar(usuario, { estado }) {
   await liberarVencidas();
@@ -94,7 +147,7 @@ export async function listar(usuario, { estado }) {
   const { rows } = await pool.query(
     sqlSolicitud(`WHERE ${columna} = $1 AND ($2::estado_solicitud IS NULL OR s.estado = $2)`, 'ORDER BY s.creado_en DESC LIMIT 100'),
     [usuario.id, estado ?? null]);
-  return rows;
+  return rows.map((s) => vistaPara(usuario, s));
 }
 
 export async function obtener(usuario, id) {
@@ -108,7 +161,7 @@ export async function obtener(usuario, id) {
   const eventos = await pool.query(
     `SELECT estado_anterior, estado_nuevo, detalle, creado_en FROM solicitud_eventos
       WHERE solicitud_id = $1 ORDER BY creado_en, id`, [id]);
-  return { ...s, eventos: eventos.rows };
+  return { ...vistaPara(usuario, s), eventos: eventos.rows };
 }
 
 // ------------------------------------------------------------------ HU-08: interpretar y crear
@@ -235,8 +288,21 @@ export async function asignar(usuario, id, { prestador_id }) {
   return obtener(usuario, id);
 }
 
-// HU-05: el prestador acepta (con precio) o rechaza la asignación dentro del plazo
-export async function responder(usuario, id, { aceptar, precio }) {
+const fechaHora = (d) => new Date(d).toLocaleString('es-CL', {
+  timeZone: 'America/Santiago', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+});
+const pesos = (n) => `$${Number(n).toLocaleString('es-CL')}`;
+
+function errorDeCampo(mensaje, campo, codigo = 'DATOS_INVALIDOS') {
+  const err = new AppError(mensaje, 422, codigo);
+  err.campos = { [campo]: mensaje };
+  return err;
+}
+
+// HU-05: el prestador acepta o rechaza la asignación dentro del plazo. Al aceptar elige la modalidad:
+//  · precio_cerrado: indica el precio del trabajo (el cliente paga el total).
+//  · visita: indica la tarifa de visita (dentro del rango de la comuna) y cuándo irá a diagnosticar.
+export async function responder(usuario, id, { aceptar, modalidad = 'precio_cerrado', precio, tarifa_visita, visita_programada_en }) {
   await liberarVencidas();
   await enTransaccion(async (db) => {
     const s = await bloquear(db, id);
@@ -246,11 +312,28 @@ export async function responder(usuario, id, { aceptar, precio }) {
     }
     if (s.estado !== 'asignada') throw new AppError('Ya respondiste esta solicitud', 409, 'ESTADO_INVALIDO');
 
-    if (aceptar) {
+    if (aceptar && modalidad === 'visita') {
+      const rango = rangoVisita(s.comuna);
+      if (tarifa_visita < rango.min || tarifa_visita > rango.max) {
+        throw errorDeCampo(`En ${s.comuna} la visita debe estar entre ${pesos(rango.min)} y ${pesos(rango.max)}`, 'tarifa_visita');
+      }
+      const cuando = new Date(visita_programada_en);
+      const minutos = (cuando.getTime() - Date.now()) / 60_000;
+      if (minutos < 15) throw errorDeCampo('La visita debe ser al menos 15 minutos después de ahora', 'visita_programada_en');
+      if (minutos > REGLAS_VISITA.maxDiasProgramacion * 24 * 60) {
+        throw errorDeCampo(`La visita se puede agendar con hasta ${REGLAS_VISITA.maxDiasProgramacion} días de anticipación`, 'visita_programada_en');
+      }
+      await db.query(
+        `UPDATE solicitudes SET estado = 'visita_por_pagar', modalidad = 'visita', tarifa_visita = $2,
+                                visita_programada_en = $3, confirmada_en = now()
+          WHERE id = $1`, [id, tarifa_visita, cuando]);
+      await registrarEvento(db, id, 'asignada', 'visita_por_pagar', usuario.id,
+        `Visita de diagnóstico: ${pesos(tarifa_visita)} · ${fechaHora(cuando)}`);
+    } else if (aceptar) {
       await db.query(
         `UPDATE solicitudes SET estado = 'confirmada', precio_acordado = $2, confirmada_en = now() WHERE id = $1`,
         [id, precio]);
-      await registrarEvento(db, id, 'asignada', 'confirmada', usuario.id, `Precio: $${precio.toLocaleString('es-CL')}`);
+      await registrarEvento(db, id, 'asignada', 'confirmada', usuario.id, `Precio: ${pesos(precio)}`);
     } else {
       await db.query(
         `UPDATE solicitudes SET estado = 'creada', prestador_id = NULL, asignada_en = NULL WHERE id = $1`, [id]);
@@ -261,16 +344,178 @@ export async function responder(usuario, id, { aceptar, precio }) {
   return aceptar ? obtener(usuario, id) : { id, estado: 'creada' };
 }
 
-// El cliente cancela (antes del pago; después del pago se abrirá el flujo de disputa)
+// El cliente cancela antes de pagar el trabajo (después del pago se usa el flujo de disputa).
+// Con la visita pagada: si cancela con anticipación se le devuelve; si no, la recibe el prestador.
 export async function cancelar(usuario, id, { motivo }) {
   await enTransaccion(async (db) => {
     const s = await bloquear(db, id);
     if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
-    if (!['creada', 'asignada', 'confirmada'].includes(s.estado)) {
+    const cancelables = ['creada', 'asignada', 'visita_por_pagar', 'visita_pagada', 'en_diagnostico', 'cotizada', 'confirmada'];
+    if (!cancelables.includes(s.estado)) {
       throw new AppError('Esta solicitud ya no se puede cancelar', 409, 'ESTADO_INVALIDO');
+    }
+    if (s.estado === 'visita_pagada') {
+      const horasAntes = (new Date(s.visita_programada_en).getTime() - Date.now()) / 3_600_000;
+      if (horasAntes >= REGLAS_VISITA.cancelacionSinCostoHoras) {
+        await devolverVisita(db, s, usuario.id, `Cancelada con anticipación: se devuelve la visita${motivo ? ` · ${motivo}` : ''}`);
+        return;
+      }
+      await liberarVisita(db, s.id, usuario.id);
+      await db.query(`UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1`, [id]);
+      await registrarEvento(db, id, s.estado, 'cancelada', usuario.id,
+        `Cancelada con menos de ${REGLAS_VISITA.cancelacionSinCostoHoras} h: la visita queda para el prestador${motivo ? ` · ${motivo}` : ''}`);
+      return;
+    }
+    if (s.estado === 'cotizada') {
+      await db.query(
+        "UPDATE cotizaciones SET estado = 'rechazada', respondida_en = now() WHERE solicitud_id = $1 AND estado = 'pendiente'", [id]);
     }
     await db.query(`UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1`, [id]);
     await registrarEvento(db, id, s.estado, 'cancelada', usuario.id, motivo ?? null);
+  });
+  expulsarDeSala(id);
+  return obtener(usuario, id);
+}
+
+// ------------------------------------------------------------------ modalidad "visita + cotización"
+// Cambia el estado de un movimiento del ledger y deja la auditoría
+async function moverLedger(db, movimiento, de, a, actorId) {
+  await db.query(
+    `UPDATE ledger_movimientos SET estado = $2::estado_ledger,
+            liberado_en = CASE WHEN $2::estado_ledger = 'liberado' THEN now() ELSE liberado_en END
+      WHERE id = $1`, [movimiento.id, a]);
+  await db.query(
+    `INSERT INTO ledger_eventos (movimiento_id, estado_anterior, estado_nuevo, monto, actor_id)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [movimiento.id, de, a, a === 'reembolsado' ? movimiento.monto_bruto : movimiento.monto_neto, actorId]);
+}
+
+// La visita pasa al prestador: llegó (código válido) o el cliente canceló sobre la hora
+async function liberarVisita(db, solicitudId, actorId) {
+  const { rows: [mov] } = await db.query(
+    `SELECT id, monto_neto, monto_bruto FROM ledger_movimientos
+      WHERE solicitud_id = $1 AND concepto = 'visita' AND estado = 'retenido' FOR UPDATE`, [solicitudId]);
+  if (mov) await moverLedger(db, mov, 'retenido', 'liberado', actorId);
+}
+
+// Devuelve la visita al cliente por Webpay (el prestador no llegó o el cliente canceló a tiempo)
+// y cancela la solicitud. Primero Transbank: si el reembolso falla, la transacción se revierte.
+async function devolverVisita(db, s, actorId, detalle) {
+  const { rows: [mov] } = await db.query(
+    `SELECT lm.id, lm.monto_bruto, lm.monto_neto, p.id AS pago_id, p.token_webpay
+       FROM ledger_movimientos lm JOIN pagos p ON p.id = lm.pago_id
+      WHERE lm.solicitud_id = $1 AND lm.concepto = 'visita' AND lm.estado = 'retenido' FOR UPDATE OF lm`, [s.id]);
+  if (!mov) throw new AppError('La visita de esta solicitud no está retenida', 409, 'ESTADO_INVALIDO');
+  let reembolso;
+  try {
+    reembolso = await pasarela.reembolsar(mov.token_webpay, mov.monto_bruto);
+  } catch {
+    throw new AppError('Transbank no aceptó la devolución; inténtalo de nuevo más tarde', 502, 'REEMBOLSO_FALLIDO');
+  }
+  await moverLedger(db, mov, 'retenido', 'reembolsado', actorId);
+  await db.query(
+    `UPDATE pagos SET estado = 'anulado', respuesta = COALESCE(respuesta, '{}'::jsonb) || $2::jsonb WHERE id = $1`,
+    [mov.pago_id, { reembolso: reembolso ?? 'aceptado' }]);
+  await db.query("UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1", [s.id]);
+  await registrarEvento(db, s.id, s.estado, 'cancelada', actorId, detalle);
+}
+
+// El prestador llegó: ingresa el código que le dicta el cliente. Así se comprueba que fue,
+// sin pedir la ubicación. Con el código correcto la visita se le libera.
+export async function confirmarLlegada(usuario, id, { codigo }) {
+  const resultado = await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.prestador_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (s.estado !== 'visita_pagada') {
+      throw new AppError('Esta solicitud no tiene una visita pagada pendiente', 409, 'ESTADO_INVALIDO');
+    }
+    if (s.intentos_codigo >= REGLAS_VISITA.maxIntentosCodigo) {
+      throw new AppError('Ingresaste mal el código demasiadas veces. Escríbele al equipo de DeliMaster.', 429, 'CODIGO_BLOQUEADO');
+    }
+    if (codigo !== s.codigo_llegada) {
+      // El intento fallido se guarda (por eso el error se lanza después de la transacción)
+      const { rows: [r] } = await db.query(
+        'UPDATE solicitudes SET intentos_codigo = intentos_codigo + 1 WHERE id = $1 RETURNING intentos_codigo', [id]);
+      return { incorrecto: true, quedan: REGLAS_VISITA.maxIntentosCodigo - r.intentos_codigo };
+    }
+    await db.query("UPDATE solicitudes SET estado = 'en_diagnostico', llegada_en = now() WHERE id = $1", [id]);
+    await registrarEvento(db, id, 'visita_pagada', 'en_diagnostico', usuario.id, 'Llegada confirmada con el código del cliente');
+    await liberarVisita(db, id, usuario.id);
+    return { incorrecto: false };
+  });
+  if (resultado.incorrecto) {
+    throw errorDeCampo(
+      resultado.quedan > 0
+        ? `Código incorrecto. Te ${resultado.quedan === 1 ? 'queda 1 intento' : `quedan ${resultado.quedan} intentos`}.`
+        : 'Código incorrecto. Ya no quedan intentos: escríbele al equipo de DeliMaster.',
+      'codigo', 'CODIGO_INCORRECTO');
+  }
+  return obtener(usuario, id);
+}
+
+// Después del diagnóstico, el prestador cotiza en la app. El total incluye la visita ya pagada.
+export async function cotizar(usuario, id, { mano_obra, materiales = 0, detalle }) {
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.prestador_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (s.estado !== 'en_diagnostico') {
+      throw new AppError('Solo puedes cotizar después de confirmar tu llegada con el código', 409, 'ESTADO_INVALIDO');
+    }
+    const total = mano_obra + materiales;
+    if (total < s.tarifa_visita) {
+      throw errorDeCampo(`El total debe ser al menos la visita (${pesos(s.tarifa_visita)}), que ya está pagada`, 'mano_obra');
+    }
+    await db.query(
+      `INSERT INTO cotizaciones (solicitud_id, prestador_id, mano_obra, materiales, total, detalle)
+       VALUES ($1, $2, $3, $4, $5, $6)`, [id, usuario.id, mano_obra, materiales, total, detalle]);
+    await db.query("UPDATE solicitudes SET estado = 'cotizada' WHERE id = $1", [id]);
+    await registrarEvento(db, id, 'en_diagnostico', 'cotizada', usuario.id,
+      `Cotización: ${pesos(total)} (saldo ${pesos(total - s.tarifa_visita)})`);
+  });
+  return obtener(usuario, id);
+}
+
+// El cliente acepta la cotización (paga el saldo con garantía) o la rechaza (la visita queda para el prestador)
+export async function responderCotizacion(usuario, id, { aceptar }) {
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (s.estado !== 'cotizada') throw new AppError('No hay una cotización por responder', 409, 'ESTADO_INVALIDO');
+    const { rows: [q] } = await db.query(
+      "SELECT id, total FROM cotizaciones WHERE solicitud_id = $1 AND estado = 'pendiente' FOR UPDATE", [id]);
+
+    await db.query('UPDATE cotizaciones SET estado = $2, respondida_en = now() WHERE id = $1',
+      [q.id, aceptar ? 'aceptada' : 'rechazada']);
+    if (!aceptar) {
+      await db.query("UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1", [id]);
+      await registrarEvento(db, id, 'cotizada', 'cancelada', usuario.id, 'Cotización rechazada: la visita queda para el prestador');
+      return;
+    }
+    const saldo = q.total - s.tarifa_visita;
+    // Si la visita ya cubre el total, no hay nada más que pagar: el trabajo puede comenzar
+    const estado = saldo > 0 ? 'confirmada' : 'pagada';
+    await db.query('UPDATE solicitudes SET estado = $2, precio_acordado = $3, confirmada_en = now() WHERE id = $1',
+      [id, estado, q.total]);
+    await registrarEvento(db, id, 'cotizada', estado, usuario.id,
+      saldo > 0
+        ? `Cotización aceptada: ${pesos(q.total)} · saldo por pagar ${pesos(saldo)}`
+        : 'Cotización aceptada: la visita cubre el total');
+  });
+  if (!aceptar) expulsarDeSala(id);
+  return obtener(usuario, id);
+}
+
+// El prestador no llegó: pasada la tolerancia, el cliente recupera la visita al instante
+export async function reclamarNoLlego(usuario, id) {
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (s.estado !== 'visita_pagada') throw new AppError('Esta solicitud no tiene una visita pendiente', 409, 'ESTADO_INVALIDO');
+    const desde = new Date(new Date(s.visita_programada_en).getTime() + REGLAS_VISITA.toleranciaMin * 60_000);
+    if (Date.now() < desde.getTime()) {
+      throw new AppError(`Podrás pedir la devolución desde el ${fechaHora(desde)}`, 409, 'AUN_EN_PLAZO');
+    }
+    await devolverVisita(db, s, usuario.id, 'El prestador no llegó: se devuelve la visita al cliente');
   });
   expulsarDeSala(id);
   return obtener(usuario, id);
@@ -287,10 +532,10 @@ async function aplicarCierre(db, s, actorId, detalle = null) {
     `UPDATE ledger_movimientos SET estado = 'liberado', liberado_en = now()
       WHERE solicitud_id = $1 AND estado = 'retenido'
       RETURNING id, monto_neto`, [s.id]);
-  if (rows[0]) {
+  for (const mov of rows) {
     await db.query(
       `INSERT INTO ledger_eventos (movimiento_id, estado_anterior, estado_nuevo, monto, actor_id)
-       VALUES ($1, 'retenido', 'liberado', $2, $3)`, [rows[0].id, rows[0].monto_neto, actorId]);
+       VALUES ($1, 'retenido', 'liberado', $2, $3)`, [mov.id, mov.monto_neto, actorId]);
   }
   // Solo los trabajos cerrados en la plataforma cuentan para la reputación (HU-07)
   await db.query('UPDATE prestadores SET trabajos_cerrados = trabajos_cerrados + 1 WHERE usuario_id = $1', [s.prestador_id]);
@@ -343,7 +588,8 @@ export async function reportar(usuario, id, { motivo }) {
 // ------------------------------------------------------------------ HU-16: resolución de disputas
 // El equipo revisa la evidencia (chat, fotos e historial) y decide:
 //  - liberar: el trabajo se da por bien hecho; se cierra y el pago queda liberado para el prestador.
-//  - reembolsar: se devuelve el pago completo al cliente por Webpay y la solicitud se cancela.
+//  - reembolsar: se devuelve el pago del trabajo al cliente por Webpay y la solicitud se cancela
+//    (en la modalidad con visita, la visita ya la recibió el prestador por diagnosticar).
 export async function resolverDisputa(admin, id, { decision, observacion }) {
   await enTransaccion(async (db) => {
     const s = await bloquear(db, id);
@@ -358,7 +604,7 @@ export async function resolverDisputa(admin, id, { decision, observacion }) {
     const { rows: [mov] } = await db.query(
       `SELECT lm.id, lm.estado, lm.monto_bruto, p.id AS pago_id, p.token_webpay
          FROM ledger_movimientos lm JOIN pagos p ON p.id = lm.pago_id
-        WHERE lm.solicitud_id = $1 FOR UPDATE OF lm`, [id]);
+        WHERE lm.solicitud_id = $1 AND lm.concepto <> 'visita' FOR UPDATE OF lm`, [id]);
     if (!mov || mov.estado !== 'retenido') {
       throw new AppError('El pago de esta solicitud no está retenido', 409, 'ESTADO_INVALIDO');
     }
