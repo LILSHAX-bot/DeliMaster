@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api, consulta } from '../../lib/api';
 import { pagarConWebpay } from '../../lib/pago';
-import { pesos, fechaCorta, hora } from '../../lib/formato';
+import { pesos, fechaCorta, hora, diaYHora } from '../../lib/formato';
 import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
 import { Estrellas } from '../../components/Estrellas';
@@ -12,6 +12,7 @@ import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
 import { Campo } from '../../components/Campo';
+import { ResumenCotizacion } from '../../components/ResumenCotizacion';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
 import { useTema } from '../../context/tema';
 
@@ -23,6 +24,8 @@ const RESULTADOS = {
 
 const NOMBRE_EVENTO = {
   creada: 'Solicitud publicada', asignada: 'Prestador elegido', confirmada: 'Prestador aceptó',
+  visita_por_pagar: 'Prestador aceptó con visita', visita_pagada: 'Visita pagada', en_diagnostico: 'El prestador llegó',
+  cotizada: 'Cotización recibida',
   cancelada: 'Solicitud cancelada', pagada: 'Pago realizado', finalizada: 'Prestador terminó el trabajo', cerrada: 'Cierre oficial · pago liberado',
   en_disputa: 'Problema reportado',
 };
@@ -53,9 +56,9 @@ export default function DetalleSolicitud() {
 
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
-  // Mientras espera la respuesta del prestador, se revisa cada 10 segundos
+  // Mientras espera algo del prestador (respuesta, llegada o cotización), se revisa cada 10 segundos
   useEffect(() => {
-    if (s?.estado !== 'asignada') return undefined;
+    if (!['asignada', 'visita_pagada', 'en_diagnostico'].includes(s?.estado)) return undefined;
     const t = setInterval(cargar, 10000);
     return () => clearInterval(t);
   }, [s?.estado, cargar]);
@@ -88,7 +91,26 @@ export default function DetalleSolicitud() {
       : <ActivityIndicator color={colores.primario} style={{ marginTop: espacio.xl }} />;
   }
 
-  const cancelable = ['creada', 'asignada', 'confirmada'].includes(s.estado);
+  const cancelable = ['creada', 'asignada', 'visita_por_pagar', 'visita_pagada', 'en_diagnostico', 'confirmada'].includes(s.estado);
+  const conVisita = s.modalidad === 'visita';
+  const primerNombre = s.prestador?.nombre.split(' ')[0];
+  // Cancelar una visita pagada con menos de 2 horas de anticipación: la visita queda para el prestador
+  const cancelaSobreLaHora = s.estado === 'visita_pagada'
+    && new Date(s.visita_programada_en).getTime() - Date.now() < 2 * 3_600_000;
+  const puedeReclamar = s.estado === 'visita_pagada' && Date.now() >= new Date(s.reclamo_no_llego_desde).getTime();
+
+  async function pagar() {
+    setError(null);
+    setAccion('pagar');
+    try {
+      const r = await pagarConWebpay(s.id);   // en web la página se va a Webpay y no vuelve aquí
+      if (r) { setResultadoPago(r); await cargar(); }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setAccion(null);
+    }
+  }
 
   return (
     <ScrollView contentContainerStyle={estilos.contenido}>
@@ -146,7 +168,7 @@ export default function DetalleSolicitud() {
       ) : null}
 
       {/* Resultado al volver de Webpay */}
-      {resultadoPago && RESULTADOS[resultadoPago] && !(resultadoPago === 'aprobado' && s.estado !== 'pagada') ? (
+      {resultadoPago && RESULTADOS[resultadoPago] && !(resultadoPago === 'aprobado' && !['pagada', 'visita_pagada'].includes(s.estado)) ? (
         <View style={[estilos.tarjeta, { backgroundColor: colores[RESULTADOS[resultadoPago].fondo], borderColor: colores[RESULTADOS[resultadoPago].borde] }]}>
           <Text style={[estilos.texto, { color: colores[RESULTADOS[resultadoPago].color], fontWeight: '700' }]}>
             {RESULTADOS[resultadoPago].texto}
@@ -154,24 +176,81 @@ export default function DetalleSolicitud() {
         </View>
       ) : null}
 
-      {/* confirmada: pagar con Webpay (HU-03) */}
+      {/* Visita + cotización · 1: pagar la visita de diagnóstico */}
+      {s.estado === 'visita_por_pagar' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada]}>
+          <Text style={estilos.nombre}>{primerNombre} irá a diagnosticar el {diaYHora(s.visita_programada_en)}</Text>
+          <Text style={estilos.precio}>{pesos(s.tarifa_visita)}</Text>
+          <Text style={estilos.texto}>Paga la visita para confirmarla. Después del diagnóstico recibirás la cotización del trabajo aquí.</Text>
+          <Boton titulo={`Pagar visita ${pesos(s.tarifa_visita)} con Webpay`} cargando={accion === 'pagar'} deshabilitado={Boolean(accion)}
+            onPress={pagar} />
+          <Text style={estilos.suave}>
+            🔒 Si contratas el trabajo, la visita se descuenta del total. Si {primerNombre} no llega, te la devolvemos.
+          </Text>
+        </View>
+      ) : null}
+
+      {/* 2: visita pagada; el cliente dicta su código cuando llega el prestador */}
+      {s.estado === 'visita_pagada' ? (
+        <View style={[estilos.tarjeta, estilos.codigoTarjeta]}>
+          <Text style={estilos.nombre}>Visita: {diaYHora(s.visita_programada_en)}</Text>
+          <Text style={estilos.texto}>Cuando {primerNombre} llegue, díctale este código para confirmar la visita:</Text>
+          <View style={estilos.codigoFila} accessible accessibilityLabel={`Código de llegada ${s.codigo_llegada?.split('').join(' ')}`}>
+            {(s.codigo_llegada ?? '····').split('').map((d, i) => (
+              <View key={i} style={estilos.digito}><Text style={estilos.digitoTexto}>{d}</Text></View>
+            ))}
+          </View>
+          <Text style={estilos.suave}>No lo compartas antes de que llegue: es lo que libera el pago de la visita.</Text>
+          {puedeReclamar ? (
+            <View style={{ marginTop: espacio.s }}>
+              <Boton titulo="No llegó: devolverme la visita" variante="secundario" cargando={accion === 'no-llego'} deshabilitado={Boolean(accion)}
+                onPress={() => ejecutar('no-llego', () => api.post(`/solicitudes/${s.id}/no-llego`, {}))} />
+            </View>
+          ) : (
+            <Text style={estilos.suave}>Si no llega, desde las {hora(s.reclamo_no_llego_desde)} podrás pedir que te devolvamos la visita.</Text>
+          )}
+        </View>
+      ) : null}
+
+      {/* 3: el prestador llegó y está diagnosticando */}
+      {s.estado === 'en_diagnostico' ? (
+        <View style={[estilos.tarjeta, estilos.esperando]}>
+          <Text style={estilos.nombre}>✔ {primerNombre} llegó y está revisando</Text>
+          <Text style={estilos.texto}>Te enviará la cotización del trabajo por aquí. La visita ya quedó pagada.</Text>
+        </View>
+      ) : null}
+
+      {/* 4: cotización por responder */}
+      {s.estado === 'cotizada' && s.cotizacion ? (
+        <View style={[estilos.tarjeta, { gap: espacio.s }]}>
+          <Text style={estilos.nombre}>Cotización de {primerNombre}</Text>
+          <ResumenCotizacion cotizacion={s.cotizacion} tarifaVisita={s.tarifa_visita} />
+          <Boton titulo={`Aceptar y pagar ${pesos(s.cotizacion.total - s.tarifa_visita)}`} cargando={accion === 'aceptar'}
+            deshabilitado={Boolean(accion)}
+            onPress={() => ejecutar('aceptar', () => api.post(`/solicitudes/${s.id}/cotizacion/respuesta`, { aceptar: true }))} />
+          {confirmarCancelar ? (
+            <>
+              <Text style={estilos.texto}>Si rechazas, la solicitud termina y la visita queda para {primerNombre} por el diagnóstico.</Text>
+              <Boton titulo="Sí, rechazar la cotización" variante="secundario" cargando={accion === 'rechazar'}
+                onPress={() => ejecutar('rechazar', () => api.post(`/solicitudes/${s.id}/cotizacion/respuesta`, { aceptar: false }))} />
+            </>
+          ) : (
+            <Boton titulo="Rechazar" variante="secundario" onPress={() => setConfirmarCancelar(true)} />
+          )}
+          <Text style={estilos.suave}>🔒 El saldo queda retenido por DeliMaster hasta que confirmes que el trabajo terminó.</Text>
+        </View>
+      ) : null}
+
+      {/* confirmada: pagar con Webpay (HU-03): el total, o el saldo de la cotización aceptada */}
       {s.estado === 'confirmada' ? (
         <View style={[estilos.tarjeta, estilos.confirmada]}>
-          <Text style={estilos.nombre}>{s.prestador.nombre} aceptó el trabajo</Text>
-          <Text style={estilos.precio}>{pesos(s.precio_acordado)}</Text>
-          <Boton titulo={`Pagar ${pesos(s.precio_acordado)} con Webpay`} cargando={accion === 'pagar'} deshabilitado={Boolean(accion)}
-            onPress={async () => {
-              setError(null);
-              setAccion('pagar');
-              try {
-                const r = await pagarConWebpay(s.id);   // en web la página se va a Webpay y no vuelve aquí
-                if (r) { setResultadoPago(r); await cargar(); }
-              } catch (e) {
-                setError(e.message);
-              } finally {
-                setAccion(null);
-              }
-            }} />
+          <Text style={estilos.nombre}>{conVisita ? 'Aceptaste la cotización' : `${s.prestador.nombre} aceptó el trabajo`}</Text>
+          <Text style={estilos.precio}>{pesos(s.monto_por_pagar)}</Text>
+          {conVisita ? (
+            <Text style={estilos.suave}>Total {pesos(s.precio_acordado)} menos la visita ya pagada ({pesos(s.tarifa_visita)}).</Text>
+          ) : null}
+          <Boton titulo={`Pagar ${pesos(s.monto_por_pagar)} con Webpay`} cargando={accion === 'pagar'} deshabilitado={Boolean(accion)}
+            onPress={pagar} />
           <Text style={estilos.suave}>
             🔒 Tu pago queda retenido por DeliMaster y solo se libera al prestador cuando confirmes que el trabajo terminó.
           </Text>
@@ -248,12 +327,30 @@ export default function DetalleSolicitud() {
         </View>
       ) : null}
 
+      {/* Visita devuelta: el prestador no llegó o el cliente canceló con anticipación */}
+      {s.estado === 'cancelada' && s.estado_visita === 'reembolsado' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada]}>
+          <Text style={estilos.nombre}>Te devolvimos la visita</Text>
+          <Text style={estilos.texto}>
+            Webpay te devolvió {pesos(s.tarifa_visita)} a la tarjeta con que pagaste. El banco puede tardar unos días en reflejarlo.
+          </Text>
+        </View>
+      ) : null}
+
+      {/* Cotización rechazada: la visita quedó para el prestador */}
+      {s.estado === 'cancelada' && s.cotizacion?.estado === 'rechazada' ? (
+        <View style={estilos.tarjeta}>
+          <Text style={estilos.nombre}>Rechazaste la cotización</Text>
+          <Text style={estilos.texto}>La visita ({pesos(s.tarifa_visita)}) quedó para {primerNombre} por el diagnóstico.</Text>
+        </View>
+      ) : null}
+
       {/* HU-16: el equipo resolvió el reclamo a favor del cliente y Webpay devolvió el pago */}
-      {s.estado === 'cancelada' && s.estado_pago === 'reembolsado' ? (
+      {s.estado === 'cancelada' && s.estado_pago === 'reembolsado' && s.estado_visita !== 'reembolsado' ? (
         <View style={[estilos.tarjeta, estilos.confirmada]}>
           <Text style={estilos.nombre}>Te devolvimos tu pago</Text>
           <Text style={estilos.texto}>
-            El equipo DeliMaster revisó tu reclamo y te reembolsó {pesos(s.precio_acordado)} a la tarjeta con que pagaste.
+            El equipo DeliMaster revisó tu reclamo y te reembolsó {pesos(s.monto_por_pagar)} a la tarjeta con que pagaste.
             El banco puede tardar unos días en reflejarlo.
           </Text>
         </View>
@@ -276,7 +373,15 @@ export default function DetalleSolicitud() {
       {cancelable ? (
         confirmarCancelar ? (
           <View style={[estilos.tarjeta, { gap: espacio.s }]}>
-            <Text style={estilos.texto}>¿Seguro que quieres cancelar esta solicitud?</Text>
+            <Text style={estilos.texto}>
+              {s.estado === 'visita_pagada'
+                ? (cancelaSobreLaHora
+                  ? `Faltan menos de 2 horas para la visita: si cancelas, la visita (${pesos(s.tarifa_visita)}) queda para ${primerNombre}.`
+                  : `Cancelas con anticipación: te devolvemos la visita (${pesos(s.tarifa_visita)}).`)
+                : s.estado === 'en_diagnostico' || (s.estado === 'confirmada' && conVisita)
+                  ? `La visita ya fue pagada a ${primerNombre} por el diagnóstico. ¿Seguro que quieres cancelar?`
+                  : '¿Seguro que quieres cancelar esta solicitud?'}
+            </Text>
             <Boton titulo="Sí, cancelar" cargando={accion === 'cancelar'}
               onPress={() => ejecutar('cancelar', () => api.post(`/solicitudes/${s.id}/cancelar`, {}))} />
             <Boton titulo="No, volver" variante="secundario" onPress={() => setConfirmarCancelar(false)} />
@@ -317,6 +422,13 @@ const estilos = crearEstilos((colores) => ({
   texto: { fontSize: 15, color: colores.texto },
   suave: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.xs },
   precio: { fontSize: 32, fontWeight: '800', color: colores.primarioOscuro, marginVertical: espacio.s },
+  codigoTarjeta: { backgroundColor: colores.infoFondo, borderColor: colores.infoTexto, gap: espacio.xs },
+  codigoFila: { flexDirection: 'row', justifyContent: 'center', gap: espacio.s, marginVertical: espacio.m },
+  digito: {
+    width: 56, height: 68, borderRadius: radio.s, backgroundColor: colores.superficie, alignItems: 'center', justifyContent: 'center',
+    boxShadow: colores.sombra, borderWidth: 1, borderColor: colores.bordeTarjeta,
+  },
+  digitoTexto: { fontSize: 34, fontWeight: '900', color: colores.texto, fontVariant: ['tabular-nums'] },
   esperando: { backgroundColor: colores.avisoFondo, borderColor: colores.avisoBorde },
   confirmada: { backgroundColor: colores.exitoFondo, borderColor: colores.exitoBorde, gap: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '600', fontSize: 15, textAlign: 'center', marginVertical: espacio.m },

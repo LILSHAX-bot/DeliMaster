@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
-import { pesos, fechaCorta, hora } from '../../lib/formato';
+import { pesos, fechaCorta, hora, diaYHora } from '../../lib/formato';
 import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
 import { Campo } from '../../components/Campo';
@@ -11,10 +11,17 @@ import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { GastosDelTrabajo } from '../../components/GastosDelTrabajo';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
+import { SelectorHorario } from '../../components/SelectorHorario';
+import { ResumenCotizacion } from '../../components/ResumenCotizacion';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
 import { useTema } from '../../context/tema';
 
-// Pro: detalle de un trabajo asignado. HU-05: aceptar (con precio) o rechazar dentro del plazo.
+// "45.000" o "45000" → 45000
+const aPesos = (texto) => Number(String(texto).replace(/\D/g, ''));
+
+// Pro: detalle de un trabajo asignado. HU-05: aceptar o rechazar dentro del plazo, eligiendo la modalidad:
+// visita de diagnóstico + cotización, o precio cerrado. Con visita: confirmar la llegada con el código
+// del cliente y enviar la cotización.
 export default function DetalleTrabajo() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { id } = useLocalSearchParams();
@@ -24,6 +31,30 @@ export default function DetalleTrabajo() {
   const [error, setError] = useState(null);
   const [accion, setAccion] = useState(null);
   const [confirmarFin, setConfirmarFin] = useState(false);
+  const [modalidad, setModalidad] = useState('visita');
+  const [tarifa, setTarifa] = useState('');
+  const [horario, setHorario] = useState(null);
+  const [campos, setCampos] = useState({});
+  const [codigo, setCodigo] = useState('');
+  const [manoObra, setManoObra] = useState('');
+  const [materiales, setMateriales] = useState('');
+  const [detalle, setDetalle] = useState('');
+
+  // Acciones que devuelven la solicitud actualizada; los errores de validación van junto a cada campo
+  async function ejecutar(nombre, fn) {
+    setError(null);
+    setCampos({});
+    setAccion(nombre);
+    try {
+      setS((await fn()).solicitud);
+    } catch (e) {
+      if (Object.keys(e.campos ?? {}).length) setCampos(e.campos);
+      else setError(e.message);
+      await cargar();
+    } finally {
+      setAccion(null);
+    }
+  }
 
   async function finalizar() {
     setError(null);
@@ -51,16 +82,27 @@ export default function DetalleTrabajo() {
   async function responder(aceptar) {
     setError(null);
     setErrorPrecio(null);
-    // "45.000" o "45000" → 45000
-    const monto = Number(precio.replace(/\D/g, ''));
-    if (aceptar && !monto) return setErrorPrecio('Indica cuánto cobrarás por el trabajo');
+    setCampos({});
+    const monto = aPesos(precio);
+    let cuerpo = { aceptar };
+    if (aceptar && modalidad === 'visita') {
+      const faltan = {};
+      if (!aPesos(tarifa)) faltan.tarifa_visita = 'Indica cuánto cobras por la visita';
+      if (!horario) faltan.visita_programada_en = 'Elige el día y la hora de la visita';
+      if (Object.keys(faltan).length) return setCampos(faltan);
+      cuerpo = { aceptar, modalidad: 'visita', tarifa_visita: aPesos(tarifa), visita_programada_en: horario };
+    } else if (aceptar) {
+      if (!monto) return setErrorPrecio('Indica cuánto cobrarás por el trabajo');
+      cuerpo = { aceptar, modalidad: 'precio_cerrado', precio: monto };
+    }
     setAccion(aceptar ? 'aceptar' : 'rechazar');
     try {
-      const r = await api.post(`/solicitudes/${id}/responder`, aceptar ? { aceptar, precio: monto } : { aceptar });
+      const r = await api.post(`/solicitudes/${id}/responder`, cuerpo);
       if (aceptar) setS(r.solicitud);
       else router.replace('/recibidas'); // al rechazar, la solicitud deja de ser suya
     } catch (e) {
       if (e.campos?.precio) setErrorPrecio(e.campos.precio);
+      else if (e.campos?.tarifa_visita || e.campos?.visita_programada_en) setCampos(e.campos);
       else setError(e.message);
       await cargar();
     } finally {
@@ -99,17 +141,50 @@ export default function DetalleTrabajo() {
             Responde antes de las {hora(s.responder_antes_de)} · quedan{' '}
             <CuentaRegresiva hasta={s.responder_antes_de} alVencer={cargar} />
           </Text>
-          <View style={{ marginTop: espacio.m }}>
-            <Campo
-              etiqueta="¿Cuánto cobrarás? (CLP)"
-              value={precio}
-              onChangeText={setPrecio}
-              error={errorPrecio}
-              placeholder="Ej.: 45000"
-              keyboardType="number-pad"
-              ayuda="El cliente paga este monto en la app y queda retenido hasta el cierre del trabajo."
-            />
+          <Text style={[estilos.titulo, { marginTop: espacio.m }]}>¿Cómo quieres cobrar?</Text>
+          <View style={estilos.opciones} accessibilityRole="radiogroup">
+            {[
+              ['visita', '🔍 Visita + cotización', 'Cobras la visita, diagnosticas y cotizas en la app.'],
+              ['precio_cerrado', '💰 Precio cerrado', 'Ya sabes cuánto cuesta: el cliente paga el total.'],
+            ].map(([valor, nombre, descripcion]) => (
+              <Pressable key={valor} onPress={() => setModalidad(valor)} accessibilityRole="radio"
+                accessibilityState={{ checked: modalidad === valor }} accessibilityLabel={nombre}
+                style={[estilos.opcion, modalidad === valor && estilos.opcionElegida]}>
+                <Text style={[estilos.opcionNombre, modalidad === valor && { color: colores.primarioOscuro }]}>{nombre}</Text>
+                <Text style={estilos.suave}>{descripcion}</Text>
+              </Pressable>
+            ))}
           </View>
+          {modalidad === 'visita' ? (
+            <View style={{ marginTop: espacio.s }}>
+              <Campo
+                etiqueta="Tarifa de la visita (CLP)"
+                value={tarifa}
+                onChangeText={setTarifa}
+                error={campos.tarifa_visita}
+                placeholder={s.rango_visita ? `Ej.: ${s.rango_visita.min}` : 'Ej.: 25000'}
+                keyboardType="number-pad"
+                ayuda={s.rango_visita
+                  ? `En ${s.comuna}: entre ${pesos(s.rango_visita.min)} y ${pesos(s.rango_visita.max)}. Se descuenta del total si el cliente contrata.`
+                  : 'Se descuenta del total si el cliente contrata el trabajo.'}
+              />
+              <SelectorHorario valor={horario} onCambio={setHorario} />
+              {campos.visita_programada_en ? <Text style={estilos.errorCampo}>{campos.visita_programada_en}</Text> : null}
+              {horario ? <Text style={estilos.suave}>Visita: {diaYHora(horario)}</Text> : null}
+            </View>
+          ) : (
+            <View style={{ marginTop: espacio.s }}>
+              <Campo
+                etiqueta="¿Cuánto cobrarás? (CLP)"
+                value={precio}
+                onChangeText={setPrecio}
+                error={errorPrecio}
+                placeholder="Ej.: 45000"
+                keyboardType="number-pad"
+                ayuda="El cliente paga este monto en la app y queda retenido hasta el cierre del trabajo."
+              />
+            </View>
+          )}
           <Boton titulo="Aceptar trabajo" onPress={() => responder(true)} cargando={accion === 'aceptar'} deshabilitado={Boolean(accion)} />
           <View style={{ marginTop: espacio.s }}>
             <Boton titulo="Rechazar" variante="secundario" onPress={() => responder(false)}
@@ -118,11 +193,70 @@ export default function DetalleTrabajo() {
         </View>
       ) : null}
 
+      {/* Visita + cotización */}
+      {s.estado === 'visita_por_pagar' ? (
+        <View style={[estilos.tarjeta, estilos.responder]}>
+          <Text style={estilos.titulo}>Esperando que {s.cliente.nombre} pague la visita</Text>
+          <Text style={estilos.texto}>Visita de {pesos(s.tarifa_visita)} · {diaYHora(s.visita_programada_en)}</Text>
+          <Text style={estilos.suave}>Te avisamos aquí cuando la pague. Recién entonces queda confirmada.</Text>
+        </View>
+      ) : null}
+
+      {s.estado === 'visita_pagada' ? (
+        <View style={[estilos.tarjeta, estilos.confirmada, { gap: espacio.xs }]}>
+          <Text style={estilos.titulo}>🔒 Visita pagada: {diaYHora(s.visita_programada_en)}</Text>
+          <Text style={estilos.texto}>
+            Cuando llegues, pídele a {s.cliente.nombre} su código de 4 dígitos. Al ingresarlo, la visita ({pesos(s.tarifa_visita)}) pasa a ser tuya.
+          </Text>
+          <Campo etiqueta="Código del cliente" value={codigo} onChangeText={(t) => setCodigo(t.replace(/\D/g, '').slice(0, 4))}
+            error={campos.codigo} placeholder="0000" keyboardType="number-pad" maxLength={4} />
+          <Boton titulo="Confirmar llegada" cargando={accion === 'llegada'} deshabilitado={codigo.length !== 4 || Boolean(accion)}
+            onPress={() => ejecutar('llegada', () => api.post(`/solicitudes/${id}/llegada`, { codigo }))} />
+          <Text style={estilos.suave}>Si no llegas, la visita se le devuelve al cliente.</Text>
+        </View>
+      ) : null}
+
+      {s.estado === 'en_diagnostico' ? (
+        <View style={[estilos.tarjeta, { gap: espacio.xs }]}>
+          <Text style={estilos.titulo}>✔ Llegada confirmada: la visita ({pesos(s.tarifa_visita)}) ya es tuya</Text>
+          <Text style={estilos.texto}>Cuando termines el diagnóstico, envía la cotización. El cliente la acepta o rechaza en la app.</Text>
+          <Campo etiqueta="Mano de obra (CLP)" value={manoObra} onChangeText={setManoObra} error={campos.mano_obra}
+            placeholder="Ej.: 120000" keyboardType="number-pad" />
+          <Campo etiqueta="Materiales (CLP, opcional)" value={materiales} onChangeText={setMateriales} error={campos.materiales}
+            placeholder="Ej.: 35000" keyboardType="number-pad" />
+          <Campo etiqueta="¿Qué incluye el trabajo?" value={detalle} onChangeText={setDetalle} error={campos.detalle}
+            multiline maxLength={1000} placeholder="Ej.: cambio del tablero, 3 automáticos nuevos y certificación" />
+          {aPesos(manoObra) + aPesos(materiales) > 0 ? (
+            <ResumenCotizacion
+              cotizacion={{ mano_obra: aPesos(manoObra), materiales: aPesos(materiales), total: aPesos(manoObra) + aPesos(materiales) }}
+              tarifaVisita={s.tarifa_visita} />
+          ) : null}
+          <Boton titulo="Enviar cotización" cargando={accion === 'cotizar'}
+            deshabilitado={!(aPesos(manoObra) + aPesos(materiales)) || detalle.trim().length < 10 || Boolean(accion)}
+            onPress={() => ejecutar('cotizar', () => api.post(`/solicitudes/${id}/cotizacion`, {
+              mano_obra: aPesos(manoObra), materiales: aPesos(materiales), detalle: detalle.trim(),
+            }))} />
+          <Text style={estilos.suave}>El total incluye la visita: el cliente solo pagará la diferencia.</Text>
+        </View>
+      ) : null}
+
+      {s.estado === 'cotizada' && s.cotizacion ? (
+        <View style={[estilos.tarjeta, estilos.responder]}>
+          <Text style={estilos.titulo}>Cotización enviada · esperando a {s.cliente.nombre}</Text>
+          <ResumenCotizacion cotizacion={s.cotizacion} tarifaVisita={s.tarifa_visita} />
+          <Text style={estilos.suave}>Si la rechaza, la visita igual queda para ti.</Text>
+        </View>
+      ) : null}
+
       {s.estado === 'confirmada' ? (
         <View style={[estilos.tarjeta, estilos.confirmada]}>
-          <Text style={estilos.titulo}>Aceptaste por {pesos(s.precio_acordado)}</Text>
+          <Text style={estilos.titulo}>
+            {s.modalidad === 'visita' ? `${s.cliente.nombre} aceptó tu cotización de ${pesos(s.precio_acordado)}` : `Aceptaste por ${pesos(s.precio_acordado)}`}
+          </Text>
           <Text style={estilos.texto}>
-            Cuando {s.cliente.nombre} pague, el dinero quedará retenido en DeliMaster y se te transferirá al cerrar el trabajo.
+            {s.modalidad === 'visita'
+              ? `Falta que pague el saldo (${pesos(s.monto_por_pagar)}). Quedará retenido en DeliMaster y se te transferirá al cerrar el trabajo.`
+              : `Cuando ${s.cliente.nombre} pague, el dinero quedará retenido en DeliMaster y se te transferirá al cerrar el trabajo.`}
           </Text>
         </View>
       ) : null}
@@ -201,9 +335,15 @@ export default function DetalleTrabajo() {
       {s.estado === 'cancelada' ? (
         <View style={estilos.tarjeta}>
           <Text style={estilos.texto}>
-            {s.estado_pago === 'reembolsado'
-              ? 'El equipo DeliMaster revisó el reclamo del cliente y le devolvió el pago. Puedes ver el detalle en el historial.'
-              : 'El cliente canceló esta solicitud.'}
+            {s.estado_visita === 'reembolsado'
+              ? 'La visita se le devolvió al cliente (no se confirmó la llegada o canceló con anticipación).'
+              : s.cotizacion?.estado === 'rechazada'
+                ? `${s.cliente.nombre} rechazó la cotización. La visita (${pesos(s.tarifa_visita)}) quedó para ti: se te transferirá con tus demás pagos.`
+                : s.estado_pago === 'reembolsado'
+                  ? 'El equipo DeliMaster revisó el reclamo del cliente y le devolvió el pago. Puedes ver el detalle en el historial.'
+                  : s.estado_visita === 'liberado'
+                    ? `El cliente canceló. La visita (${pesos(s.tarifa_visita)}) quedó para ti.`
+                    : 'El cliente canceló esta solicitud.'}
           </Text>
         </View>
       ) : null}
@@ -225,4 +365,11 @@ const estilos = crearEstilos((colores) => ({
   suave: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.xs },
   responder: { backgroundColor: colores.avisoFondo, borderColor: colores.avisoBorde },
   confirmada: { backgroundColor: colores.exitoFondo, borderColor: colores.exitoBorde },
+  opciones: { gap: espacio.s, marginTop: espacio.xs },
+  opcion: {
+    borderWidth: 1.5, borderColor: colores.borde, borderRadius: radio.s, padding: espacio.m, backgroundColor: colores.superficie,
+  },
+  opcionElegida: { borderColor: colores.primario, backgroundColor: colores.primarioSuave },
+  opcionNombre: { fontSize: 15, fontWeight: '800', color: colores.texto },
+  errorCampo: { color: colores.error, fontSize: 13, marginTop: espacio.xs },
 }));

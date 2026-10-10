@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Platform, Text, TextInput, View } from 'react-native';
 import { colores, crearEstilos, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
 
@@ -36,7 +36,9 @@ const estilos = crearEstilos((colores) => ({
     fontSize: 16,
     color: colores.texto,
     backgroundColor: colores.campoFondo,
-    outlineWidth: 0,              // el realce al escribir lo da el borde y el resplandor, no el contorno del navegador
+    // El realce al escribir lo da el borde y el resplandor, no el contorno del navegador
+    outlineWidth: 0,
+    ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : {}),
   },
   inputEnfocado: { borderColor: colores.primario, boxShadow: `0px 0px 0px 4px ${colores.primarioSuave}` },
   inputError: { borderColor: colores.error },

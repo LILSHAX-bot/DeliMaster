@@ -7,6 +7,11 @@ import { colores, crearEstilos } from '../theme';
 const ESTADOS = {
   creada: { cliente: 'Elige un prestador', prestador: 'Disponible', fondo: 'infoFondo', color: 'infoTexto' },
   asignada: { cliente: 'Esperando respuesta', prestador: 'Responde ahora', fondo: 'avisoInsignia', color: 'avisoTexto' },
+  // Modalidad "visita + cotización"
+  visita_por_pagar: { cliente: 'Paga la visita', prestador: 'Esperando pago de visita', fondo: 'avisoInsignia', color: 'avisoTexto' },
+  visita_pagada: { cliente: 'Visita agendada', prestador: 'Visita agendada', fondo: 'infoFondo', color: 'infoTexto' },
+  en_diagnostico: { cliente: 'En diagnóstico', prestador: 'Envía la cotización', fondo: 'indigoFondo', color: 'indigoTexto' },
+  cotizada: { cliente: 'Revisa la cotización', prestador: 'Cotización enviada', fondo: 'avisoInsignia', color: 'avisoTexto' },
   confirmada: { cliente: 'Lista para pagar', prestador: 'Esperando pago', fondo: 'exitoInsignia', color: 'exitoTexto' },
   pagada: { cliente: 'Pagada', prestador: 'Pagada', fondo: 'exitoInsignia', color: 'exitoTexto' },
   finalizada: { cliente: 'Por confirmar cierre', prestador: 'Finalizada', fondo: 'indigoFondo', color: 'indigoTexto' },
