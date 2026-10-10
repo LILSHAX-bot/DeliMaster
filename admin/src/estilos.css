@@ -207,12 +207,30 @@ input[aria-invalid='true'], textarea[aria-invalid='true'] { border-color: var(--
 
 /* ---------------------------------------------------------------- pantallas pequeñas */
 @media (max-width: 900px) {
-  .marco { grid-template-columns: 1fr; }
-  .lateral { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0.8rem 1rem; gap: 0.6rem; }
-  .lateral nav { flex-direction: row; flex-wrap: wrap; flex-basis: 100%; order: 3; }
-  .usuario { margin-left: auto; flex-direction: row; gap: 0.8rem; }
+  /* Celular: barra superior compacta (marca + cerrar sesión) y secciones en una fila deslizable */
+  /* minmax(0, 1fr): ningún contenido ancho (tablas, gráfico, menú) puede ensanchar la página */
+  .marco { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .lateral, .contenido { min-width: 0; }
+  .lateral {
+    position: sticky; top: 0; z-index: 10; height: auto; border-right: none; border-bottom: 1px solid var(--borde);
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem 0.8rem; padding: 0.6rem 1rem 0;
+    box-shadow: 0 4px 16px rgba(15, 118, 110, 0.08);
+  }
+  .marca { grid-column: 1; grid-row: 1; padding: 0; }
+  .usuario { grid-column: 2; grid-row: 1; flex-direction: row; align-items: center; gap: 0.6rem; padding: 0; font-size: 0.85rem; }
+  .usuario > span { display: none; }
+  .lateral nav {
+    grid-column: 1 / -1; grid-row: 2; flex-direction: row; gap: 0.4rem; overflow-x: auto;
+    padding-bottom: 0.6rem; margin: 0 -1rem; padding-left: 1rem; padding-right: 1rem;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .lateral nav::-webkit-scrollbar { display: none; }
+  .lateral nav a { flex: none; gap: 0.45rem; white-space: nowrap; border-radius: 999px; padding: 0.45rem 0.9rem; background: var(--fondo); }
   .contenido { padding: 1rem; }
-  .cuadricula-4 { grid-template-columns: 1fr 1fr; }
-  .dos-columnas, .formulario, .opciones { grid-template-columns: 1fr; }
+  h1 { font-size: 1.35rem; }
+  .cuadricula-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dos-columnas, .formulario, .opciones { grid-template-columns: minmax(0, 1fr); }
   .tabla { display: block; overflow-x: auto; }
+  .fila-titulo { flex-wrap: wrap; }
+  .acciones .boton, .confirmar .boton { flex: 1; }
 }
