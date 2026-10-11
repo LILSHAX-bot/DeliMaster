@@ -235,15 +235,25 @@ export default function DetalleSolicitud() {
       {s.estado === 'cotizada' && s.cotizacion ? (
         <View style={[estilos.tarjeta, { gap: espacio.s }]}>
           <Text style={estilos.nombre}>Cotización de {primerNombre}</Text>
+          {s.cotizacion.total_anterior ? (
+            <View style={estilos.corregida}>
+              <Text style={estilos.corregidaTexto}>
+                ✏️ {primerNombre} corrigió la cotización: antes era {pesos(s.cotizacion.total_anterior)}.
+              </Text>
+            </View>
+          ) : null}
           <ResumenCotizacion cotizacion={s.cotizacion} tarifaVisita={s.tarifa_visita} />
+          {/* Se envía la cotización que el cliente ve: si el maestro la corrigió entretanto, el servidor avisa */}
           <Boton titulo={`Aceptar y pagar ${pesos(s.cotizacion.total - s.tarifa_visita)}`} cargando={accion === 'aceptar'}
             deshabilitado={Boolean(accion)}
-            onPress={() => ejecutar('aceptar', () => api.post(`/solicitudes/${s.id}/cotizacion/respuesta`, { aceptar: true }))} />
+            onPress={() => ejecutar('aceptar', () => api.post(`/solicitudes/${s.id}/cotizacion/respuesta`,
+              { aceptar: true, cotizacion_id: s.cotizacion.id }))} />
           {confirmarCancelar ? (
             <>
               <Text style={estilos.texto}>Si rechazas, la solicitud termina y la visita queda para {primerNombre} por el diagnóstico.</Text>
               <Boton titulo="Sí, rechazar la cotización" variante="secundario" cargando={accion === 'rechazar'}
-                onPress={() => ejecutar('rechazar', () => api.post(`/solicitudes/${s.id}/cotizacion/respuesta`, { aceptar: false }))} />
+                onPress={() => ejecutar('rechazar', () => api.post(`/solicitudes/${s.id}/cotizacion/respuesta`,
+                  { aceptar: false, cotizacion_id: s.cotizacion.id }))} />
             </>
           ) : (
             <Boton titulo="Rechazar" variante="secundario" onPress={() => setConfirmarCancelar(true)} />
@@ -307,7 +317,14 @@ export default function DetalleSolicitud() {
       {s.estado === 'cerrada' ? (
         <View style={[estilos.tarjeta, estilos.confirmada, { gap: espacio.s }]}>
           <Text style={estilos.nombre}>✔ Trabajo cerrado</Text>
-          <Text style={estilos.texto}>El pago fue liberado a {s.prestador.nombre.split(' ')[0]}. ¡Gracias por usar DeliMaster!</Text>
+          {s.monto_reembolsado ? (
+            <Text style={estilos.texto}>
+              El equipo DeliMaster revisó tu reclamo y te devolvió {pesos(s.monto_reembolsado)} a la tarjeta con que pagaste
+              (el banco puede tardar unos días en reflejarlo). El resto se liberó a {s.prestador.nombre.split(' ')[0]}.
+            </Text>
+          ) : (
+            <Text style={estilos.texto}>El pago fue liberado a {s.prestador.nombre.split(' ')[0]}. ¡Gracias por usar DeliMaster!</Text>
+          )}
           {s.resena ? (
             <View style={{ marginTop: espacio.s }}>
               <Text style={estilos.suave}>Tu calificación</Text>
@@ -448,4 +465,6 @@ const estilos = crearEstilos((colores) => ({
   confirmada: { backgroundColor: colores.exitoFondo, borderColor: colores.exitoBorde, gap: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '600', fontSize: 15, textAlign: 'center', marginVertical: espacio.m },
   evento: { paddingVertical: espacio.s, borderBottomWidth: 1, borderBottomColor: colores.fondo },
+  corregida: { backgroundColor: colores.avisoFondo, borderWidth: 1, borderColor: colores.avisoBorde, borderRadius: radio.s, padding: espacio.s },
+  corregidaTexto: { color: colores.avisoTexto, fontSize: 14, fontWeight: '600' },
 }));

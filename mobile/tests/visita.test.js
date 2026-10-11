@@ -63,7 +63,33 @@ describe('Cliente (Lite)', () => {
 
     await userEvent.setup().press(screen.getByRole('button', { name: 'Aceptar y pagar $95.000' }));
     expect(await screen.findByRole('button', { name: 'Pagar $95.000 con Webpay' })).toBeOnTheScreen();
-    expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({ aceptar: true });
+    expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({ aceptar: true, cotizacion_id: 'q1' });
+  });
+
+  test('si el maestro corrigió la cotización, lo muestra con el monto anterior', async () => {
+    await abrirComoCliente({ ...base, estado: 'cotizada', cotizacion: { ...cotizacion, total_anterior: 150_000 } });
+    expect(await screen.findByText('✏️ María corrigió la cotización: antes era $150.000.')).toBeOnTheScreen();
+  });
+
+  test('si la cotización cambió mientras la miraba, no la acepta a ciegas y muestra la nueva', async () => {
+    let corregida = false;
+    await abrirComoCliente(undefined, {
+      [`GET /solicitudes/${ID}`]: () => ({ solicitud: corregida
+        ? { ...base, estado: 'cotizada', cotizacion: { ...cotizacion, id: 'q2', mano_obra: 80_000, total: 100_000, total_anterior: 120_000 } }
+        : { ...base, estado: 'cotizada', cotizacion } }),
+      [`POST /solicitudes/${ID}/cotizacion/respuesta`]: () => {
+        corregida = true;
+        return errorApi(409, 'COTIZACION_CAMBIO', 'El maestro corrigió la cotización: ahora es de $100.000. Revísala antes de responder.');
+      },
+    });
+    await userEvent.setup().press(await screen.findByRole('button', { name: 'Aceptar y pagar $95.000' }));
+    expect(await screen.findByText(/El maestro corrigió la cotización: ahora es de \$100\.000/)).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Aceptar y pagar $75.000' })).toBeOnTheScreen();
+  });
+
+  test('con la disputa resuelta en parte, cuenta cuánto se le devolvió', async () => {
+    await abrirComoCliente({ ...base, estado: 'cerrada', precio_acordado: 120_000, monto_reembolsado: 8_000, resena: { estrellas: 4 } });
+    expect(await screen.findByText(/te devolvió \$8\.000 a la tarjeta con que pagaste/)).toBeOnTheScreen();
   });
 
   test('rechazar la cotización pide confirmación y avisa que la visita queda para el prestador', async () => {
@@ -75,7 +101,7 @@ describe('Cliente (Lite)', () => {
     expect(screen.getByText(/la visita queda para María por el diagnóstico/)).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Sí, rechazar la cotización' }));
     expect(await screen.findByText('Rechazaste la cotización')).toBeOnTheScreen();
-    expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({ aceptar: false });
+    expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({ aceptar: false, cotizacion_id: 'q1' });
   });
 });
 
@@ -138,5 +164,40 @@ describe('Prestador (Pro)', () => {
     expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({
       mano_obra: 100_000, materiales: 20_000, detalle: 'Cambio de tablero y dos automáticos',
     });
+  });
+
+  test('corrige la cotización enviada mientras el cliente no responde', async () => {
+    const llamadas = await abrirComoPrestador({ ...base, estado: 'cotizada', cotizacion }, {
+      [`POST /solicitudes/${ID}/cotizacion`]: (cuerpo) => ({ solicitud: {
+        ...base, estado: 'cotizada',
+        cotizacion: { ...cotizacion, id: 'q2', ...cuerpo, total: cuerpo.mano_obra + cuerpo.materiales, total_anterior: 120_000 },
+      } }),
+    });
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole('button', { name: '✏️ Corregir cotización' }));
+    // El formulario parte con la cotización enviada
+    const manoObra = screen.getByLabelText('Mano de obra (CLP)');
+    expect(manoObra).toHaveDisplayValue('100000');
+    expect(screen.getByLabelText('¿Qué incluye el trabajo?')).toHaveDisplayValue('Cambio de tablero y dos automáticos');
+    await user.clear(manoObra);
+    await user.type(manoObra, '80000');
+    await user.press(screen.getByRole('button', { name: 'Enviar cotización corregida' }));
+
+    expect(await screen.findByText('✏️ La corregiste (antes $120.000).')).toBeOnTheScreen();
+    expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({
+      mano_obra: 80_000, materiales: 20_000, detalle: 'Cambio de tablero y dos automáticos',
+    });
+  });
+
+  test('con la disputa resuelta en parte, explica cuánto recibe', async () => {
+    await abrirComoPrestador({
+      ...base, estado: 'cerrada', modalidad: 'precio_cerrado', precio_acordado: 50_000, monto_reembolsado: 8_000,
+      comision: 5_040, monto_neto: 36_960, estado_pago: 'liberado',
+    }, { [`GET /solicitudes/${ID}/gastos`]: { resumen: {
+      precio: 50_000, comision: 5_040, reembolsado: 8_000, ingreso_neto: 36_960, gastos: 0, ganancia_neta: 36_960, ingreso_confirmado: true,
+    }, gastos: [] } });
+    expect(await screen.findByText(/devolvió \$8\.000 a Valentina/)).toBeOnTheScreen();
+    expect(screen.getByText(/Recibirás \$36\.960 .*\(\$50\.000 menos \$8\.000 devueltos al cliente menos \$5\.040 de comisión\)/)).toBeOnTheScreen();
+    expect(await screen.findByText('Devuelto al cliente')).toBeOnTheScreen();
   });
 });

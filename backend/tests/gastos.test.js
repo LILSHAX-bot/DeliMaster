@@ -64,7 +64,7 @@ describe('HU-09 · Panel contable del prestador', { skip: !hayBaseDeDatos && mot
     assert.equal(gasto.status, 201);
     assert.equal(gasto.body.gastos[0].origen, 'ocr');
     assert.deepEqual(gasto.body.resumen, {
-      precio: 45000, comision: 5400, ingreso_neto: 39600, gastos: 14780, ganancia_neta: 24820, ingreso_confirmado: false,
+      precio: 45000, comision: 5400, reembolsado: 0, ingreso_neto: 39600, gastos: 14780, ganancia_neta: 24820, ingreso_confirmado: false,
     });
   });
 

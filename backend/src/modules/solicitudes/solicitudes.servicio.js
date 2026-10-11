@@ -5,6 +5,7 @@ import { AppError } from '../../utils/AppError.js';
 import { interpretar } from './interprete.js';
 import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
 import { pasarela } from '../pagos/pasarela.js';
+import { calcularComision } from '../pagos/pagos.servicio.js';
 import { expulsarDeSala } from '../../socket.js';
 import { rangoVisita, REGLAS_VISITA } from './visita.js';
 import { avisar } from '../../utils/avisos.js';
@@ -108,11 +109,16 @@ const sqlSolicitud = (where, extra = '') => `
               ELSE s.precio_acordado END AS monto_por_pagar,
          (SELECT json_build_object('id', q.id, 'mano_obra', q.mano_obra, 'materiales', q.materiales, 'total', q.total,
                                    'detalle', q.detalle, 'estado', q.estado, 'creado_en', q.creado_en,
-                                   'respondida_en', q.respondida_en)
-            FROM cotizaciones q WHERE q.solicitud_id = s.id ORDER BY q.creado_en DESC LIMIT 1) AS cotizacion,
+                                   'respondida_en', q.respondida_en,
+                                   'total_anterior', (SELECT x.total FROM cotizaciones x
+                                                       WHERE x.solicitud_id = s.id AND x.estado = 'reemplazada'
+                                                       ORDER BY x.creado_en DESC LIMIT 1))
+            FROM cotizaciones q WHERE q.solicitud_id = s.id AND q.estado <> 'reemplazada'
+           ORDER BY q.creado_en DESC LIMIT 1) AS cotizacion,
          -- Estado del dinero en el ledger de garantía (retenido / liberado / transferido / reembolsado):
          -- el del pago principal (total o saldo) y, aparte, el de la visita
          lm.estado AS estado_pago, lm.comision, lm.monto_neto, lm.transferido_en, lm.estado_visita,
+         NULLIF(lm.monto_reembolsado, 0) AS monto_reembolsado,
          CASE WHEN r.id IS NULL THEN NULL
               ELSE json_build_object('estrellas', r.estrellas, 'comentario', r.comentario, 'creado_en', r.creado_en) END AS resena,
          c.slug AS categoria, c.nombre AS categoria_nombre,
@@ -129,7 +135,8 @@ const sqlSolicitud = (where, extra = '') => `
              (sum(m.comision) FILTER (WHERE m.estado <> 'reembolsado'))::int AS comision,
              (sum(m.monto_neto) FILTER (WHERE m.estado <> 'reembolsado'))::int AS monto_neto,
              max(m.transferido_en) AS transferido_en,
-             max(m.estado::text) FILTER (WHERE m.concepto = 'visita') AS estado_visita
+             max(m.estado::text) FILTER (WHERE m.concepto = 'visita') AS estado_visita,
+             (sum(m.monto_reembolsado) FILTER (WHERE m.estado <> 'reembolsado'))::int AS monto_reembolsado
         FROM ledger_movimientos m WHERE m.solicitud_id = s.id) lm ON true
     LEFT JOIN resenas r ON r.solicitud_id = s.id
   ${where} ${extra}`;
@@ -466,35 +473,63 @@ export async function confirmarLlegada(usuario, id, { codigo }) {
 }
 
 // Después del diagnóstico, el prestador cotiza en la app. El total incluye la visita ya pagada.
+// El maestro envía la cotización después del diagnóstico. Mientras el cliente no responda, puede
+// corregirla: la anterior queda "reemplazada" y el cliente ve la nueva (y cuánto era antes).
+export const MAX_CORRECCIONES_COTIZACION = 5;
+
 export async function cotizar(usuario, id, { mano_obra, materiales = 0, detalle }) {
   await enTransaccion(async (db) => {
     const s = await bloquear(db, id);
     if (s.prestador_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
-    if (s.estado !== 'en_diagnostico') {
-      throw new AppError('Solo puedes cotizar después de confirmar tu llegada con el código', 409, 'ESTADO_INVALIDO');
+    if (!['en_diagnostico', 'cotizada'].includes(s.estado)) {
+      throw new AppError(s.estado === 'confirmada' || s.estado === 'pagada'
+        ? 'El cliente ya aceptó la cotización: ya no se puede corregir'
+        : 'Solo puedes cotizar después de confirmar tu llegada con el código', 409, 'ESTADO_INVALIDO');
     }
     const total = mano_obra + materiales;
     if (total < s.tarifa_visita) {
       throw errorDeCampo(`El total debe ser al menos la visita (${pesos(s.tarifa_visita)}), que ya está pagada`, 'mano_obra');
     }
+
+    let anterior = null;
+    if (s.estado === 'cotizada') {
+      const { rows: [q] } = await db.query(
+        `SELECT id, total, (SELECT count(*) FROM cotizaciones WHERE solicitud_id = $1 AND estado = 'reemplazada')::int AS correcciones
+           FROM cotizaciones WHERE solicitud_id = $1 AND estado = 'pendiente' FOR UPDATE`, [id]);
+      if (q.correcciones >= MAX_CORRECCIONES_COTIZACION) {
+        throw new AppError(`Ya corregiste la cotización ${MAX_CORRECCIONES_COTIZACION} veces`, 409, 'LIMITE_CORRECCIONES');
+      }
+      await db.query("UPDATE cotizaciones SET estado = 'reemplazada' WHERE id = $1", [q.id]);
+      anterior = q.total;
+    }
     await db.query(
       `INSERT INTO cotizaciones (solicitud_id, prestador_id, mano_obra, materiales, total, detalle)
        VALUES ($1, $2, $3, $4, $5, $6)`, [id, usuario.id, mano_obra, materiales, total, detalle]);
-    await db.query("UPDATE solicitudes SET estado = 'cotizada' WHERE id = $1", [id]);
-    await registrarEvento(db, id, 'en_diagnostico', 'cotizada', usuario.id,
-      `Cotización: ${pesos(total)} (saldo ${pesos(total - s.tarifa_visita)})`);
+    if (anterior === null) {
+      await db.query("UPDATE solicitudes SET estado = 'cotizada' WHERE id = $1", [id]);
+      await registrarEvento(db, id, 'en_diagnostico', 'cotizada', usuario.id,
+        `Cotización: ${pesos(total)} (saldo ${pesos(total - s.tarifa_visita)})`);
+    } else {
+      await registrarEvento(db, id, 'cotizada', 'cotizada', usuario.id,
+        `Cotización corregida: ${pesos(total)} (antes ${pesos(anterior)}) · saldo ${pesos(total - s.tarifa_visita)}`);
+    }
   });
   return obtener(usuario, id);
 }
 
 // El cliente acepta la cotización (paga el saldo con garantía) o la rechaza (la visita queda para el prestador)
-export async function responderCotizacion(usuario, id, { aceptar }) {
+export async function responderCotizacion(usuario, id, { aceptar, cotizacion_id: vista }) {
   await enTransaccion(async (db) => {
     const s = await bloquear(db, id);
     if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
     if (s.estado !== 'cotizada') throw new AppError('No hay una cotización por responder', 409, 'ESTADO_INVALIDO');
     const { rows: [q] } = await db.query(
       "SELECT id, total FROM cotizaciones WHERE solicitud_id = $1 AND estado = 'pendiente' FOR UPDATE", [id]);
+    // El maestro la corrigió mientras el cliente miraba la anterior: debe revisar la nueva antes de responder
+    if (vista && vista !== q.id) {
+      throw new AppError(`El maestro corrigió la cotización: ahora es de ${pesos(q.total)}. Revísala antes de responder.`,
+        409, 'COTIZACION_CAMBIO');
+    }
 
     await db.query('UPDATE cotizaciones SET estado = $2, respondida_en = now() WHERE id = $1',
       [q.id, aceptar ? 'aceptada' : 'rechazada']);
@@ -602,7 +637,7 @@ export async function reportar(usuario, id, { motivo }) {
 //  - liberar: el trabajo se da por bien hecho; se cierra y el pago queda liberado para el prestador.
 //  - reembolsar: se devuelve el pago del trabajo al cliente por Webpay y la solicitud se cancela
 //    (en la modalidad con visita, la visita ya la recibió el prestador por diagnosticar).
-export async function resolverDisputa(admin, id, { decision, observacion }) {
+export async function resolverDisputa(admin, id, { decision, observacion, monto_reembolso: devolver }) {
   await enTransaccion(async (db) => {
     const s = await bloquear(db, id);
     if (s.estado !== 'en_disputa') {
@@ -620,6 +655,36 @@ export async function resolverDisputa(admin, id, { decision, observacion }) {
     if (!mov || mov.estado !== 'retenido') {
       throw new AppError('El pago de esta solicitud no está retenido', 409, 'ESTADO_INVALIDO');
     }
+
+    // Devolución parcial: el cliente recupera una parte (por ejemplo, los materiales sin boleta), el
+    // resto se libera al maestro y el trabajo se cierra. La comisión se calcula sobre lo que queda.
+    if (decision === 'parcial') {
+      if (devolver >= mov.monto_bruto) {
+        throw errorDeCampo(`Para devolver los ${pesos(mov.monto_bruto)} completos, elige «Reembolsar»`, 'monto_reembolso');
+      }
+      let reembolso;
+      try {
+        reembolso = await pasarela.reembolsar(mov.token_webpay, devolver);
+      } catch {
+        throw new AppError('Transbank no aceptó la devolución parcial (algunas tarjetas solo permiten devolver el total); '
+          + 'inténtalo más tarde o elige otra decisión', 502, 'REEMBOLSO_FALLIDO');
+      }
+      const queda = mov.monto_bruto - devolver;
+      const comision = calcularComision(queda);
+      await db.query(
+        'UPDATE ledger_movimientos SET monto_reembolsado = $2, comision = $3, monto_neto = $4 WHERE id = $1',
+        [mov.id, devolver, comision, queda - comision]);
+      await db.query(
+        `INSERT INTO ledger_eventos (movimiento_id, estado_anterior, estado_nuevo, monto, actor_id, detalle)
+         VALUES ($1, 'retenido', 'reembolsado', $2, $3, 'Devolución parcial al cliente')`, [mov.id, devolver, admin.id]);
+      await db.query(
+        `UPDATE pagos SET respuesta = COALESCE(respuesta, '{}'::jsonb) || $2::jsonb WHERE id = $1`,
+        [mov.pago_id, { reembolso_parcial: { monto: devolver, respuesta: reembolso ?? 'aceptado' } }]);
+      await aplicarCierre(db, s, admin.id,
+        `Disputa resuelta en parte: se devolvieron ${pesos(devolver)} al cliente y ${pesos(queda)} se liberan al maestro. ${observacion}`);
+      return;
+    }
+
     // Primero Transbank: si el reembolso falla, la transacción se revierte y la disputa sigue abierta
     let reembolso;
     try {

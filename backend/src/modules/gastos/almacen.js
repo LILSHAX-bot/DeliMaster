@@ -60,7 +60,7 @@ export function crearAlmacen({ carpeta, prefijo, ruta }) {
 }
 
 // La carpeta se lee en cada uso para que las pruebas puedan cambiarla con una variable de entorno
-const boletas = crearAlmacen({
+export const boletas = crearAlmacen({
   carpeta: () => process.env.CARPETA_BOLETAS ?? path.join(SUBIDAS, 'boletas'), prefijo: 'boleta', ruta: 'boletas',
 });
 export const evidencias = crearAlmacen({

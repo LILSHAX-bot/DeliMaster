@@ -117,6 +117,7 @@ export function GastosDelTrabajo({ solicitudId }) {
       {/* Resumen: precio → comisión → ingreso neto → gastos → ganancia */}
       <View style={estilos.resumen}>
         <Fila etiqueta="Precio cobrado" valor={pesos(resumen.precio)} />
+        {resumen.reembolsado ? <Fila etiqueta="Devuelto al cliente" valor={`− ${pesos(resumen.reembolsado)}`} suave /> : null}
         <Fila etiqueta="Comisión DeliMaster" valor={`− ${pesos(resumen.comision)}`} suave />
         <Fila etiqueta="Gastos en materiales" valor={`− ${pesos(resumen.gastos)}`} suave />
         <View style={estilos.separador} />

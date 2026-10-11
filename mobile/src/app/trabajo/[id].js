@@ -20,6 +20,13 @@ import { useTema } from '../../context/tema';
 // "45.000" o "45000" → 45000
 const aPesos = (texto) => Number(String(texto).replace(/\D/g, ''));
 
+// De dónde sale lo que recibe el maestro: precio, devolución al cliente (si la hubo) y comisión
+const detalleNeto = (s) => [
+  pesos(s.precio_acordado),
+  s.monto_reembolsado ? `menos ${pesos(s.monto_reembolsado)} devueltos al cliente` : null,
+  `menos ${pesos(s.comision)} de comisión`,
+].filter(Boolean).join(' ');
+
 // Pro: detalle de un trabajo asignado. HU-05: aceptar o rechazar dentro del plazo, eligiendo la modalidad:
 // visita de diagnóstico + cotización, o precio cerrado. Con visita: confirmar la llegada con el código
 // del cliente y enviar la cotización.
@@ -41,6 +48,7 @@ export default function DetalleTrabajo() {
   const [manoObra, setManoObra] = useState('');
   const [materiales, setMateriales] = useState('');
   const [detalle, setDetalle] = useState('');
+  const [corrigiendo, setCorrigiendo] = useState(false);   // corrigiendo la cotización ya enviada
 
   // Acciones que devuelven la solicitud actualizada; los errores de validación van junto a cada campo
   async function ejecutar(nombre, fn) {
@@ -225,10 +233,19 @@ export default function DetalleTrabajo() {
         </View>
       ) : null}
 
-      {s.estado === 'en_diagnostico' ? (
+      {s.estado === 'en_diagnostico' || (s.estado === 'cotizada' && corrigiendo) ? (
         <View style={[estilos.tarjeta, { gap: espacio.xs }]}>
-          <Text style={estilos.titulo}>✔ Llegada confirmada: la visita ({pesos(s.tarifa_visita)}) ya es tuya</Text>
-          <Text style={estilos.texto}>Cuando termines el diagnóstico, envía la cotización. El cliente la acepta o rechaza en la app.</Text>
+          {corrigiendo ? (
+            <>
+              <Text style={estilos.titulo}>✏️ Corregir la cotización</Text>
+              <Text style={estilos.texto}>{s.cliente.nombre} verá la nueva y cuánto era antes. Puedes corregirla mientras no responda.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={estilos.titulo}>✔ Llegada confirmada: la visita ({pesos(s.tarifa_visita)}) ya es tuya</Text>
+              <Text style={estilos.texto}>Cuando termines el diagnóstico, envía la cotización. El cliente la acepta o rechaza en la app.</Text>
+            </>
+          )}
           <Campo etiqueta="Mano de obra (CLP)" value={manoObra} onChangeText={setManoObra} error={campos.mano_obra}
             placeholder="Ej.: 120000" keyboardType="number-pad" />
           <Campo etiqueta="Materiales (CLP, opcional)" value={materiales} onChangeText={setMateriales} error={campos.materiales}
@@ -240,20 +257,37 @@ export default function DetalleTrabajo() {
               cotizacion={{ mano_obra: aPesos(manoObra), materiales: aPesos(materiales), total: aPesos(manoObra) + aPesos(materiales) }}
               tarifaVisita={s.tarifa_visita} />
           ) : null}
-          <Boton titulo="Enviar cotización" cargando={accion === 'cotizar'}
+          <Boton titulo={corrigiendo ? 'Enviar cotización corregida' : 'Enviar cotización'} cargando={accion === 'cotizar'}
             deshabilitado={!(aPesos(manoObra) + aPesos(materiales)) || detalle.trim().length < 10 || Boolean(accion)}
-            onPress={() => ejecutar('cotizar', () => api.post(`/solicitudes/${id}/cotizacion`, {
-              mano_obra: aPesos(manoObra), materiales: aPesos(materiales), detalle: detalle.trim(),
-            }))} />
+            onPress={() => ejecutar('cotizar', async () => {
+              const r = await api.post(`/solicitudes/${id}/cotizacion`, {
+                mano_obra: aPesos(manoObra), materiales: aPesos(materiales), detalle: detalle.trim(),
+              });
+              setCorrigiendo(false);
+              return r;
+            })} />
+          {corrigiendo ? <Boton titulo="Cancelar" variante="secundario" onPress={() => setCorrigiendo(false)} /> : null}
           <Text style={estilos.suave}>El total incluye la visita: el cliente solo pagará la diferencia.</Text>
         </View>
       ) : null}
 
-      {s.estado === 'cotizada' && s.cotizacion ? (
+      {s.estado === 'cotizada' && s.cotizacion && !corrigiendo ? (
         <View style={[estilos.tarjeta, estilos.responder]}>
           <Text style={estilos.titulo}>Cotización enviada · esperando a {s.cliente.nombre}</Text>
+          {s.cotizacion.total_anterior ? (
+            <Text style={estilos.suave}>✏️ La corregiste (antes {pesos(s.cotizacion.total_anterior)}).</Text>
+          ) : null}
           <ResumenCotizacion cotizacion={s.cotizacion} tarifaVisita={s.tarifa_visita} />
           <Text style={estilos.suave}>Si la rechaza, la visita igual queda para ti.</Text>
+          {/* ¿Te equivocaste? Se puede corregir mientras el cliente no responda */}
+          <View style={{ marginTop: espacio.s }}>
+            <Boton titulo="✏️ Corregir cotización" variante="secundario" onPress={() => {
+              setManoObra(String(s.cotizacion.mano_obra));
+              setMateriales(s.cotizacion.materiales ? String(s.cotizacion.materiales) : '');
+              setDetalle(s.cotizacion.detalle ?? '');
+              setCorrigiendo(true);
+            }} />
+          </View>
         </View>
       ) : null}
 
@@ -305,11 +339,17 @@ export default function DetalleTrabajo() {
           <Text style={estilos.titulo}>
             {s.estado_pago === 'transferido' ? '✔ Trabajo cerrado: pago transferido' : '✔ Trabajo cerrado: pago liberado'}
           </Text>
+          {s.monto_reembolsado ? (
+            <Text style={estilos.texto}>
+              El equipo DeliMaster resolvió el reclamo en parte: devolvió {pesos(s.monto_reembolsado)} a {s.cliente.nombre} y
+              liberó el resto a tu favor.
+            </Text>
+          ) : null}
           {s.monto_neto ? (
             <Text style={estilos.texto}>
               {s.estado_pago === 'transferido'
-                ? `Te transferimos ${pesos(s.monto_neto)} el ${fechaCorta(s.transferido_en)} (${pesos(s.precio_acordado)} menos ${pesos(s.comision)} de comisión).`
-                : `Recibirás ${pesos(s.monto_neto)} por transferencia dentro de 48 horas hábiles (${pesos(s.precio_acordado)} menos ${pesos(s.comision)} de comisión).`}
+                ? `Te transferimos ${pesos(s.monto_neto)} el ${fechaCorta(s.transferido_en)} (${detalleNeto(s)}).`
+                : `Recibirás ${pesos(s.monto_neto)} por transferencia dentro de 48 horas hábiles (${detalleNeto(s)}).`}
             </Text>
           ) : null}
           {s.resena ? (

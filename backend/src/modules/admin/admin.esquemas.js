@@ -4,10 +4,15 @@ const uuid = z.uuid('Identificador no válido');
 
 // HU-16: resolución de una disputa
 export const esquemaResolverDisputa = z.object({
-  decision: z.enum(['liberar', 'reembolsar'], { error: 'La decisión debe ser liberar o reembolsar' }),
+  decision: z.enum(['liberar', 'reembolsar', 'parcial'], { error: 'La decisión debe ser liberar, reembolsar o parcial' }),
+  // Solo en la devolución parcial: cuánto se le devuelve al cliente (el resto se libera al maestro)
+  monto_reembolso: z.number({ error: 'Indica cuánto devolver al cliente' }).int('Monto en pesos, sin decimales')
+    .positive('Indica cuánto devolver al cliente').optional(),
   observacion: z.string().trim()
     .min(10, 'Explica en al menos 10 caracteres por qué se resuelve así')
     .max(500, 'La observación no puede superar 500 caracteres'),
+}).refine((r) => r.decision !== 'parcial' || r.monto_reembolso, {
+  path: ['monto_reembolso'], message: 'Indica cuánto devolver al cliente',
 });
 
 export const esquemaFiltroDisputas = z.object({

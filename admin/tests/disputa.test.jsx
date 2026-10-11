@@ -90,4 +90,43 @@ describe('Disputa: evidencia y resolución (HU-16)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Webpay no respondió; el dinero sigue retenido');
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeEnabled();
   });
+
+  test('devolver una parte: sugiere los gastos sin boleta, valida el monto y envía la decisión', async () => {
+    const conGastos = {
+      ...enDisputa,
+      gastos: [
+        { id: 'g1', monto: 12000, descripcion: 'Llave nueva', con_boleta: true, imagen_url: 'http://localhost:3000/api/boletas/b1/imagen?vence=1&firma=c' },
+        { id: 'g2', monto: 8000, descripcion: 'Teflón y sellos', con_boleta: false, imagen_url: null },
+      ],
+    };
+    let resuelta = false;
+    const llamadas = simularApi({
+      [`GET /admin/solicitudes/${ID}`]: () => ({ solicitud: resuelta
+        ? { ...conGastos, estado: 'cerrada', ledger: { ...conGastos.ledger, estado: 'liberado', monto_reembolsado: 8000 } }
+        : conGastos }),
+      [`POST /admin/disputas/${ID}/resolver`]: () => { resuelta = true; return { solicitud: conGastos }; },
+    });
+    abrir();
+    expect(await screen.findByText('Sin boleta')).toBeInTheDocument();
+    expect(screen.getByText('Con boleta · ver')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText(/Devolver una parte al cliente/));
+    await userEvent.type(screen.getByLabelText(/Fundamento/), 'El teflón y los sellos no tienen boleta');
+    const monto = screen.getByLabelText(/Monto a devolver al cliente/);
+    await userEvent.type(monto, '50000');
+    expect(screen.getByText(/para devolver todo, elige «Reembolsar»/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+
+    await userEvent.clear(monto);
+    await userEvent.click(screen.getByRole('button', { name: 'Usar los gastos sin boleta ($8.000)' }));
+    expect(monto).toHaveValue('8000');
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(screen.getByText(/Se devolverán \$8\.000 al cliente y \$42\.000 se liberarán al prestador/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sí, devolver esa parte' }));
+
+    expect(await screen.findByText('Devuelto al cliente (disputa)')).toBeInTheDocument();
+    expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({
+      decision: 'parcial', observacion: 'El teflón y los sellos no tienen boleta', monto_reembolso: 8000,
+    });
+  });
 });

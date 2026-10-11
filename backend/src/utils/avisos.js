@@ -50,8 +50,8 @@ const AVISOS = {
   },
   cotizada: {
     para: 'cliente',
-    asunto: () => 'Recibiste la cotización del maestro',
-    texto: (s) => `${s.prestador} te envió la cotización del trabajo:\n\n"${resumen(s)}"\n\n`
+    asunto: (s) => (s.anterior === 'cotizada' ? 'El maestro corrigió la cotización' : 'Recibiste la cotización del maestro'),
+    texto: (s) => `${s.prestador} ${s.anterior === 'cotizada' ? 'corrigió' : 'te envió'} la cotización del trabajo:\n\n"${resumen(s)}"\n\n`
       + 'Revísala en DeliMaster Lite para aceptarla o rechazarla.',
   },
   pagada: {

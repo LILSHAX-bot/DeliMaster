@@ -161,6 +161,45 @@ describe('Panel de administración (HU-13, HU-14, HU-16)', { skip: !hayBaseDeDat
     assert.equal(eventos[0].actor_id, admin.id);   // queda quién lo decidió
   });
 
+  test('devolución parcial: se devuelve una parte al cliente, el resto se libera al maestro y el trabajo se cierra', async () => {
+    const id = await enDisputa();
+    // Gastos del maestro: uno con boleta y otro sin ella (el equipo los ve en el detalle)
+    await pool.query(
+      `INSERT INTO gastos (solicitud_id, prestador_id, monto, descripcion, origen) VALUES ($1, $2, 6000, 'Cuerda', 'manual')`,
+      [id, prestador.id]);
+    const detalle = await comoAdmin(request(app).get(`/api/admin/solicitudes/${id}`));
+    assert.deepEqual(detalle.body.solicitud.gastos.map((g) => [g.descripcion, g.con_boleta]), [['Cuerda', false]]);
+
+    const resolver = (cuerpo) => comoAdmin(request(app).post(`/api/admin/disputas/${id}/resolver`))
+      .send({ decision: 'parcial', observacion: 'La cuerda no tiene boleta: se devuelve al cliente', ...cuerpo });
+    assert.equal((await resolver({})).status, 422);                                    // falta el monto
+    assert.match((await resolver({ monto_reembolso: 40000 })).body.error.campos.monto_reembolso, /elige «Reembolsar»/);
+
+    const res = await resolver({ monto_reembolso: 6000 });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.solicitud.estado, 'cerrada');
+    assert.equal(res.body.solicitud.monto_reembolsado, 6000);
+    assert.deepEqual(simulada.reembolsos, [{ token: `tok-${id.slice(0, 8)}`, monto: 6000 }]);
+
+    // El maestro recibe lo que queda, con la comisión calculada sobre eso
+    const { rows: [mov] } = await pool.query(
+      'SELECT estado, monto_bruto, monto_reembolsado, comision, monto_neto FROM ledger_movimientos WHERE solicitud_id = $1', [id]);
+    assert.deepEqual(mov, { estado: 'liberado', monto_bruto: 40000, monto_reembolsado: 6000, comision: 4080, monto_neto: 29920 });
+    const { rows: [pago] } = await pool.query('SELECT estado FROM pagos WHERE solicitud_id = $1', [id]);
+    assert.equal(pago.estado, 'autorizado');   // el pago sigue vigente: solo se devolvió una parte
+    const { rows: eventos } = await pool.query(
+      `SELECT le.estado_nuevo, le.monto, le.detalle FROM ledger_eventos le JOIN ledger_movimientos lm ON lm.id = le.movimiento_id
+        WHERE lm.solicitud_id = $1 ORDER BY le.id`, [id]);
+    assert.deepEqual(eventos.slice(-2), [
+      { estado_nuevo: 'reembolsado', monto: 6000, detalle: 'Devolución parcial al cliente' },
+      { estado_nuevo: 'liberado', monto: 29920, detalle: null },
+    ]);
+
+    // El resumen del equipo cuenta la devolución
+    const resumen = await comoAdmin(request(app).get('/api/admin/resumen'));
+    assert.equal(resumen.body.dinero.reembolsado, 6000);
+  });
+
   test('si Transbank rechaza el reembolso, la disputa sigue abierta y el dinero retenido', async () => {
     const id = await enDisputa();
     simulada.falla = true;

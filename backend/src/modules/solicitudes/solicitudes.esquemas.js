@@ -64,6 +64,8 @@ export const esquemaCotizacion = z.object({
 
 export const esquemaRespuestaCotizacion = z.object({
   aceptar: z.boolean({ error: 'Indica si aceptas o rechazas la cotización' }),
+  // La cotización que el cliente tiene en pantalla: si el maestro la corrigió entretanto, se le avisa
+  cotizacion_id: z.uuid('Cotización no válida').optional(),
 });
 
 export const esquemaCancelar = z.object({

@@ -121,7 +121,7 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
     // Suma de los pagos del trabajo (visita y saldo, o el total), sin los devueltos al cliente
     pool.query(
       `SELECT sum(monto_neto)::int AS monto_neto, sum(comision)::int AS comision, sum(monto_bruto)::int AS bruto,
-              count(*)::int AS pagos
+              sum(monto_reembolsado)::int AS reembolsado, count(*)::int AS pagos
          FROM ledger_movimientos WHERE solicitud_id = $1 AND estado <> 'reembolsado'`, [solicitudId]),
   ]);
   const precio = s.precio_acordado ?? 0;
@@ -138,6 +138,8 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
     resumen: {
       precio,
       comision: ledger[0]?.pagos ? pagado.comision + comisionPendiente : (precio ? calcularComision(precio) : 0),
+      // Parte devuelta al cliente en una disputa resuelta en parte
+      reembolsado: ledger[0]?.reembolsado ?? 0,
       ingreso_neto: neto,
       gastos: totalGastos,
       ganancia_neta: neto - totalGastos,

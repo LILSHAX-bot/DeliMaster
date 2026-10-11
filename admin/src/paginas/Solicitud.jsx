@@ -53,6 +53,9 @@ export default function Solicitud() {
                 : null}
               {s.ledger ? (
                 <>
+                  {s.ledger.monto_reembolsado ? (
+                    <div><dt>Devuelto al cliente (disputa)</dt><dd>{pesos(s.ledger.monto_reembolsado)}</dd></div>
+                  ) : null}
                   <div><dt>Comisión DeliMaster</dt><dd>{pesos(s.ledger.comision)}</dd></div>
                   <div><dt>Monto para el prestador</dt><dd>{pesos(s.ledger.monto_neto)}</dd></div>
                   <div className="destacado"><dt>Estado del dinero</dt><dd>{ESTADOS_PAGO[s.ledger.estado]}</dd></div>
@@ -72,7 +75,7 @@ export default function Solicitud() {
               {s.ledger.eventos.map((e, i) => (
                 <li key={i}>
                   {fechaHora(e.creado_en)} · {e.estado_anterior ? `${ESTADOS_PAGO[e.estado_anterior]} → ` : ''}
-                  {ESTADOS_PAGO[e.estado_nuevo]} ({pesos(e.monto)}){e.actor ? ` · ${e.actor}` : ''}
+                  {e.detalle ?? ESTADOS_PAGO[e.estado_nuevo]} ({pesos(e.monto)}){e.actor ? ` · ${e.actor}` : ''}
                 </li>
               ))}
             </ol>
@@ -109,6 +112,19 @@ export default function Solicitud() {
               </li>
             ))}
           </ol>
+          <h3>Gastos en materiales del prestador</h3>
+          {s.gastos?.length ? (
+            <ul className="gastos pequeno">
+              {s.gastos.map((g) => (
+                <li key={g.id}>
+                  <span>{g.descripcion ?? 'Sin descripción'} · <strong>{pesos(g.monto)}</strong></span>
+                  {g.con_boleta
+                    ? <a href={g.imagen_url} target="_blank" rel="noreferrer"><Insignia tono="ok">Con boleta · ver</Insignia></a>
+                    : <Insignia tono="alerta">Sin boleta</Insignia>}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="suave pequeno">El prestador no registró gastos en materiales.</p>}
           <h3>Fotos de evidencia</h3>
           {s.fotos?.length ? (
             <div className="fotos">
@@ -142,13 +158,20 @@ function Parte({ titulo, p, extra }) {
   );
 }
 
+const aPesos = (texto) => Number(String(texto).replace(/\D/g, ''));
+
 function Resolver({ solicitud, alResolver }) {
   const [decision, setDecision] = useState(null);
+  const [parte, setParte] = useState('');   // monto a devolver en la devolución parcial
   const [observacion, setObservacion] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const monto = solicitud.ledger?.monto_bruto ?? solicitud.precio_acordado;
+  // Sugerencia: los gastos en materiales sin boleta (no justificados ante el cliente)
+  const sinBoleta = (solicitud.gastos ?? []).filter((g) => !g.con_boleta).reduce((t, g) => t + g.monto, 0);
+  const devolver = aPesos(parte);
+  const parcialValido = devolver > 0 && devolver < monto;
 
   function elegir(d) {
     setDecision(d);
@@ -159,10 +182,12 @@ function Resolver({ solicitud, alResolver }) {
     setEnviando(true);
     setError(null);
     try {
-      await api.post(`/admin/disputas/${solicitud.id}/resolver`, { decision, observacion: observacion.trim() });
+      await api.post(`/admin/disputas/${solicitud.id}/resolver`, {
+        decision, observacion: observacion.trim(), ...(decision === 'parcial' ? { monto_reembolso: devolver } : {}),
+      });
       alResolver();
     } catch (e) {
-      setError(e.campos?.observacion ?? e.message);
+      setError(e.campos?.observacion ?? e.campos?.monto_reembolso ?? e.message);
       setConfirmar(false);
     } finally {
       setEnviando(false);
@@ -189,7 +214,33 @@ function Resolver({ solicitud, alResolver }) {
             <span className="bloque pequeno suave">Webpay devuelve el pago completo a la tarjeta del cliente y la solicitud se cancela.</span>
           </span>
         </label>
+        <label className={`opcion ${decision === 'parcial' ? 'elegida' : ''}`}>
+          <input type="radio" name="decision" checked={decision === 'parcial'} onChange={() => elegir('parcial')} />
+          <span>
+            <strong>Devolver una parte al cliente</strong>
+            <span className="bloque pequeno suave">
+              Por ejemplo, los materiales sin boleta. El resto se libera al prestador (con la comisión sobre lo que recibe) y el trabajo se cierra.
+            </span>
+          </span>
+        </label>
       </div>
+      {decision === 'parcial' ? (
+        <div className="parcial">
+          <label>
+            Monto a devolver al cliente (de {pesos(monto)})
+            <input inputMode="numeric" value={parte} onChange={(e) => { setParte(e.target.value); setConfirmar(false); }}
+              placeholder="Ej.: 15000" />
+          </label>
+          {sinBoleta ? (
+            <button type="button" className="boton secundario pequeno" onClick={() => setParte(String(Math.min(sinBoleta, monto - 1)))}>
+              Usar los gastos sin boleta ({pesos(sinBoleta)})
+            </button>
+          ) : null}
+          {parte && !parcialValido ? (
+            <p className="error-campo">Debe ser mayor que $0 y menor que {pesos(monto)} (para devolver todo, elige «Reembolsar»).</p>
+          ) : null}
+        </div>
+      ) : null}
       <label>
         Fundamento de la decisión (queda en el historial)
         <textarea rows={2} value={observacion} onChange={(e) => setObservacion(e.target.value)}
@@ -197,19 +248,23 @@ function Resolver({ solicitud, alResolver }) {
       </label>
       <Aviso mensaje={error} />
       {!confirmar ? (
-        <button className="boton" disabled={!decision || observacion.trim().length < 10} onClick={() => setConfirmar(true)}>
+        <button className="boton" disabled={!decision || observacion.trim().length < 10 || (decision === 'parcial' && !parcialValido)}
+          onClick={() => setConfirmar(true)}>
           Continuar
         </button>
       ) : (
         <div className="confirmar">
           <p>
             <strong>¿Confirmas?</strong>{' '}
-            {decision === 'liberar' ? 'Se liberará el pago al prestador.' : `Se reembolsarán ${pesos(monto)} al cliente.`}{' '}
+            {decision === 'liberar' ? 'Se liberará el pago al prestador.'
+              : decision === 'parcial'
+                ? `Se devolverán ${pesos(devolver)} al cliente y ${pesos(monto - devolver)} se liberarán al prestador.`
+                : `Se reembolsarán ${pesos(monto)} al cliente.`}{' '}
             Esta acción no se puede deshacer.
           </p>
           <div className="acciones">
-            <button className={`boton ${decision === 'reembolsar' ? 'peligro' : ''}`} disabled={enviando} onClick={enviar}>
-              {enviando ? 'Procesando…' : decision === 'liberar' ? 'Sí, liberar el pago' : 'Sí, reembolsar'}
+            <button className={`boton ${decision === 'liberar' ? '' : 'peligro'}`} disabled={enviando} onClick={enviar}>
+              {enviando ? 'Procesando…' : { liberar: 'Sí, liberar el pago', reembolsar: 'Sí, reembolsar', parcial: 'Sí, devolver esa parte' }[decision]}
             </button>
             <button className="boton secundario" onClick={() => setConfirmar(false)}>Volver</button>
           </div>

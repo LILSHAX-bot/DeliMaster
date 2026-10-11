@@ -184,7 +184,7 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
     // Con la visita pagada y el saldo pendiente, el panel del maestro estima sobre el total (no solo la visita)
     const gastos = (await como(prestador)(request(app).get(`/api/solicitudes/${solicitudId}/gastos`))).body.resumen;
     assert.deepEqual(gastos, {
-      precio: 120_000, comision: 3_000 + Math.round(95_000 * 0.12), ingreso_neto: 120_000 - 3_000 - Math.round(95_000 * 0.12),
+      precio: 120_000, comision: 3_000 + Math.round(95_000 * 0.12), reembolsado: 0, ingreso_neto: 120_000 - 3_000 - Math.round(95_000 * 0.12),
       gastos: 0, ganancia_neta: 120_000 - 3_000 - Math.round(95_000 * 0.12), ingreso_confirmado: false,
     });
 
@@ -200,6 +200,35 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
     const comision = movs.reduce((t, m) => t + m.comision, 0);
     assert.equal(comision, Math.round(120_000 * 0.12));            // 12 % del total del trabajo
     assert.equal((await ver(prestador)).monto_neto, 120_000 - comision);
+  });
+
+  test('el maestro corrige la cotización antes de que el cliente responda; el cliente no acepta una que no vio', async () => {
+    await hastaDiagnostico();
+    const primera = await post(prestador, '/cotizacion', { mano_obra: 100_000, detalle: 'Poda completa y retiro de ramas' });
+    const vista = primera.body.solicitud.cotizacion;
+    assert.equal(vista.total_anterior, null);
+
+    const corregida = await post(prestador, '/cotizacion', { mano_obra: 80_000, materiales: 10_000, detalle: 'Poda completa (sin retiro de ramas)' });
+    assert.equal(corregida.status, 201, JSON.stringify(corregida.body));
+    assert.equal(corregida.body.solicitud.estado, 'cotizada');
+    assert.equal(corregida.body.solicitud.cotizacion.total, 90_000);
+    assert.equal(corregida.body.solicitud.cotizacion.total_anterior, 100_000);
+    const { rows: versiones } = await pool.query('SELECT total, estado FROM cotizaciones WHERE solicitud_id = $1 ORDER BY creado_en', [solicitudId]);
+    assert.deepEqual(versiones, [{ total: 100_000, estado: 'reemplazada' }, { total: 90_000, estado: 'pendiente' }]);
+
+    // El cliente tenía en pantalla la primera: se le avisa del cambio y no se acepta a ciegas
+    const aCiegas = await post(cliente, '/cotizacion/respuesta', { aceptar: true, cotizacion_id: vista.id });
+    assert.equal(aCiegas.status, 409);
+    assert.equal(aCiegas.body.error.codigo, 'COTIZACION_CAMBIO');
+    assert.match(aCiegas.body.error.mensaje, /ahora es de \$90\.000/);
+
+    const acepta = await post(cliente, '/cotizacion/respuesta', { aceptar: true, cotizacion_id: corregida.body.solicitud.cotizacion.id });
+    assert.equal(acepta.body.solicitud.estado, 'confirmada');
+    assert.equal(acepta.body.solicitud.precio_acordado, 90_000);
+    // Ya aceptada, no se puede corregir
+    const tarde = await post(prestador, '/cotizacion', { mano_obra: 150_000, detalle: 'Ahora cobro más por el trabajo' });
+    assert.equal(tarde.status, 409);
+    assert.match(tarde.body.error.mensaje, /ya aceptó la cotización/);
   });
 
   test('si el cliente rechaza la cotización, termina y el prestador conserva la visita', async () => {

@@ -3,7 +3,7 @@ import { pool, enTransaccion } from '../../db/pool.js';
 import { AppError } from '../../utils/AppError.js';
 import { obtener as obtenerSolicitud } from '../solicitudes/solicitudes.servicio.js';
 import { DIAS_AVISO_RENOVACION } from '../verificaciones/verificaciones.servicio.js';
-import { evidencias as almacenEvidencias } from '../gastos/almacen.js';
+import { evidencias as almacenEvidencias, boletas as almacenBoletas } from '../gastos/almacen.js';
 
 // Un usuario con esta cantidad de mensajes bloqueados queda marcado para revisión
 export const UMBRAL_MODERACION = 3;
@@ -52,7 +52,7 @@ export async function resumen() {
 
   const { rows: dinero } = await pool.query(
     `SELECT estado, sum(monto_bruto)::int AS bruto, sum(comision)::int AS comision, sum(monto_neto)::int AS neto,
-            count(*)::int AS cantidad
+            sum(monto_reembolsado)::int AS reembolsado_parcial, count(*)::int AS cantidad
        FROM ledger_movimientos GROUP BY estado`);
   const porEstado = Object.fromEntries(dinero.map((r) => [r.estado, r]));
   const neto = (e) => porEstado[e]?.neto ?? 0;
@@ -87,7 +87,9 @@ export async function resumen() {
       retenido: neto('retenido') + (porEstado.retenido?.comision ?? 0),
       por_transferir: neto('liberado'),
       transferido: neto('transferido'),
-      reembolsado: porEstado.reembolsado?.bruto ?? 0,
+      // Reembolsos completos más las devoluciones parciales de disputas resueltas en parte
+      reembolsado: (porEstado.reembolsado?.bruto ?? 0)
+        + dinero.filter((r) => r.estado !== 'reembolsado').reduce((t, r) => t + (r.reembolsado_parcial ?? 0), 0),
       comisiones: (porEstado.liberado?.comision ?? 0) + (porEstado.transferido?.comision ?? 0),
     },
     cerrados_por_mes: meses,
@@ -153,7 +155,7 @@ const visitaDe = (pagos, ledger) => {
 // (incluidos los mensajes bloqueados), pago, ledger, fotos e historial.
 export async function detalleSolicitud(admin, id, urlApi) {
   const solicitud = await obtenerSolicitud(admin, id);
-  const [partes, mensajes, pagos, ledger, fotos] = await Promise.all([
+  const [partes, mensajes, pagos, ledger, fotos, gastos] = await Promise.all([
     pool.query(
       `SELECT json_build_object('id', cu.id, 'nombre', cu.nombre, 'email', cu.email, 'telefono', cu.telefono, 'activo', cu.activo) AS cliente,
               CASE WHEN pu.id IS NULL THEN NULL ELSE
@@ -174,15 +176,18 @@ export async function detalleSolicitud(admin, id, urlApi) {
          FROM pagos WHERE solicitud_id = $1 AND estado IN ('autorizado', 'anulado')
         ORDER BY concepto, creado_en DESC`, [id]),
     pool.query(
-      `SELECT lm.id, lm.concepto, lm.estado, lm.monto_bruto, lm.comision, lm.monto_neto, lm.comprobante,
+      `SELECT lm.id, lm.concepto, lm.estado, lm.monto_bruto, lm.comision, lm.monto_neto, lm.monto_reembolsado, lm.comprobante,
               lm.liberado_en, lm.transferido_en,
               COALESCE((SELECT json_agg(json_build_object('estado_anterior', le.estado_anterior, 'estado_nuevo', le.estado_nuevo,
-                                                          'monto', le.monto, 'creado_en', le.creado_en, 'actor', u.nombre)
+                                                          'monto', le.monto, 'creado_en', le.creado_en, 'actor', u.nombre,
+                                                          'detalle', le.detalle)
                                         ORDER BY le.creado_en, le.id)
                           FROM ledger_eventos le LEFT JOIN usuarios u ON u.id = le.actor_id
                          WHERE le.movimiento_id = lm.id), '[]') AS eventos
          FROM ledger_movimientos lm WHERE lm.solicitud_id = $1`, [id]),
     pool.query('SELECT id, rol, descripcion, creado_en FROM evidencias WHERE solicitud_id = $1 ORDER BY creado_en, id', [id]),
+    // Gastos en materiales del maestro: el equipo ve cuáles tienen boleta (los sin boleta se pueden devolver)
+    pool.query('SELECT id, monto, descripcion, boleta_id, creado_en FROM gastos WHERE solicitud_id = $1 ORDER BY creado_en', [id]),
   ]);
   return {
     ...solicitud,
@@ -194,6 +199,9 @@ export async function detalleSolicitud(admin, id, urlApi) {
     visita: visitaDe(pagos.rows, ledger.rows),
     // Fotos de evidencia del cliente y del prestador, con enlace firmado que vence en una hora
     fotos: fotos.rows.map((f) => ({ ...f, url: almacenEvidencias.urlFirmada(urlApi, f.id) })),
+    gastos: gastos.rows.map(({ boleta_id: boletaId, ...g }) => ({
+      ...g, con_boleta: Boolean(boletaId), imagen_url: boletaId ? almacenBoletas.urlFirmada(urlApi, boletaId) : null,
+    })),
   };
 }
 
