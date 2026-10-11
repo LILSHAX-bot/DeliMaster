@@ -10,6 +10,7 @@ describe('Horario de atención', () => {
     expect(textoHorario({ dias: [1, 2, 3, 4, 5, 6, 7], desde: '10:00', hasta: '20:00' })).toBe('Todos los días · 10:00 a 20:00');
     expect(textoHorario({ dias: [6], desde: '09:00', hasta: '13:00' })).toBe('Solo sábado · 09:00 a 13:00');
     expect(textoHorario({ dias: [6, 7], desde: '09:00', hasta: '13:00' })).toBe('Sáb y dom · 09:00 a 13:00');
+    expect(textoHorario({ dias: [1, 2, 3, 4, 5, 6, 7], desde: '08:00', hasta: '24:00' })).toBe('Todos los días · 08:00 a medianoche');
     expect(textoHorario(null)).toBeNull();
   });
 
@@ -17,6 +18,8 @@ describe('Horario de atención', () => {
     expect(diaDeLaSemana(new Date(2026, 9, 12))).toBe(1);   // lunes 12 de octubre de 2026
     expect(diaDeLaSemana(new Date(2026, 9, 18))).toBe(7);   // domingo
     expect(horasDeLaJornada({ desde: '09:00', hasta: '11:00' })).toEqual([{ h: 9, m: 0 }, { h: 9, m: 30 }, { h: 10, m: 0 }, { h: 10, m: 30 }]);
+    // Hasta medianoche: la última visita posible es a las 23:30
+    expect(horasDeLaJornada({ desde: '22:00', hasta: '24:00' })).toEqual([{ h: 22, m: 0 }, { h: 22, m: 30 }, { h: 23, m: 0 }, { h: 23, m: 30 }]);
   });
 
   test('la visita solo se puede agendar en los días y horas en que atiende el maestro', async () => {

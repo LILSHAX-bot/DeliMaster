@@ -76,6 +76,9 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
     prestador = await registrar('prestador', 'Luis Electricista');
     intruso = await registrar('prestador', 'Otro Prestador');
     await como(prestador)(request(app).put('/api/prestadores/yo')).send({ categorias: ['poda-altura'], comunas_atendidas: ['Chillán'] });
+    // Para que las pruebas no dependan de la hora en que se ejecutan, este maestro atiende las 24 horas
+    // (en la app el horario se elige desde las 08:00)
+    await pool.query("UPDATE prestadores SET hora_inicio = '00:00', hora_fin = '24:00' WHERE usuario_id = $1", [prestador.id]);
     solicitudId = randomUUID();
     await como(cliente)(request(app).post('/api/solicitudes')).send({ id: solicitudId, descripcion: 'Necesito podar un árbol alto en Chillán' });
     await como(cliente)(request(app).post(`/api/solicitudes/${solicitudId}/asignar`)).send({ prestador_id: prestador.id });
@@ -97,6 +100,29 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
     assert.equal(ok.body.solicitud.estado, 'visita_por_pagar');
     assert.equal(ok.body.solicitud.modalidad, 'visita');
     assert.equal(ok.body.solicitud.tarifa_visita, 25_000);
+  });
+
+  test('la visita se agenda dentro de los días y horas de atención del maestro (hora de Chile)', async () => {
+    // Pasado mañana, a las 03:00 y a las 10:00 de Chile
+    const pasadoManana = (horas) => pool.query(
+      `SELECT (date_trunc('day', now() AT TIME ZONE 'America/Santiago') + interval '2 days' + make_interval(hours => $1))
+                AT TIME ZONE 'America/Santiago' AS t`, [horas]).then((r) => r.rows[0].t.toISOString());
+    const horario = (sql) => pool.query(`UPDATE prestadores SET ${sql} WHERE usuario_id = $1`, [prestador.id]);
+    await horario("hora_inicio = '08:00', hora_fin = '12:00'");
+
+    const madrugada = await aceptarConVisita({ visita_programada_en: await pasadoManana(3) });
+    assert.equal(madrugada.status, 422);
+    assert.match(madrugada.body.error.campos.visita_programada_en, /dentro de tu horario de atención/);
+    assert.equal((await aceptarConVisita({ visita_programada_en: await pasadoManana(12) })).status, 422);   // ya terminó
+
+    // Ese día no atiende
+    await horario(`dias_atencion = (SELECT array_agg(d)::smallint[] FROM generate_series(1, 7) d
+                     WHERE d <> EXTRACT(ISODOW FROM now() AT TIME ZONE 'America/Santiago' + interval '2 days'))`);
+    assert.equal((await aceptarConVisita({ visita_programada_en: await pasadoManana(10) })).status, 422);
+
+    await horario("dias_atencion = '{1,2,3,4,5,6,7}'");
+    const ok = await aceptarConVisita({ visita_programada_en: await pasadoManana(10) });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
   });
 
   test('pagar la visita la deja retenida y entrega un código que solo ve el cliente', async () => {

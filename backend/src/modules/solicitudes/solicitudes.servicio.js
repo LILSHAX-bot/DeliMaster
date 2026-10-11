@@ -326,6 +326,15 @@ export async function responder(usuario, id, { aceptar, modalidad = 'precio_cerr
       if (minutos > REGLAS_VISITA.maxDiasProgramacion * 24 * 60) {
         throw errorDeCampo(`La visita se puede agendar con hasta ${REGLAS_VISITA.maxDiasProgramacion} días de anticipación`, 'visita_programada_en');
       }
+      // Dentro de los días y horas de atención que el maestro eligió (en hora de Chile)
+      const { rows: [enHorario] } = await db.query(
+        `SELECT EXTRACT(ISODOW FROM l.t)::smallint = ANY (p.dias_atencion)
+                AND l.t::time >= p.hora_inicio AND l.t::time < p.hora_fin AS ok
+           FROM prestadores p, (SELECT $2::timestamptz AT TIME ZONE 'America/Santiago' AS t) l
+          WHERE p.usuario_id = $1`, [usuario.id, cuando]);
+      if (!enHorario?.ok) {
+        throw errorDeCampo('La visita debe quedar dentro de tu horario de atención (puedes cambiarlo en tu ficha)', 'visita_programada_en');
+      }
       await db.query(
         `UPDATE solicitudes SET estado = 'visita_por_pagar', modalidad = 'visita', tarifa_visita = $2,
                                 visita_programada_en = $3, confirmada_en = now()

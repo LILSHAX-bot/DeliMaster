@@ -5,9 +5,9 @@ import { diaDeLaSemana, horasDeLaJornada } from '../lib/horario';
 import { colores, crearEstilos, espacio } from '../theme';
 
 // Elegir día y hora de la visita con botones (sin selector nativo: funciona igual en las APK ya
-// instaladas, en iPhone por la web y en el navegador). Días: hoy y los próximos 13; horas: 8:00 a 20:00,
+// instaladas, en iPhone por la web y en el navegador). Días: hoy y los próximos 13; horas: 8:00 a 23:30,
 // o solo los días y horas de atención del maestro si se indica su horario.
-const HORAS = Array.from({ length: 25 }, (_, i) => ({ h: 8 + Math.floor(i / 2), m: (i % 2) * 30 }));
+const HORAS = Array.from({ length: 32 }, (_, i) => ({ h: 8 + Math.floor(i / 2), m: (i % 2) * 30 }));
 const DIAS = 14;
 
 export function construirFecha(dia, { h, m }) {

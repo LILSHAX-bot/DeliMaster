@@ -8,11 +8,16 @@ export const DIAS_SEMANA = [
   { valor: 6, corto: 'Sáb', nombre: 'sábado' },
   { valor: 7, corto: 'Dom', nombre: 'domingo' },
 ];
-export const HORARIO_INICIAL = { dias: [1, 2, 3, 4, 5], desde: '09:00', hasta: '18:00' };
+// DeliMaster apunta también a urgencias de noche y fines de semana: por defecto, todos los días de
+// 08:00 a medianoche, y cada maestro lo ajusta dentro de ese rango
+export const HORARIO_INICIAL = { dias: [1, 2, 3, 4, 5, 6, 7], desde: '08:00', hasta: '24:00' };
 
-// Horas para elegir el inicio y el término de la jornada: de 06:00 a 23:00, cada 30 minutos
-export const HORAS_JORNADA = Array.from({ length: 35 }, (_, i) =>
-  `${String(6 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+// Horas para elegir el inicio y el término de la jornada: de 08:00 a 24:00 (medianoche), cada 30 minutos
+export const HORAS_JORNADA = Array.from({ length: 33 }, (_, i) =>
+  `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+
+// Cómo se muestra una hora: las 24:00 son la medianoche
+export const nombreHora = (hhmm) => (hhmm === '24:00' ? 'medianoche' : hhmm);
 
 const dia = (n) => DIAS_SEMANA[n - 1];
 const mayuscula = (t) => t[0].toUpperCase() + t.slice(1);
@@ -30,7 +35,7 @@ export function textoHorario(h) {
     const cortos = dias.map((d) => dia(d).corto.toLowerCase());
     texto = mayuscula(`${cortos.slice(0, -1).join(', ')} y ${cortos.at(-1)}`);
   }
-  return `${texto} · ${h.desde} a ${h.hasta}`;
+  return `${texto} · ${h.desde} a ${nombreHora(h.hasta)}`;
 }
 
 // Día de la semana de una fecha en el formato del horario (1 = lunes … 7 = domingo)

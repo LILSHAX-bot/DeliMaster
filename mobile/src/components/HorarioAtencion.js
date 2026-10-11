@@ -4,8 +4,8 @@ import { Chip } from './Chip';
 import { DIAS_SEMANA, HORAS_JORNADA, textoHorario } from '../lib/horario';
 import { colores, crearEstilos, espacio } from '../theme';
 
-// El maestro elige los días y el horario en que trabaja (al registrarse y en su ficha).
-// Así ordena su agenda y el cliente sabe cuándo lo puede atender.
+// El maestro elige los días y el horario en que trabaja (al registrarse y en su ficha), entre las
+// 08:00 y la medianoche. Así ordena su agenda y el cliente sabe cuándo lo puede atender.
 export function HorarioAtencion({ valor, onCambio, error }) {
   const alternarDia = (d) => {
     const dias = valor.dias.includes(d) ? valor.dias.filter((x) => x !== d) : [...valor.dias, d].sort((a, b) => a - b);
@@ -53,7 +53,9 @@ function FilaHoras({ horas, elegida, onElegir }) {
   return (
     <ScrollView ref={fila} horizontal showsHorizontalScrollIndicator={false} style={estilos.horas}
       contentContainerStyle={estilos.horasContenido} onContentSizeChange={ubicar}>
-      {horas.map((h) => <Chip key={h} texto={h} activo={h === elegida} onPress={() => onElegir(h)} />)}
+      {horas.map((h) => (
+        <Chip key={h} texto={h === '24:00' ? 'Medianoche' : h} activo={h === elegida} onPress={() => onElegir(h)} />
+      ))}
     </ScrollView>
   );
 }

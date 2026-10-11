@@ -4,6 +4,7 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { pool, enTransaccion } from '../../db/pool.js';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
+import { HORARIO_POR_DEFECTO } from '../prestadores/horario.js';
 import { registrarEventoSeguridad, ocultarCorreo } from '../../utils/seguridad.js';
 import { enviarCorreo } from '../../utils/correo.js';
 
@@ -46,10 +47,11 @@ export async function registrar({ rol, nombre, email, password, telefono, comuna
       );
       // Un prestador tiene además su ficha profesional (se completa después en su perfil).
       if (rol === 'prestador') {
+        // Días y horario de atención: los que eligió o, si no, todos los días de 08:00 a medianoche
+        const h = { ...HORARIO_POR_DEFECTO, ...horario };
         await db.query(
-          `INSERT INTO prestadores (usuario_id, dias_atencion, hora_inicio, hora_fin)
-           VALUES ($1, COALESCE($2::smallint[], '{1,2,3,4,5}'), COALESCE($3::time, '09:00'), COALESCE($4::time, '18:00'))`,
-          [rows[0].id, horario?.dias ?? null, horario?.desde ?? null, horario?.hasta ?? null]);
+          `INSERT INTO prestadores (usuario_id, dias_atencion, hora_inicio, hora_fin) VALUES ($1, $2, $3, $4)`,
+          [rows[0].id, h.dias, h.desde, h.hasta]);
       }
       return rows[0];
     });

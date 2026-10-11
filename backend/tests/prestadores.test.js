@@ -164,11 +164,11 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
     assert.deepEqual((await request(app).get('/api/prestadores?categoria=poda-altura')).body.prestadores[0].horario, esperado);
   });
 
-  test('sin elegir horario queda de lunes a viernes de 9 a 18; se cambia en la ficha y se valida', async () => {
+  test('sin elegir horario queda todos los días de 08:00 a medianoche; se cambia en la ficha y se valida', async () => {
     const { token } = await crearPrestador('Ana Horario', { categorias: ['poda-altura'] });
     const yo = (req) => req.set('Authorization', `Bearer ${token}`);
     const ficha = async () => (await yo(request(app).get('/api/prestadores/yo'))).body.ficha;
-    assert.deepEqual((await ficha()).horario, { dias: [1, 2, 3, 4, 5], desde: '09:00', hasta: '18:00' });
+    assert.deepEqual((await ficha()).horario, { dias: [1, 2, 3, 4, 5, 6, 7], desde: '08:00', hasta: '24:00' });
 
     const cambio = await yo(request(app).put('/api/prestadores/yo')).send({ horario: { dias: [1, 2, 3, 4, 5, 6], desde: '10:00', hasta: '20:00' } });
     assert.equal(cambio.status, 200);
@@ -179,10 +179,16 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
       { dias: [], desde: '09:00', hasta: '18:00' },
       { dias: [8], desde: '09:00', hasta: '18:00' },
       { dias: [1], desde: '25:00', hasta: '26:00' },
+      { dias: [1], desde: '07:00', hasta: '12:00' },   // el horario parte a las 08:00
+      { dias: [1], desde: '20:00', hasta: '24:30' },   // y termina a más tardar a medianoche
     ]) {
       const res = await yo(request(app).put('/api/prestadores/yo')).send({ horario });
       assert.equal(res.status, 422, JSON.stringify(horario));
     }
     assert.deepEqual((await ficha()).horario.desde, '10:00');   // no cambió
+
+    // Hasta la medianoche, por ejemplo para atender urgencias de noche y los fines de semana
+    await yo(request(app).put('/api/prestadores/yo')).send({ horario: { dias: [5, 6, 7], desde: '18:00', hasta: '24:00' } });
+    assert.deepEqual((await ficha()).horario, { dias: [5, 6, 7], desde: '18:00', hasta: '24:00' });
   });
 });
