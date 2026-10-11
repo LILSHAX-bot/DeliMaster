@@ -120,11 +120,16 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
          FROM gastos WHERE solicitud_id = $1 AND prestador_id = $2 ORDER BY creado_en`, [solicitudId, usuario.id]),
     // Suma de los pagos del trabajo (visita y saldo, o el total), sin los devueltos al cliente
     pool.query(
-      `SELECT sum(monto_neto)::int AS monto_neto, sum(comision)::int AS comision, count(*)::int AS pagos
+      `SELECT sum(monto_neto)::int AS monto_neto, sum(comision)::int AS comision, sum(monto_bruto)::int AS bruto,
+              count(*)::int AS pagos
          FROM ledger_movimientos WHERE solicitud_id = $1 AND estado <> 'reembolsado'`, [solicitudId]),
   ]);
   const precio = s.precio_acordado ?? 0;
-  const neto = ingresoNeto(precio, ledger[0]?.monto_neto);
+  const pagado = ledger[0]?.pagos ? ledger[0] : { monto_neto: 0, comision: 0, bruto: 0 };
+  // Con visita pagada y el saldo aún pendiente, lo que falta se estima con la comisión de siempre
+  const pendiente = s.estado === 'confirmada' ? Math.max(0, precio - pagado.bruto) : 0;
+  const comisionPendiente = pendiente ? calcularComision(pendiente) : 0;
+  const neto = ledger[0]?.pagos ? pagado.monto_neto + pendiente - comisionPendiente : ingresoNeto(precio, null);
   const totalGastos = gastos.reduce((t, g) => t + g.monto, 0);
   return {
     gastos: gastos.map((g) => ({
@@ -132,11 +137,11 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
     })),
     resumen: {
       precio,
-      comision: ledger[0]?.comision ?? (precio ? calcularComision(precio) : 0),
+      comision: ledger[0]?.pagos ? pagado.comision + comisionPendiente : (precio ? calcularComision(precio) : 0),
       ingreso_neto: neto,
       gastos: totalGastos,
       ganancia_neta: neto - totalGastos,
-      ingreso_confirmado: ledger[0]?.pagos > 0,   // false = aún es una estimación (no hay pago)
+      ingreso_confirmado: ledger[0]?.pagos > 0 && !pendiente,   // false = aún es una estimación (falta un pago)
     },
   };
 }

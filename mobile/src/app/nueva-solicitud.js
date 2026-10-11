@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { api } from '../lib/api';
@@ -7,6 +7,8 @@ import { useSesion } from '../context/sesion';
 import { useCola } from '../context/cola';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
+import { BotonesFoto } from '../components/BotonesFoto';
+import { elegirFoto } from '../lib/fotos';
 import { SeleccionMultiple } from '../components/SeleccionMultiple';
 import { SelectorComuna } from '../components/SelectorComuna';
 import { colores, crearEstilos, espacio, radio } from '../theme';
@@ -14,12 +16,14 @@ import { useTema } from '../context/tema';
 
 const EJEMPLOS = [
   'Se me quemó un enchufe y saltó el automático',
-  'Necesito podar un árbol alto en Coihueco',
+  'Necesito podar un árbol alto en Chillán',
 ];
+const MAX_FOTOS = 4;
 
 // HU-08: el cliente describe su necesidad con sus palabras; la app muestra lo que entendió
-// para confirmarlo o corregirlo antes de publicar la solicitud.
-// Si viene desde el perfil de un prestador (?prestador=id), al publicar se le asigna directamente.
+// para confirmarlo o corregirlo antes de publicar la solicitud. Puede agregar fotos (cámara o galería)
+// para que el maestro cotice con más exactitud.
+// Si viene desde el perfil de un maestro (?prestador=id), al publicar se le asigna directamente.
 export default function NuevaSolicitud() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { usuario } = useSesion();
@@ -35,6 +39,7 @@ export default function NuevaSolicitud() {
   const [error, setError] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [sinConexion, setSinConexion] = useState(false);
+  const [fotos, setFotos] = useState([]);              // { base64, uri }: se suben al publicar
   const { encolar } = useCola();
   // El UUID se genera una sola vez: si el envío falla y se reintenta, el servidor no duplica (HU-12)
   const [idSolicitud] = useState(() => Crypto.randomUUID());
@@ -78,6 +83,32 @@ export default function NuevaSolicitud() {
     }
   }
 
+  async function agregarFoto(desdeCamara) {
+    setError(null);
+    try {
+      const foto = await elegirFoto(desdeCamara);
+      if (foto) setFotos((f) => [...f, foto].slice(0, MAX_FOTOS));
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  // Las fotos se suben a cada solicitud creada. Si alguna falla, la solicitud igual queda publicada
+  // y el cliente puede volver a agregarla desde el detalle.
+  async function subirFotos(solicitudes) {
+    let fallidas = 0;
+    for (const s of solicitudes) {
+      for (const f of fotos) {
+        try {
+          await api.post(`/solicitudes/${s.id}/fotos`, { imagen_base64: f.base64, descripcion: 'Foto de la solicitud' });
+        } catch {
+          fallidas++;
+        }
+      }
+    }
+    return fallidas;
+  }
+
   async function publicar() {
     setError(null);
     if (!elegidas.length) return setError('Elige qué servicio necesitas.');
@@ -91,11 +122,12 @@ export default function NuevaSolicitud() {
         comuna,
         creado_en_dispositivo: new Date().toISOString(),
       });
+      const fallidas = fotos.length ? await subirFotos(r.solicitudes) : 0;
       if (prestador) {
         await api.post(`/solicitudes/${r.solicitudes[0].id}/asignar`, { prestador_id: prestador.id });
       }
-      if (r.solicitudes.length === 1) router.replace(`/solicitud/${r.solicitudes[0].id}`);
-      else router.replace('/solicitudes');
+      if (r.solicitudes.length === 1) router.replace(`/solicitud/${r.solicitudes[0].id}${fallidas ? '?fotos=fallidas' : ''}`);
+      else router.dismissTo('/');
     } catch (e) {
       if (e.codigo === 'SIN_CONEXION') {
         await guardarSinConexion({ categorias: elegidas, comuna });
@@ -119,7 +151,7 @@ export default function NuevaSolicitud() {
     };
     if (!datos.categorias?.length) delete datos.categorias;
     await encolar(datos);
-    router.replace('/solicitudes?guardada=1');
+    router.dismissTo('/?guardada=1');
   }
 
   const alternar = (seleccion) => {
@@ -157,14 +189,41 @@ export default function NuevaSolicitud() {
           </View>
         ) : null}
 
+        {/* Fotos opcionales: el árbol, la falla o el lugar */}
+        <View style={estilos.fotos}>
+          <Text style={estilos.fotosTitulo}>📷 Fotos <Text style={estilos.opcional}>(opcional)</Text></Text>
+          <Text style={estilos.fotosAyuda}>Una foto del árbol, la falla o el lugar ayuda al maestro a cotizar con más exactitud.</Text>
+          {fotos.length ? (
+            <View style={estilos.grilla}>
+              {fotos.map((f, i) => (
+                <View key={f.uri ?? i}>
+                  <Image source={{ uri: f.uri }} style={estilos.miniatura} accessibilityLabel={`Foto ${i + 1}`} />
+                  <Pressable onPress={() => setFotos((todas) => todas.filter((_, j) => j !== i))} style={estilos.quitar}
+                    accessibilityRole="button" accessibilityLabel={`Quitar foto ${i + 1}`} hitSlop={6}>
+                    <Text style={estilos.quitarTexto}>✕</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {fotos.length < MAX_FOTOS ? <BotonesFoto onElegir={agregarFoto} /> : (
+            <Text style={estilos.fotosAyuda}>Puedes agregar hasta {MAX_FOTOS} fotos aquí; después podrás sumar más en la solicitud o por el chat.</Text>
+          )}
+        </View>
+
         <Aviso mensaje={error} />
 
         {sinConexion && paso === 'escribir' ? (
           <View style={estilos.sinSenal}>
             <Text style={estilos.sinSenalTitulo}>📶 Estás sin conexión</Text>
             <Text style={estilos.sinSenalTexto}>
-              Guarda tu solicitud y la enviaremos sola apenas vuelva la señal. Luego podrás elegir al prestador.
+              Guarda tu solicitud y la enviaremos sola apenas vuelva la señal. Luego podrás elegir al maestro.
             </Text>
+            {fotos.length ? (
+              <Text style={[estilos.sinSenalTexto, { fontWeight: '700' }]}>
+                Las fotos no se guardan sin conexión: podrás agregarlas en la solicitud cuando se envíe.
+              </Text>
+            ) : null}
             <View style={{ marginTop: espacio.m }}>
               <Boton titulo="Guardar y enviar cuando haya señal" onPress={() => guardarSinConexion()} />
             </View>
@@ -223,5 +282,19 @@ const estilos = crearEstilos((colores) => ({
   sinSenalTitulo: { fontSize: 16, fontWeight: '700', color: colores.avisoTexto },
   sinSenalTexto: { fontSize: 14, color: colores.avisoTexto, marginTop: espacio.xs },
   contratando: { backgroundColor: colores.primarioSuave, borderRadius: radio.s, padding: espacio.m, marginBottom: espacio.m },
+  fotos: {
+    backgroundColor: colores.superficie, borderRadius: radio.m, borderWidth: 1, borderColor: colores.bordeTarjeta,
+    padding: espacio.m, marginBottom: espacio.m, boxShadow: colores.sombra,
+  },
+  fotosTitulo: { fontSize: 16, fontWeight: '700', color: colores.texto },
+  opcional: { fontSize: 13, fontWeight: '500', color: colores.textoSuave },
+  fotosAyuda: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.xs, lineHeight: 18 },
+  grilla: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s },
+  miniatura: { width: 76, height: 76, borderRadius: radio.s, backgroundColor: colores.fondo },
+  quitar: {
+    position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 999, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: colores.texto,
+  },
+  quitarTexto: { color: colores.superficie, fontSize: 12, fontWeight: '800' },
   contratandoTexto: { color: colores.primarioOscuro, fontSize: 15 },
 }));

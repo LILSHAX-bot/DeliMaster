@@ -9,7 +9,7 @@ import {
 describe('Navegación según la sesión', () => {
   test('sin sesión cualquier ruta privada lleva al inicio de sesión', async () => {
     simularApi({});
-    const app = await abrirApp({ ruta: '/solicitudes', pantallas: { login: Login } });
+    const app = await abrirApp({ ruta: '/maestros', pantallas: { login: Login } });
     expect(await screen.findByText('DeliMaster Lite')).toBeOnTheScreen();
     expect(screen.getByText('Maestros y trabajos de campo verificados en Chillán')).toBeOnTheScreen();
     expect(app.ruta()).toBe('/login');
@@ -43,7 +43,7 @@ describe('Navegación según la sesión', () => {
       'GET /auth/yo': { usuario: { ...cliente, terminos_pendientes: true } },
       'POST /auth/terminos': { usuario: cliente },
     });
-    const app = await abrirApp({ ruta: '/solicitudes', pantallas: { 'aceptar-terminos': AceptarTerminos } });
+    const app = await abrirApp({ ruta: '/maestros', pantallas: { 'aceptar-terminos': AceptarTerminos } });
     expect(await screen.findByText('Hola, Valentina')).toBeOnTheScreen();
     expect(app.ruta()).toBe('/aceptar-terminos');
 

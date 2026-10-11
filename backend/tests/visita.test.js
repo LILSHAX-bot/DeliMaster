@@ -155,6 +155,13 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
     assert.equal(acepta.body.solicitud.precio_acordado, 120_000);
     assert.equal(acepta.body.solicitud.monto_por_pagar, 95_000);   // total − visita
 
+    // Con la visita pagada y el saldo pendiente, el panel del maestro estima sobre el total (no solo la visita)
+    const gastos = (await como(prestador)(request(app).get(`/api/solicitudes/${solicitudId}/gastos`))).body.resumen;
+    assert.deepEqual(gastos, {
+      precio: 120_000, comision: 3_000 + Math.round(95_000 * 0.12), ingreso_neto: 120_000 - 3_000 - Math.round(95_000 * 0.12),
+      gastos: 0, ganancia_neta: 120_000 - 3_000 - Math.round(95_000 * 0.12), ingreso_confirmado: false,
+    });
+
     const saldo = await pagar();
     assert.deepEqual([saldo.concepto, saldo.monto], ['saldo', 95_000]);
     assert.equal((await ver()).estado, 'pagada');

@@ -11,6 +11,7 @@ import { EstadoSolicitud } from '../../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
+import { MaterialesDelTrabajo } from '../../components/MaterialesDelTrabajo';
 import { Campo } from '../../components/Campo';
 import { ResumenCotizacion } from '../../components/ResumenCotizacion';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
@@ -23,17 +24,24 @@ const RESULTADOS = {
 };
 
 const NOMBRE_EVENTO = {
-  creada: 'Solicitud publicada', asignada: 'Prestador elegido', confirmada: 'Prestador aceptó',
-  visita_por_pagar: 'Prestador aceptó con visita', visita_pagada: 'Visita pagada', en_diagnostico: 'El prestador llegó',
+  creada: 'Solicitud publicada', asignada: 'Maestro elegido', confirmada: 'Maestro aceptó',
+  visita_por_pagar: 'Maestro aceptó con visita', visita_pagada: 'Visita pagada', en_diagnostico: 'El maestro llegó',
   cotizada: 'Cotización recibida',
-  cancelada: 'Solicitud cancelada', pagada: 'Pago realizado', finalizada: 'Prestador terminó el trabajo', cerrada: 'Cierre oficial · pago liberado',
+  cancelada: 'Solicitud cancelada', pagada: 'Pago realizado', finalizada: 'Maestro terminó el trabajo', cerrada: 'Cierre oficial · pago liberado',
   en_disputa: 'Problema reportado',
 };
+
+// El mismo estado puede venir de pasos distintos: se nombra según de dónde viene
+function nombreEvento(e) {
+  if (e.estado_anterior === 'cotizada' && ['confirmada', 'pagada'].includes(e.estado_nuevo)) return 'Aceptaste la cotización';
+  if (e.estado_anterior === 'asignada' && e.estado_nuevo === 'creada') return 'Volvió a estar disponible';   // el detalle dice por qué
+  return NOMBRE_EVENTO[e.estado_nuevo] ?? e.estado_nuevo;
+}
 
 // Detalle de una solicitud del cliente: lo que se puede hacer depende del estado
 export default function DetalleSolicitud() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
-  const { id, pago: resultadoPagoUrl } = useLocalSearchParams();
+  const { id, pago: resultadoPagoUrl, fotos: fotosUrl } = useLocalSearchParams();
   const [resultadoPago, setResultadoPago] = useState(resultadoPagoUrl ?? null);
   const [s, setS] = useState(null);
   const [error, setError] = useState(null);
@@ -124,6 +132,9 @@ export default function DetalleSolicitud() {
       </View>
 
       <Aviso mensaje={error} />
+      {fotosUrl === 'fallidas' ? (
+        <Aviso mensaje="Tu solicitud se publicó, pero no pudimos subir alguna foto. Puedes agregarla de nuevo en «Fotos»." />
+      ) : null}
 
       {/* creada: elegir prestador */}
       {s.estado === 'creada' ? (
@@ -144,13 +155,13 @@ export default function DetalleSolicitud() {
           )) : (
             <View style={estilos.tarjeta}>
               <Text style={estilos.texto}>
-                {todasLasComunas ? 'No hay prestadores disponibles para este servicio por ahora.'
-                  : `No hay prestadores disponibles en ${s.comuna}.`}
+                {todasLasComunas ? 'No hay maestros disponibles para este servicio por ahora.'
+                  : `No hay maestros disponibles en ${s.comuna}.`}
               </Text>
             </View>
           )}
           {!todasLasComunas ? (
-            <Text style={estilos.enlace} onPress={() => setTodasLasComunas(true)}>Ver prestadores de otras comunas</Text>
+            <Text style={estilos.enlace} onPress={() => setTodasLasComunas(true)}>Ver maestros de otras comunas</Text>
           ) : null}
         </View>
       ) : null}
@@ -252,7 +263,7 @@ export default function DetalleSolicitud() {
           <Boton titulo={`Pagar ${pesos(s.monto_por_pagar)} con Webpay`} cargando={accion === 'pagar'} deshabilitado={Boolean(accion)}
             onPress={pagar} />
           <Text style={estilos.suave}>
-            🔒 Tu pago queda retenido por DeliMaster y solo se libera al prestador cuando confirmes que el trabajo terminó.
+            🔒 Tu pago queda retenido por DeliMaster y solo se libera al maestro cuando confirmes que el trabajo terminó.
           </Text>
         </View>
       ) : null}
@@ -272,7 +283,7 @@ export default function DetalleSolicitud() {
       {s.estado === 'finalizada' ? (
         <View style={[estilos.tarjeta, estilos.esperando, { gap: espacio.s }]}>
           <Text style={estilos.nombre}>{s.prestador.nombre.split(' ')[0]} marcó el trabajo como terminado</Text>
-          <Text style={estilos.texto}>¿Quedó bien? Al confirmar, se libera el pago de {pesos(s.precio_acordado)} al prestador.</Text>
+          <Text style={estilos.texto}>¿Quedó bien? Al confirmar, se libera el pago de {pesos(s.precio_acordado)} al maestro.</Text>
           {!reportando ? (
             <>
               <Boton titulo="Sí, quedó bien: cerrar y liberar el pago" cargando={accion === 'cerrar'} deshabilitado={Boolean(accion)}
@@ -356,13 +367,19 @@ export default function DetalleSolicitud() {
         </View>
       ) : null}
 
-      {/* HU-16: fotos de evidencia (desde el pago); sirven si hay que reportar un problema */}
-      {['pagada', 'finalizada', 'en_disputa', 'cerrada'].includes(s.estado) ? (
-        <FotosEvidencia solicitudId={s.id} titulo="Fotos"
-          ayuda="Si algo quedó mal, sube una foto: ayuda al equipo a resolver tu reclamo." />
+      {/* HU-09: gastos en materiales del maestro, con o sin boleta (los sin boleta se pueden apelar) */}
+      {s.prestador && ['confirmada', 'pagada', 'finalizada', 'en_disputa', 'cerrada'].includes(s.estado) ? (
+        <MaterialesDelTrabajo solicitudId={s.id} maestro={primerNombre} onApelada={setS} />
       ) : null}
 
-      {/* HU-04: chat con el prestador asignado */}
+      {/* Fotos de la solicitud: para que el maestro cotice con exactitud y, después del pago, como
+          evidencia si hay que reportar un problema (HU-16) */}
+      <FotosEvidencia solicitudId={s.id} titulo="Fotos"
+        ayuda={['pagada', 'finalizada', 'en_disputa'].includes(s.estado)
+          ? 'Si algo quedó mal, sube una foto: ayuda al equipo a resolver tu reclamo.'
+          : 'Muestra lo que necesitas (el árbol, la falla, el lugar) para que el maestro cotice con más exactitud.'} />
+
+      {/* HU-04: chat con el maestro asignado */}
       {s.prestador ? (
         <View style={{ marginBottom: espacio.m }}>
           <Boton titulo={`💬 Chat con ${s.prestador.nombre.split(' ')[0]}`} variante="secundario"
@@ -397,9 +414,7 @@ export default function DetalleSolicitud() {
       <View style={estilos.tarjeta}>
         {s.eventos.map((e, i) => (
           <View key={i} style={estilos.evento}>
-            <Text style={estilos.texto}>{NOMBRE_EVENTO[e.estado_nuevo] ?? e.estado_nuevo}
-              {e.estado_anterior === 'asignada' && e.estado_nuevo === 'creada' ? ' (sin respuesta del prestador)' : ''}
-            </Text>
+            <Text style={estilos.texto}>{nombreEvento(e)}</Text>
             <Text style={estilos.suave}>{fechaCorta(e.creado_en)}{e.detalle ? ` · ${e.detalle}` : ''}</Text>
           </View>
         ))}

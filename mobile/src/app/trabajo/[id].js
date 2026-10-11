@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
@@ -12,6 +12,7 @@ import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { GastosDelTrabajo } from '../../components/GastosDelTrabajo';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
 import { SelectorHorario } from '../../components/SelectorHorario';
+import { textoHorario } from '../../lib/horario';
 import { ResumenCotizacion } from '../../components/ResumenCotizacion';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
 import { useTema } from '../../context/tema';
@@ -34,6 +35,7 @@ export default function DetalleTrabajo() {
   const [modalidad, setModalidad] = useState('visita');
   const [tarifa, setTarifa] = useState('');
   const [horario, setHorario] = useState(null);
+  const [jornada, setJornada] = useState(null);      // días y horas de atención del maestro (su ficha)
   const [campos, setCampos] = useState({});
   const [codigo, setCodigo] = useState('');
   const [manoObra, setManoObra] = useState('');
@@ -68,6 +70,12 @@ export default function DetalleTrabajo() {
       setConfirmarFin(false);
     }
   }
+
+  // Para agendar la visita dentro de su horario de atención (si no se puede leer, se ofrecen todas las horas)
+  useEffect(() => {
+    if (s?.estado !== 'asignada' || jornada) return;
+    api.get('/prestadores/yo').then((r) => setJornada(r.ficha.horario ?? null)).catch(() => {});
+  }, [s?.estado, jornada]);
 
   const cargar = useCallback(async () => {
     try {
@@ -168,7 +176,8 @@ export default function DetalleTrabajo() {
                   ? `En ${s.comuna}: entre ${pesos(s.rango_visita.min)} y ${pesos(s.rango_visita.max)}. Se descuenta del total si el cliente contrata.`
                   : 'Se descuenta del total si el cliente contrata el trabajo.'}
               />
-              <SelectorHorario valor={horario} onCambio={setHorario} />
+              <SelectorHorario valor={horario} onCambio={setHorario} horario={jornada} />
+              {jornada ? <Text style={estilos.suave}>Según tu horario: {textoHorario(jornada)}. Lo cambias en tu ficha.</Text> : null}
               {campos.visita_programada_en ? <Text style={estilos.errorCampo}>{campos.visita_programada_en}</Text> : null}
               {horario ? <Text style={estilos.suave}>Visita: {diaYHora(horario)}</Text> : null}
             </View>
@@ -321,11 +330,12 @@ export default function DetalleTrabajo() {
         </View>
       ) : null}
 
-      {/* HU-16: fotos del trabajo terminado, como respaldo si el cliente reclama */}
-      {['pagada', 'finalizada', 'en_disputa', 'cerrada'].includes(s.estado) ? (
-        <FotosEvidencia solicitudId={s.id} titulo="Fotos del trabajo"
-          ayuda="Sube fotos del trabajo terminado: son tu respaldo si el cliente reporta un problema." />
-      ) : null}
+      {/* Fotos de la solicitud: las del cliente para cotizar y, después del pago, las del trabajo terminado
+          como respaldo si el cliente reclama (HU-16) */}
+      <FotosEvidencia solicitudId={s.id} titulo="Fotos"
+        ayuda={['pagada', 'finalizada', 'en_disputa'].includes(s.estado)
+          ? 'Sube fotos del trabajo terminado: son tu respaldo si el cliente reporta un problema.'
+          : 'Aquí ves las fotos que envió el cliente. También puedes subir las del diagnóstico.'} />
 
       {/* HU-09: panel contable del trabajo (desde que el prestador aceptó) */}
       {['confirmada', 'pagada', 'finalizada', 'cerrada', 'en_disputa'].includes(s.estado) ? (

@@ -1,4 +1,5 @@
 import { screen, userEvent } from 'expo-router/testing-library';
+import * as ImagePicker from 'expo-image-picker';
 import * as almacenCola from '../src/lib/almacenCola';
 import NuevaSolicitud from '../src/app/nueva-solicitud';
 import { abrirApp, simularApi, SIN_CONEXION, sesionGuardada, cliente } from './ayudas';
@@ -68,8 +69,8 @@ describe('Pedir un servicio', () => {
     expect(await screen.findByText('📶 Estás sin conexión')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Guardar y enviar cuando haya señal' }));
 
-    expect(await screen.findByText('Pantalla solicitudes')).toBeOnTheScreen();
-    expect(app.ruta()).toBe('/solicitudes?guardada=1');
+    expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
+    expect(app.ruta()).toBe('/?guardada=1');
     const [item] = almacenCola.__todos();
     expect(item).toMatchObject({ usuario_id: 'c1', estado: 'pendiente', datos: { id: UUID, descripcion: TEXTO, comuna: 'Chillán' } });
     expect(item.datos).not.toHaveProperty('categorias');   // el servidor identificará el servicio al recibirla
@@ -85,7 +86,59 @@ describe('Pedir un servicio', () => {
     const user = await escribir();
     await user.press(await screen.findByRole('button', { name: 'Publicar solicitud' }));
 
-    expect(await screen.findByText('Pantalla solicitudes')).toBeOnTheScreen();
+    expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
     expect(almacenCola.__todos()[0].datos).toMatchObject({ categorias: ['electricidad'], comuna: 'Chillán' });
+  });
+
+  test('se pueden agregar fotos (cámara o galería) y se suben al publicar', async () => {
+    const rutas = {
+      ...base,
+      'POST /solicitudes/interpretar': { categorias: [{ slug: 'poda-altura' }], no_disponibles: [], comuna: null },
+      'POST /solicitudes': (cuerpo) => {
+        // Las fotos se suben a la solicitud recién creada (su id lo genera el celular)
+        rutas[`POST /solicitudes/${cuerpo.id}/fotos`] = { fotos: [], puede_subir: true, maximo_por_persona: 12 };
+        return { solicitudes: [{ id: cuerpo.id, estado: 'creada' }] };
+      },
+    };
+    const llamadas = simularApi(rutas);
+    ImagePicker.launchImageLibraryAsync
+      .mockResolvedValueOnce({ canceled: false, assets: [{ base64: 'FOTO-ARBOL', uri: 'file://arbol.jpg' }] })
+      .mockResolvedValueOnce({ canceled: false, assets: [{ base64: 'FOTO-TECHO', uri: 'file://techo.jpg' }] })
+      .mockResolvedValueOnce({ canceled: false, assets: [{ base64: 'FOTO-RAMAS', uri: 'file://ramas.jpg' }] });
+    const app = await abrirApp({ ruta: '/nueva-solicitud', pantallas: { 'nueva-solicitud': NuevaSolicitud } });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Describe lo que necesitas'), 'Necesito podar un árbol alto');
+    for (let i = 0; i < 3; i++) await user.press(screen.getByRole('button', { name: '🖼️ Galería' }));
+    expect(await screen.findByLabelText('Foto 3')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Quitar foto 2' }));
+    expect(screen.queryByLabelText('Foto 3')).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Continuar' }));
+    await user.press(await screen.findByRole('button', { name: 'Publicar solicitud' }));
+    expect(await screen.findByText('Pantalla solicitud/[id]')).toBeOnTheScreen();
+    const id = llamadas.find((l) => l.ruta === '/solicitudes').cuerpo.id;
+    const fotos = llamadas.filter((l) => l.ruta === `/solicitudes/${id}/fotos`);
+    expect(fotos.map((f) => f.cuerpo.imagen_base64)).toEqual(['FOTO-ARBOL', 'FOTO-RAMAS']);
+    expect(app.ruta()).toBe(`/solicitud/${id}`);
+  });
+
+  test('si una foto no se puede subir, la solicitud igual se publica y lo avisa', async () => {
+    const llamadas = simularApi({
+      ...base,
+      'POST /solicitudes/interpretar': { categorias: [{ slug: 'poda-altura' }], no_disponibles: [], comuna: null },
+      'POST /solicitudes': (cuerpo) => ({ solicitudes: [{ id: cuerpo.id, estado: 'creada' }] }),
+    });
+    ImagePicker.requestCameraPermissionsAsync.mockResolvedValue({ granted: true });
+    ImagePicker.launchCameraAsync.mockResolvedValue({ canceled: false, assets: [{ base64: 'FOTO', uri: 'file://f.jpg' }] });
+    const app = await abrirApp({ ruta: '/nueva-solicitud', pantallas: { 'nueva-solicitud': NuevaSolicitud } });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Describe lo que necesitas'), 'Necesito podar un árbol alto');
+    await user.press(screen.getByRole('button', { name: '📷 Cámara' }));
+    await screen.findByLabelText('Foto 1');
+    await user.press(screen.getByRole('button', { name: 'Continuar' }));
+    await user.press(await screen.findByRole('button', { name: 'Publicar solicitud' }));
+    expect(await screen.findByText('Pantalla solicitud/[id]')).toBeOnTheScreen();
+    const id = llamadas.find((l) => l.ruta === '/solicitudes').cuerpo.id;
+    expect(app.ruta()).toBe(`/solicitud/${id}?fotos=fallidas`);
   });
 });

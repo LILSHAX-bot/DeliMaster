@@ -73,12 +73,12 @@ function Navegacion() {
           <Stack.Screen name="datos-pago" options={{ title: 'Datos para recibir pagos' }} />
         </Stack.Protected>
 
-        {/* DeliMaster Lite (cliente): catálogo (HU-01) y perfil del prestador (HU-02) */}
+        {/* DeliMaster Lite (cliente): inicio con sus solicitudes, maestros disponibles (HU-01) y su perfil (HU-02) */}
         <Stack.Protected guard={habilitado && !ES_PRO}>
           <Stack.Screen name="index" options={{ title: 'DeliMaster' }} />
-          <Stack.Screen name="prestador/[id]" options={{ title: 'Perfil del prestador' }} />
+          <Stack.Screen name="maestros" options={{ title: 'Maestros disponibles' }} />
+          <Stack.Screen name="prestador/[id]" options={{ title: 'Perfil del maestro' }} />
           <Stack.Screen name="nueva-solicitud" options={{ title: 'Pedir un servicio' }} />
-          <Stack.Screen name="solicitudes" options={{ title: 'Mis solicitudes' }} />
           <Stack.Screen name="solicitud/[id]" options={{ title: 'Mi solicitud' }} />
         </Stack.Protected>
 

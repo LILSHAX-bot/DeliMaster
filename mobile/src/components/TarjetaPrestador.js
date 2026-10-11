@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { crearEstilos, espacio, radio } from '../theme';
+import { textoHorario } from '../lib/horario';
 import { Avatar } from './Avatar';
 import { Estrellas } from './Estrellas';
 
@@ -36,6 +37,7 @@ export function TarjetaPrestador({ prestador, onPress }) {
           <Text style={estilos.descripcion} numberOfLines={2}>{prestador.descripcion}</Text>
         ) : null}
         <Text style={estilos.comunas} numberOfLines={1}>📍 {prestador.comunas_atendidas.join(', ')}</Text>
+        {prestador.horario ? <Text style={estilos.comunas} numberOfLines={1}>🕒 {textoHorario(prestador.horario)}</Text> : null}
       </View>
     </Pressable>
   );

@@ -5,7 +5,7 @@ import { colores, crearEstilos } from '../theme';
 // Los textos cambian según quién mira (cliente o prestador).
 // fondo y color son nombres de la paleta (theme.js), así sirven en modo claro y oscuro
 const ESTADOS = {
-  creada: { cliente: 'Elige un prestador', prestador: 'Disponible', fondo: 'infoFondo', color: 'infoTexto' },
+  creada: { cliente: 'Elige un maestro', prestador: 'Disponible', fondo: 'infoFondo', color: 'infoTexto' },
   asignada: { cliente: 'Esperando respuesta', prestador: 'Responde ahora', fondo: 'avisoInsignia', color: 'avisoTexto' },
   // Modalidad "visita + cotización"
   visita_por_pagar: { cliente: 'Paga la visita', prestador: 'Esperando pago de visita', fondo: 'avisoInsignia', color: 'avisoTexto' },

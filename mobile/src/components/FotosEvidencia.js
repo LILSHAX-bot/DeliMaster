@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, Text, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-native';
 import { api } from '../lib/api';
+import { elegirFoto } from '../lib/fotos';
 import { fechaCorta } from '../lib/formato';
 import { Aviso } from './Aviso';
-import { Boton } from './Boton';
+import { BotonesFoto } from './BotonesFoto';
 import { colores, crearEstilos, espacio, radio } from '../theme';
 
-// Fotos de evidencia de un trabajo (ambas apps): el prestador muestra el trabajo terminado y el
-// cliente el problema que reporta. El equipo las revisa si hay una disputa (HU-16).
+// Fotos de una solicitud (ambas apps): el cliente muestra lo que necesita para que el maestro cotice con
+// más exactitud, y después sirven de evidencia del trabajo terminado o del problema que se reporta.
+// Incluye las que se envían por el chat. El equipo las revisa si hay una disputa (HU-16).
+const AUTOR = { cliente: 'Cliente', prestador: 'Maestro' };
 export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
@@ -27,18 +29,11 @@ export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
 
   async function agregar(desdeCamara) {
     setError(null);
-    const opciones = { mediaTypes: ['images'], quality: 0.6, base64: true };
-    if (desdeCamara && Platform.OS !== 'web') {
-      const permiso = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permiso.granted) return setError('Necesitamos permiso para usar la cámara.');
-    }
-    const r = desdeCamara && Platform.OS !== 'web'
-      ? await ImagePicker.launchCameraAsync(opciones)
-      : await ImagePicker.launchImageLibraryAsync(opciones);
-    if (r.canceled || !r.assets?.[0]?.base64) return;
-    setSubiendo(true);
     try {
-      setDatos(await api.post(`/solicitudes/${solicitudId}/fotos`, { imagen_base64: r.assets[0].base64 }));
+      const foto = await elegirFoto(desdeCamara);
+      if (!foto) return;
+      setSubiendo(true);
+      setDatos(await api.post(`/solicitudes/${solicitudId}/fotos`, { imagen_base64: foto.base64 }));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -61,9 +56,9 @@ export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
         <View style={estilos.grilla}>
           {datos.fotos.map((f) => (
             <Pressable key={f.id} onPress={() => setAmpliada(f)} accessibilityRole="imagebutton"
-              accessibilityLabel={`Foto de ${f.propia ? 'ti' : f.rol}`}>
+              accessibilityLabel={`Foto de ${f.propia ? 'ti' : AUTOR[f.rol].toLowerCase()}`}>
               <Image source={{ uri: f.url }} style={estilos.miniatura} />
-              <Text style={estilos.autor}>{f.propia ? 'Tú' : f.rol === 'cliente' ? 'Cliente' : 'Prestador'}</Text>
+              <Text style={estilos.autor}>{f.propia ? 'Tú' : AUTOR[f.rol]}</Text>
             </Pressable>
           ))}
         </View>
@@ -72,11 +67,8 @@ export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
       {subiendo ? (
         <View style={estilos.fila}><ActivityIndicator color={colores.primario} /><Text style={estilos.suave}>Subiendo foto…</Text></View>
       ) : puedeAgregar ? (
-        <View style={{ gap: espacio.s, marginTop: espacio.s }}>
-          <Boton titulo={Platform.OS === 'web' ? 'Subir una foto' : 'Tomar una foto'} variante="secundario" onPress={() => agregar(true)} />
-          {Platform.OS !== 'web' ? <Boton titulo="Elegir de la galería" variante="secundario" onPress={() => agregar(false)} /> : null}
-          <Text style={estilos.suave}>Puedes subir hasta {datos.maximo_por_persona} fotos. Quedan como respaldo y no se pueden borrar.</Text>
-        </View>
+        <BotonesFoto onElegir={agregar}
+          nota={`Puedes subir hasta ${datos.maximo_por_persona} fotos. Quedan como respaldo y no se pueden borrar.`} />
       ) : datos.puede_subir ? (
         <Text style={estilos.suave}>Ya subiste las {datos.maximo_por_persona} fotos permitidas.</Text>
       ) : null}
@@ -87,7 +79,7 @@ export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
             <>
               <Image source={{ uri: ampliada.url }} style={estilos.ampliada} resizeMode="contain" />
               <Text style={estilos.pieModal}>
-                {ampliada.propia ? 'Tu foto' : `Foto del ${ampliada.rol}`} · {fechaCorta(ampliada.creado_en)}
+                {ampliada.propia ? 'Tu foto' : `Foto del ${AUTOR[ampliada.rol].toLowerCase()}`} · {fechaCorta(ampliada.creado_en)}
                 {ampliada.descripcion ? ` · ${ampliada.descripcion}` : ''}
               </Text>
               <Text style={estilos.pieModal}>Toca para cerrar</Text>

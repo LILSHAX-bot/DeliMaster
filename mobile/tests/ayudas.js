@@ -49,7 +49,7 @@ export const tokenGuardado = () => SecureStore.__datos.get(CLAVE_TOKEN) ?? null;
 // Todas las rutas de src/app. Las que no se prueban se reemplazan por una pantalla que solo dice su nombre.
 const RUTAS = [
   'login', 'registro', 'recuperar', 'aceptar-terminos', 'panel', 'ficha', 'verificaciones', 'recibidas',
-  'trabajo/[id]', 'finanzas', 'datos-pago', 'index', 'prestador/[id]', 'nueva-solicitud', 'solicitudes',
+  'trabajo/[id]', 'finanzas', 'datos-pago', 'index', 'maestros', 'prestador/[id]', 'nueva-solicitud',
   'solicitud/[id]', 'chat/[id]', 'cuenta', 'terminos', 'privacidad',
 ];
 const falsa = (ruta) => function PantallaFalsa() { return <Text>Pantalla {ruta}</Text>; };

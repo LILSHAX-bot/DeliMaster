@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Chip } from './Chip';
+import { diaDeLaSemana, horasDeLaJornada } from '../lib/horario';
 import { colores, crearEstilos, espacio } from '../theme';
 
 // Elegir día y hora de la visita con botones (sin selector nativo: funciona igual en las APK ya
-// instaladas, en iPhone por la web y en el navegador). Días: hoy y los próximos 13; horas: 8:00 a 20:00.
+// instaladas, en iPhone por la web y en el navegador). Días: hoy y los próximos 13; horas: 8:00 a 20:00,
+// o solo los días y horas de atención del maestro si se indica su horario.
 const HORAS = Array.from({ length: 25 }, (_, i) => ({ h: 8 + Math.floor(i / 2), m: (i % 2) * 30 }));
 const DIAS = 14;
 
@@ -14,7 +16,7 @@ export function construirFecha(dia, { h, m }) {
   return f;
 }
 
-export function SelectorHorario({ valor, onCambio, ahora = new Date() }) {
+export function SelectorHorario({ valor, onCambio, horario = null, ahora = new Date() }) {
   const dias = useMemo(() => Array.from({ length: DIAS }, (_, i) => {
     const d = new Date(ahora);
     d.setHours(0, 0, 0, 0);
@@ -27,7 +29,9 @@ export function SelectorHorario({ valor, onCambio, ahora = new Date() }) {
   const elegido = valor ? new Date(valor) : null;
   const diaElegido = elegido ? dias.find((d) => d.fecha.toDateString() === elegido.toDateString()) ?? null : null;
   // Solo horarios con al menos 30 minutos de anticipación
-  const horasDelDia = (dia) => HORAS.filter((x) => construirFecha(dia.fecha, x).getTime() - ahora.getTime() >= 30 * 60_000);
+  const horas = horario ? horasDeLaJornada(horario) : HORAS;
+  const horasDelDia = (dia) => (horario && !horario.dias.includes(diaDeLaSemana(dia.fecha)) ? []
+    : horas.filter((x) => construirFecha(dia.fecha, x).getTime() - ahora.getTime() >= 30 * 60_000));
 
   return (
     <View>

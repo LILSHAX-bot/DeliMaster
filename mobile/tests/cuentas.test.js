@@ -54,7 +54,7 @@ describe('Registro (términos obligatorios)', () => {
     expect(screen.getByText('Debe tener letras y números')).toBeOnTheScreen();
   });
 
-  test('DeliMaster Pro registra prestadores', async () => {
+  test('DeliMaster Pro registra maestros con sus días y horario de trabajo', async () => {
     usarVariante('pro');
     const llamadas = simularApi({ 'POST /auth/registro': { token: 't', usuario: prestador } });
     await abrirApp({ ruta: '/registro', pantallas: { registro: Registro } });
@@ -62,11 +62,29 @@ describe('Registro (términos obligatorios)', () => {
     await user.type(screen.getByLabelText('Nombre completo o de tu empresa'), 'María González');
     await user.type(screen.getByLabelText('Correo'), 'maria@demo.cl');
     await user.type(screen.getByLabelText('Contraseña'), 'clave1234');
+
+    // Por defecto, lunes a viernes de 9 a 18; agrega el sábado y cambia el horario
+    expect(screen.getByText('🕒 Lunes a viernes · 09:00 a 18:00')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Sáb' }));
+    await user.press(screen.getByRole('button', { name: '08:00' }));
+    await user.press(screen.getAllByRole('button', { name: '17:00' }).at(-1));   // fila "Hasta"
+    expect(screen.getByText('🕒 Lunes a sábado · 08:00 a 17:00')).toBeOnTheScreen();
+
     await user.press(screen.getByRole('checkbox'));
     await user.press(screen.getByRole('button', { name: 'Crear cuenta' }));
-
     expect(await screen.findByText('Pantalla panel')).toBeOnTheScreen();
-    expect(llamadas[0].cuerpo.rol).toBe('prestador');
+    expect(llamadas[0].cuerpo).toMatchObject({ rol: 'prestador', horario: { dias: [1, 2, 3, 4, 5, 6], desde: '08:00', hasta: '17:00' } });
+  });
+
+  test('sin días elegidos no se puede crear la cuenta de maestro', async () => {
+    usarVariante('pro');
+    simularApi({});
+    await abrirApp({ ruta: '/registro', pantallas: { registro: Registro } });
+    const user = userEvent.setup();
+    for (const dia of ['Lun', 'Mar', 'Mié', 'Jue', 'Vie']) await user.press(screen.getByRole('button', { name: dia }));
+    await user.press(screen.getByRole('checkbox'));
+    expect(screen.getByText('Elige al menos un día.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeDisabled();
   });
 });
 

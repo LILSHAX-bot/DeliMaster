@@ -7,11 +7,12 @@ import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
 import { Avatar } from '../../components/Avatar';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
+import { textoHorario } from '../../lib/horario';
 import { useTema } from '../../context/tema';
 
 const fecha = (iso) => new Date(iso).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
 
-// HU-02: perfil del prestador (sin teléfono ni correo: el contacto ocurre dentro de la app)
+// HU-02: perfil del maestro (sin teléfono ni correo: el contacto ocurre dentro de la app)
 export default function PerfilPrestador() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { id } = useLocalSearchParams();
@@ -58,6 +59,13 @@ export default function PerfilPrestador() {
         <Text style={estilos.texto}>{p.comunas_atendidas.join(', ') || 'Sin comunas indicadas'}</Text>
       </Seccion>
 
+      {p.horario ? (
+        <Seccion titulo="Horario de atención">
+          <Text style={estilos.texto}>🕒 {textoHorario(p.horario)}</Text>
+          <Text style={estilos.textoSuave}>Las visitas se agendan dentro de este horario.</Text>
+        </Seccion>
+      ) : null}
+
       <Seccion titulo="Reseñas">
         {p.resenas.length ? p.resenas.map((r, i) => (
           <View key={i} style={estilos.resena}>
@@ -73,7 +81,7 @@ export default function PerfilPrestador() {
         <Boton titulo={`Contratar a ${p.nombre.split(' ')[0]}`} deshabilitado={!p.disponible}
           onPress={() => router.push(`/nueva-solicitud?prestador=${p.id}`)} />
         <Text style={estilos.nota}>
-          {p.disponible ? 'Tu pago quedará protegido hasta que el trabajo se cierre.' : 'Este prestador no está disponible ahora.'}
+          {p.disponible ? 'Tu pago quedará protegido hasta que el trabajo se cierre.' : 'Este maestro no está disponible ahora.'}
         </Text>
       </View>
     </ScrollView>

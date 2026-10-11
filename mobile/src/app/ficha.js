@@ -6,16 +6,19 @@ import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { SeleccionMultiple } from '../components/SeleccionMultiple';
+import { HorarioAtencion } from '../components/HorarioAtencion';
+import { HORARIO_INICIAL } from '../lib/horario';
 import { colores, crearEstilos, espacio } from '../theme';
 import { useTema } from '../context/tema';
 
-// DeliMaster Pro: edición de la ficha del prestador (PUT /prestadores/yo)
+// DeliMaster Pro: edición de la ficha del maestro (PUT /prestadores/yo), incluido su horario de atención
 export default function Ficha() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const [opciones, setOpciones] = useState(null);
   const [descripcion, setDescripcion] = useState('');
   const [comunas, setComunas] = useState([]);
   const [categorias, setCategorias] = useState([]);
+  const [horario, setHorario] = useState(HORARIO_INICIAL);
   const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -26,6 +29,7 @@ export default function Ficha() {
         setDescripcion(ficha.descripcion ?? '');
         setComunas(ficha.comunas_atendidas);
         setCategorias(ficha.categorias.map((c) => c.slug));
+        if (ficha.horario) setHorario(ficha.horario);
         setOpciones({ categorias: cat.categorias, comunas: com.comunas });
       })
       .catch((e) => setError(e.message));
@@ -38,9 +42,13 @@ export default function Ficha() {
       setError('Elige al menos un servicio y una comuna.');
       return;
     }
+    if (!horario.dias.length || horario.hasta <= horario.desde) {
+      setError('Revisa tu horario de atención.');
+      return;
+    }
     setGuardando(true);
     try {
-      await api.put('/prestadores/yo', { descripcion: descripcion.trim(), comunas_atendidas: comunas, categorias });
+      await api.put('/prestadores/yo', { descripcion: descripcion.trim(), comunas_atendidas: comunas, categorias, horario });
       // Vuelve al panel (si se abrió la ficha directamente, no hay pantalla anterior)
       if (router.canGoBack()) router.back();
       else router.replace('/panel');
@@ -79,6 +87,11 @@ export default function Ficha() {
         onCambio={setComunas}
       />
       {errores.comunas_atendidas ? <Text style={estilos.error}>{errores.comunas_atendidas}</Text> : null}
+
+      <Text style={[estilos.titulo, { marginTop: espacio.l }]}>¿Cuándo trabajas?</Text>
+      <Text style={estilos.ayuda}>Los clientes ven tu horario en tu perfil y las visitas se agendan dentro de él.</Text>
+      <HorarioAtencion valor={horario} onCambio={setHorario}
+        error={errores['horario.dias'] ?? errores['horario.desde'] ?? errores['horario.hasta'] ?? errores.horario} />
 
       <View style={{ marginTop: espacio.l }}>
         <Campo
