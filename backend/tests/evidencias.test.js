@@ -11,7 +11,7 @@ process.env.CARPETA_EVIDENCIAS = path.join(os.tmpdir(), `delimaster-evidencias-$
 // Imagen JPEG mínima (reconocida por su encabezado)
 const FOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7)]).toString('base64');
 
-describe('Fotos de evidencia de un trabajo (HU-16)', { skip: !hayBaseDeDatos && motivoOmision }, () => {
+describe('Fotos de una solicitud y evidencia del trabajo (HU-16)', { skip: !hayBaseDeDatos && motivoOmision }, () => {
   let app, pool, firmarToken;
   let n = 0;
   let cliente, prestador, intruso, admin, solicitudId;
@@ -51,10 +51,16 @@ describe('Fotos de evidencia de un trabajo (HU-16)', { skip: !hayBaseDeDatos && 
     admin = { id: rows[0].id, token: firmarToken(rows[0]) };
   });
 
-  test('antes del pago no se pueden subir fotos', async () => {
-    const res = await subir(prestador);
-    assert.equal(res.status, 409);
-    assert.equal((await listar(prestador)).body.puede_subir, false);
+  test('el cliente sube fotos desde que publica la solicitud, para que el maestro cotice con exactitud', async () => {
+    await estado('creada');
+    assert.equal((await subir(cliente, { imagen_base64: FOTO, descripcion: 'Así está el árbol' })).status, 201);
+    await estado('cotizada');   // también durante la visita de diagnóstico y la cotización
+    assert.equal((await subir(prestador)).status, 201);
+    assert.equal((await listar(cliente)).body.puede_subir, true);
+    // Una solicitud cancelada ya no recibe fotos
+    await estado('cancelada');
+    assert.equal((await subir(cliente)).status, 409);
+    assert.equal((await listar(cliente)).body.puede_subir, false);
   });
 
   test('el prestador y el cliente suben fotos y ambos las ven, con su autor', async () => {
@@ -102,12 +108,12 @@ describe('Fotos de evidencia de un trabajo (HU-16)', { skip: !hayBaseDeDatos && 
     await assert.rejects(pool.query('DELETE FROM evidencias'), /no se pueden eliminar/);
   });
 
-  test('máximo 6 fotos por persona y solo imágenes reales', async () => {
+  test('máximo 12 fotos por persona y solo imágenes reales', async () => {
     await estado('finalizada');
-    for (let i = 0; i < 6; i++) assert.equal((await subir(prestador)).status, 201);
-    const septima = await subir(prestador);
-    assert.equal(septima.status, 409);
-    assert.equal(septima.body.error.codigo, 'LIMITE_FOTOS');
+    for (let i = 0; i < 12; i++) assert.equal((await subir(prestador)).status, 201);
+    const otra = await subir(prestador);
+    assert.equal(otra.status, 409);
+    assert.equal(otra.body.error.codigo, 'LIMITE_FOTOS');
     // El cliente tiene su propio cupo; un archivo que no es imagen se rechaza
     const texto = Buffer.from('esto no es una imagen, aunque diga que lo es'.repeat(5)).toString('base64');
     assert.equal((await subir(cliente, { imagen_base64: texto })).status, 422);

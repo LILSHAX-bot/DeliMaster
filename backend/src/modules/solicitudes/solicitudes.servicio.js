@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { pool, enTransaccion } from '../../db/pool.js';
+import { pool, enTransaccion, alConfirmar } from '../../db/pool.js';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { interpretar } from './interprete.js';
@@ -7,6 +7,7 @@ import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
 import { pasarela } from '../pagos/pasarela.js';
 import { expulsarDeSala } from '../../socket.js';
 import { rangoVisita, REGLAS_VISITA } from './visita.js';
+import { avisar } from '../../utils/avisos.js';
 
 // ------------------------------------------------------------------ máquina de estados
 // Transiciones permitidas. Dos modalidades de cobro, que el prestador elige al aceptar:
@@ -38,6 +39,8 @@ async function registrarEvento(db, solicitudId, anterior, nuevo, actorId, detall
     `INSERT INTO solicitud_eventos (solicitud_id, estado_anterior, estado_nuevo, actor_id, detalle)
      VALUES ($1, $2, $3, $4, $5)`,
     [solicitudId, anterior, nuevo, actorId, detalle]);
+  // Aviso por correo a la otra parte, solo si el cambio se guarda
+  alConfirmar(db, () => avisar(solicitudId, nuevo, anterior));
 }
 
 // HU-05: si el prestador no responde a tiempo, la solicitud vuelve a estar disponible
@@ -49,7 +52,7 @@ export async function liberarVencidas(db = pool) {
       RETURNING id`,
     [config.plazoRespuestaMin]);
   for (const { id } of rows) {
-    await registrarEvento(db, id, 'asignada', 'creada', null, 'El prestador no respondió dentro del plazo');
+    await registrarEvento(db, id, 'asignada', 'creada', null, 'El maestro no respondió dentro del plazo');
     expulsarDeSala(id);   // el prestador anterior deja de recibir el chat
   }
 
@@ -78,7 +81,7 @@ export async function liberarVencidas(db = pool) {
       const s = await bloquear(tx, id);
       if (s.estado === 'visita_pagada') {
         await devolverVisita(tx, s, null,
-          `Devolución automática: el prestador no llegó en ${REGLAS_VISITA.reembolsoAutomaticoHoras} h`);
+          `Devolución automática: el maestro no llegó en ${REGLAS_VISITA.reembolsoAutomaticoHoras} h`);
       }
     }).catch(() => {});
   }
@@ -277,7 +280,7 @@ export async function asignar(usuario, id, { prestador_id }) {
                  WHERE v.prestador_id = p.usuario_id AND v.categoria_id = c.id AND ${sqlVigente('v')}))`,
       [prestador_id, s.categoria_id]);
     if (!rowCount) {
-      throw new AppError('Este prestador no está disponible para este servicio', 422, 'PRESTADOR_NO_HABILITADO');
+      throw new AppError('Este maestro no está disponible para este servicio', 422, 'PRESTADOR_NO_HABILITADO');
     }
 
     await db.query(
@@ -337,7 +340,7 @@ export async function responder(usuario, id, { aceptar, modalidad = 'precio_cerr
     } else {
       await db.query(
         `UPDATE solicitudes SET estado = 'creada', prestador_id = NULL, asignada_en = NULL WHERE id = $1`, [id]);
-      await registrarEvento(db, id, 'asignada', 'creada', usuario.id, 'El prestador rechazó el trabajo');
+      await registrarEvento(db, id, 'asignada', 'creada', usuario.id, 'El maestro rechazó el trabajo');
     }
   });
   if (!aceptar) expulsarDeSala(id);   // quien rechazó deja de recibir el chat en tiempo real
@@ -363,7 +366,7 @@ export async function cancelar(usuario, id, { motivo }) {
       await liberarVisita(db, s.id, usuario.id);
       await db.query(`UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1`, [id]);
       await registrarEvento(db, id, s.estado, 'cancelada', usuario.id,
-        `Cancelada con menos de ${REGLAS_VISITA.cancelacionSinCostoHoras} h: la visita queda para el prestador${motivo ? ` · ${motivo}` : ''}`);
+        `Cancelada con menos de ${REGLAS_VISITA.cancelacionSinCostoHoras} h: la visita queda para el maestro${motivo ? ` · ${motivo}` : ''}`);
       return;
     }
     if (s.estado === 'cotizada') {
@@ -488,7 +491,7 @@ export async function responderCotizacion(usuario, id, { aceptar }) {
       [q.id, aceptar ? 'aceptada' : 'rechazada']);
     if (!aceptar) {
       await db.query("UPDATE solicitudes SET estado = 'cancelada' WHERE id = $1", [id]);
-      await registrarEvento(db, id, 'cotizada', 'cancelada', usuario.id, 'Cotización rechazada: la visita queda para el prestador');
+      await registrarEvento(db, id, 'cotizada', 'cancelada', usuario.id, 'Cotización rechazada: la visita queda para el maestro');
       return;
     }
     const saldo = q.total - s.tarifa_visita;
@@ -515,7 +518,7 @@ export async function reclamarNoLlego(usuario, id) {
     if (Date.now() < desde.getTime()) {
       throw new AppError(`Podrás pedir la devolución desde el ${fechaHora(desde)}`, 409, 'AUN_EN_PLAZO');
     }
-    await devolverVisita(db, s, usuario.id, 'El prestador no llegó: se devuelve la visita al cliente');
+    await devolverVisita(db, s, usuario.id, 'El maestro no llegó: se devuelve la visita al cliente');
   });
   expulsarDeSala(id);
   return obtener(usuario, id);
@@ -563,7 +566,7 @@ export async function cerrar(usuario, id) {
     if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
     if (s.estado !== 'finalizada') {
       throw new AppError(
-        s.estado === 'cerrada' ? 'Este trabajo ya está cerrado' : 'El prestador aún no marca el trabajo como terminado',
+        s.estado === 'cerrada' ? 'Este trabajo ya está cerrado' : 'El maestro aún no marca el trabajo como terminado',
         409, 'ESTADO_INVALIDO');
     }
     await aplicarCierre(db, s, usuario.id);

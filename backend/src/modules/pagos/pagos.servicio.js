@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { pool, enTransaccion } from '../../db/pool.js';
+import { pool, enTransaccion, alConfirmar } from '../../db/pool.js';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { pasarela } from './pasarela.js';
 import { nuevoCodigoLlegada } from '../solicitudes/visita.js';
+import { avisar } from '../../utils/avisos.js';
 
 // Orden de compra para Transbank (máximo 26 caracteres, única)
 function nuevaOrdenCompra() {
@@ -52,7 +53,7 @@ export async function iniciar(usuario, solicitudId, { volverA, urlApi }) {
   const cobro = cobroPendiente(s);
   if (!cobro) {
     throw new AppError(
-      s.estado === 'pagada' ? 'Esta solicitud ya está pagada' : 'Solo se puede pagar un trabajo aceptado por el prestador',
+      s.estado === 'pagada' ? 'Esta solicitud ya está pagada' : 'Solo se puede pagar un trabajo aceptado por el maestro',
       409, 'ESTADO_INVALIDO');
   }
   const { concepto, monto } = cobro;
@@ -146,6 +147,8 @@ export async function procesarRetorno(params) {
 
     await db.query("UPDATE pagos SET estado = 'autorizado', respuesta = respuesta || $2::jsonb WHERE id = $1",
       [pago.id, { confirmacion }]);
+    // Aviso por correo al maestro: le pagaron la visita o el trabajo
+    alConfirmar(db, () => avisar(s.id, pago.concepto === 'visita' ? 'visita_pagada' : 'pagada'));
     if (pago.concepto === 'visita') {
       // Visita pagada: queda retenida y el cliente recibe el código que dictará cuando llegue el prestador
       await db.query(

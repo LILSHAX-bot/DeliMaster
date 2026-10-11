@@ -34,7 +34,7 @@ export function firmarToken(usuario) {
   });
 }
 
-export async function registrar({ rol, nombre, email, password, telefono, comuna }) {
+export async function registrar({ rol, nombre, email, password, telefono, comuna, horario }) {
   const passwordHash = await bcrypt.hash(password, COSTO_BCRYPT);
   try {
     const usuario = await enTransaccion(async (db) => {
@@ -46,7 +46,10 @@ export async function registrar({ rol, nombre, email, password, telefono, comuna
       );
       // Un prestador tiene además su ficha profesional (se completa después en su perfil).
       if (rol === 'prestador') {
-        await db.query('INSERT INTO prestadores (usuario_id) VALUES ($1)', [rows[0].id]);
+        await db.query(
+          `INSERT INTO prestadores (usuario_id, dias_atencion, hora_inicio, hora_fin)
+           VALUES ($1, COALESCE($2::smallint[], '{1,2,3,4,5}'), COALESCE($3::time, '09:00'), COALESCE($4::time, '18:00'))`,
+          [rows[0].id, horario?.dias ?? null, horario?.desde ?? null, horario?.hasta ?? null]);
       }
       return rows[0];
     });

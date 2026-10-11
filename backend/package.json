@@ -14,7 +14,8 @@
     "migrate": "node --env-file=.env src/db/migrate.js",
     "db:demo": "node --env-file=.env src/db/datos-demo.js",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 \"tests/**/*.test.js\"",
-    "crear-admin": "node --env-file=.env src/db/crear-admin.js"
+    "crear-admin": "node --env-file=.env src/db/crear-admin.js",
+    "probar-correo": "node --env-file=.env scripts/probar-correo.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

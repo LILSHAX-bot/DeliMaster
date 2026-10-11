@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { esquemaHorario } from '../prestadores/horario.js';
 import { esquemaComuna } from '../../utils/comunas.js';
 
 // Contraseña: mínimo 8 caracteres con al menos una letra y un número.
@@ -25,6 +26,8 @@ export const esquemaRegistro = z.object({
   password: esquemaPassword,
   telefono: telefono.optional(),
   comuna: esquemaComuna.optional(),
+  // Maestros: días y horario en que trabajan (se puede cambiar después en la ficha)
+  horario: esquemaHorario.optional(),
   // Ley N.º 21.719: el registro exige aceptar expresamente los términos y la política de privacidad
   acepta_terminos: z.literal(true, { error: 'Debes aceptar los Términos de uso y la Política de privacidad' }),
 });

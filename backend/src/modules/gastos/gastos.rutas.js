@@ -48,8 +48,21 @@ rutasGastosTrabajo.post('/', validar(esquemaGasto), async (req, res) => {
   res.status(201).json(await servicio.resumenDelTrabajo(req.usuario, solicitudId, urlApi(req)));
 });
 
+// ------------------------------------------------------------------ /api/solicitudes/:id/materiales
+// El cliente ve los gastos en materiales de su trabajo y si tienen boleta
+export const rutasMaterialesCliente = Router({ mergeParams: true });
+rutasMaterialesCliente.get('/', autenticar, autorizar('cliente'), async (req, res) => {
+  res.json(await servicio.materialesParaCliente(req.usuario, id(req.params.id, 'Solicitud no encontrada'), urlApi(req)));
+});
+
 // ------------------------------------------------------------------ /api/gastos/:id
 export const rutasGastos = Router();
+// Adjuntar la boleta a un gasto ingresado a mano
+rutasGastos.patch('/:id', autenticar, autorizar('prestador'), validar(z.object({ boleta_id: z.uuid('Boleta no válida') })),
+  async (req, res) => {
+    const solicitudId = await servicio.adjuntarBoleta(req.usuario, id(req.params.id, 'Gasto no encontrado'), req.body.boleta_id);
+    res.json(await servicio.resumenDelTrabajo(req.usuario, solicitudId, urlApi(req)));
+  });
 rutasGastos.delete('/:id', autenticar, autorizar('prestador'), async (req, res) => {
   await servicio.eliminarGasto(req.usuario, id(req.params.id, 'Gasto no encontrado'));
   res.status(204).end();

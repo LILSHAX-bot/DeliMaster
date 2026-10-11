@@ -4,7 +4,14 @@ import http from 'node:http';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { io as clienteSocket } from 'socket.io-client';
+import os from 'node:os';
+import path from 'node:path';
 import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+
+// Las fotos del chat se guardan en una carpeta temporal, no en backend/uploads
+process.env.CARPETA_EVIDENCIAS = path.join(os.tmpdir(), `delimaster-chat-${process.pid}`);
+// Imagen JPEG mínima (reconocida por su encabezado)
+const FOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7)]).toString('base64');
 
 describe('HU-04 · Chat con filtro anti-fuga', { skip: !hayBaseDeDatos && motivoOmision }, () => {
   let app, pool, servidor, url, iniciarSocket, cerrarSocket;
@@ -153,5 +160,44 @@ describe('HU-04 · Chat con filtro anti-fuga', { skip: !hayBaseDeDatos && motivo
     sockets.push(sinToken);
     const error = await new Promise((r) => sinToken.once('connect_error', r));
     assert.equal(error.message, 'NO_AUTENTICADO');
+  });
+
+  test('el chat sigue abierto durante la visita de diagnóstico y la cotización, con el filtro activo', async () => {
+    for (const e of ['visita_por_pagar', 'visita_pagada', 'en_diagnostico', 'cotizada']) {
+      await estado(e);
+      assert.equal((await enviar(cliente, `Hola (${e})`)).status, 201, e);
+      const bloqueado = await enviar(prestador, 'págame por fuera al 9 8765 4321 y te sale más barato');
+      assert.equal(bloqueado.body.mensaje.bloqueado, true, e);
+    }
+    const lista = await como(cliente)(request(app).get(`/api/solicitudes/${solicitudId}/mensajes`));
+    assert.equal(lista.body.filtro_activo, true);
+    assert.equal(lista.body.puede_escribir, true);
+  });
+
+  test('se envían fotos por el chat: llegan al instante y quedan entre las fotos de la solicitud', async () => {
+    const socketPrestador = conectar(prestador);
+    await unirse(socketPrestador);
+    const llega = esperarMensaje(socketPrestador);
+    const res = await como(cliente)(request(app).post(`/api/solicitudes/${solicitudId}/mensajes/foto`))
+      .send({ imagen_base64: FOTO });
+    assert.equal(res.status, 201);
+    assert.ok(res.body.mensaje.foto_id);
+    assert.match(res.body.mensaje.foto_url, /\/evidencias\/.+\/imagen\?vence=\d+&firma=/);
+    const m = await llega;
+    assert.equal(m?.foto_id, res.body.mensaje.foto_id);
+
+    // El maestro la ve en el historial con su enlace firmado, y también en las fotos de la solicitud
+    const lista = await como(prestador)(request(app).get(`/api/solicitudes/${solicitudId}/mensajes`));
+    const { pathname, search } = new URL(lista.body.mensajes[0].foto_url);
+    assert.equal((await request(app).get(pathname + search)).headers['content-type'], 'image/jpeg');
+    const fotos = await como(prestador)(request(app).get(`/api/solicitudes/${solicitudId}/fotos`));
+    assert.deepEqual(fotos.body.fotos.map((f) => f.rol), ['cliente']);
+  });
+
+  test('nadie ajeno envía fotos por el chat, ni se envían con el chat cerrado', async () => {
+    const foto = (u) => como(u)(request(app).post(`/api/solicitudes/${solicitudId}/mensajes/foto`)).send({ imagen_base64: FOTO });
+    assert.equal((await foto(intruso)).status, 404);
+    await estado('cancelada');
+    assert.equal((await foto(cliente)).status, 409);
   });
 });

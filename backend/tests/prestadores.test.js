@@ -147,4 +147,42 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
     assert.ok(res.body.error.campos.comuna);
     assert.ok(res.body.error.campos.limite);
   });
+
+  test('el maestro elige sus días y horario al registrarse; el cliente los ve en el perfil y el catálogo', async () => {
+    n++;
+    const { body, status } = await request(app).post('/api/auth/registro').send({
+      rol: 'prestador', nombre: 'Luis Horario', email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true,
+      horario: { dias: [6, 1, 3, 1], desde: '08:30', hasta: '17:00' },
+    });
+    assert.equal(status, 201, JSON.stringify(body));
+    const esperado = { dias: [1, 3, 6], desde: '08:30', hasta: '17:00' };
+    const yo = (req) => req.set('Authorization', `Bearer ${body.token}`);
+    await yo(request(app).put('/api/prestadores/yo')).send({ categorias: ['poda-altura'], comunas_atendidas: ['Chillán'] });
+
+    assert.deepEqual((await yo(request(app).get('/api/prestadores/yo'))).body.ficha.horario, esperado);
+    assert.deepEqual((await request(app).get(`/api/prestadores/${body.usuario.id}`)).body.prestador.horario, esperado);
+    assert.deepEqual((await request(app).get('/api/prestadores?categoria=poda-altura')).body.prestadores[0].horario, esperado);
+  });
+
+  test('sin elegir horario queda de lunes a viernes de 9 a 18; se cambia en la ficha y se valida', async () => {
+    const { token } = await crearPrestador('Ana Horario', { categorias: ['poda-altura'] });
+    const yo = (req) => req.set('Authorization', `Bearer ${token}`);
+    const ficha = async () => (await yo(request(app).get('/api/prestadores/yo'))).body.ficha;
+    assert.deepEqual((await ficha()).horario, { dias: [1, 2, 3, 4, 5], desde: '09:00', hasta: '18:00' });
+
+    const cambio = await yo(request(app).put('/api/prestadores/yo')).send({ horario: { dias: [1, 2, 3, 4, 5, 6], desde: '10:00', hasta: '20:00' } });
+    assert.equal(cambio.status, 200);
+    assert.deepEqual((await ficha()).horario, { dias: [1, 2, 3, 4, 5, 6], desde: '10:00', hasta: '20:00' });
+
+    for (const horario of [
+      { dias: [1], desde: '18:00', hasta: '09:00' },   // termina antes de empezar
+      { dias: [], desde: '09:00', hasta: '18:00' },
+      { dias: [8], desde: '09:00', hasta: '18:00' },
+      { dias: [1], desde: '25:00', hasta: '26:00' },
+    ]) {
+      const res = await yo(request(app).put('/api/prestadores/yo')).send({ horario });
+      assert.equal(res.status, 422, JSON.stringify(horario));
+    }
+    assert.deepEqual((await ficha()).horario.desde, '10:00');   // no cambió
+  });
 });

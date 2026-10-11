@@ -2,11 +2,16 @@ import { pool } from '../../db/pool.js';
 import { AppError } from '../../utils/AppError.js';
 import { emitirMensaje } from '../../socket.js';
 import { analizarConContexto } from './filtro.js';
+import { guardarFoto, urlFoto } from '../evidencias/evidencias.servicio.js';
 
 // Estados en los que se puede escribir (hay prestador asignado y la solicitud sigue viva)
-const ESTADOS_CON_CHAT = ['asignada', 'confirmada', 'pagada', 'finalizada', 'en_disputa'];
-// Estados en los que el filtro anti-fuga está activo: el pago aún no está asegurado
-const ESTADOS_CON_FILTRO = ['asignada', 'confirmada'];
+const ESTADOS_CON_CHAT = [
+  'asignada', 'visita_por_pagar', 'visita_pagada', 'en_diagnostico', 'cotizada',
+  'confirmada', 'pagada', 'finalizada', 'en_disputa',
+];
+// Estados en los que el filtro anti-fuga está activo: el pago del trabajo aún no está asegurado
+// (en la modalidad con visita, el riesgo de "págame por fuera" es mayor durante el diagnóstico)
+const ESTADOS_CON_FILTRO = ['asignada', 'visita_por_pagar', 'visita_pagada', 'en_diagnostico', 'cotizada', 'confirmada'];
 
 async function solicitudDelChat(usuario, solicitudId) {
   const { rows } = await pool.query(
@@ -20,9 +25,12 @@ async function solicitudDelChat(usuario, solicitudId) {
 }
 
 const COLUMNAS = `m.id, m.solicitud_id, m.emisor_id, split_part(u.nombre, ' ', 1) AS emisor_nombre,
-                  m.contenido, m.bloqueado, m.motivo_bloqueo, m.creado_en`;
+                  m.contenido, m.bloqueado, m.motivo_bloqueo, m.creado_en, m.foto_id`;
 
-export async function listar(usuario, solicitudId) {
+// Las fotos se entregan con un enlace firmado que vence en una hora
+const conFoto = (urlApi) => (m) => (m.foto_id ? { ...m, foto_url: urlFoto(urlApi, m.foto_id) } : m);
+
+export async function listar(usuario, solicitudId, urlApi) {
   const s = await solicitudDelChat(usuario, solicitudId);
   // Los mensajes bloqueados solo los ve quien los escribió
   const { rows } = await pool.query(
@@ -31,13 +39,13 @@ export async function listar(usuario, solicitudId) {
       ORDER BY m.creado_en, m.id`,
     [solicitudId, usuario.id]);
   return {
-    mensajes: rows,
+    mensajes: rows.map(conFoto(urlApi)),
     puede_escribir: ESTADOS_CON_CHAT.includes(s.estado),
     filtro_activo: ESTADOS_CON_FILTRO.includes(s.estado),
   };
 }
 
-export async function enviar(usuario, solicitudId, contenido) {
+export async function enviar(usuario, solicitudId, contenido, urlApi) {
   const s = await solicitudDelChat(usuario, solicitudId);
   if (!ESTADOS_CON_CHAT.includes(s.estado)) {
     throw new AppError('El chat de esta solicitud está cerrado', 409, 'CHAT_CERRADO');
@@ -70,5 +78,24 @@ export async function enviar(usuario, solicitudId, contenido) {
 
   // Un mensaje bloqueado no llega a la otra persona
   if (!mensaje.bloqueado) emitirMensaje(solicitudId, mensaje);
-  return { mensaje, aviso: analisis.aviso };
+  return { mensaje: conFoto(urlApi)(mensaje), aviso: analisis.aviso };
+}
+
+// Enviar una foto por el chat (por ejemplo, del árbol o de la falla) para cotizar con más exactitud.
+// Queda también entre las fotos de la solicitud. La imagen no pasa por el filtro de texto: el equipo
+// puede revisarla si hay una disputa.
+export async function enviarFoto(usuario, solicitudId, base64, urlApi) {
+  const s = await solicitudDelChat(usuario, solicitudId);
+  if (!ESTADOS_CON_CHAT.includes(s.estado)) {
+    throw new AppError('El chat de esta solicitud está cerrado', 409, 'CHAT_CERRADO');
+  }
+  const fotoId = await guardarFoto(usuario, solicitudId, base64, 'Enviada por el chat');
+  const { rows: [{ id }] } = await pool.query(
+    `INSERT INTO mensajes (solicitud_id, emisor_id, contenido, foto_id) VALUES ($1, $2, '📷 Foto', $3) RETURNING id`,
+    [solicitudId, usuario.id, fotoId]);
+  const { rows } = await pool.query(
+    `SELECT ${COLUMNAS} FROM mensajes m JOIN usuarios u ON u.id = m.emisor_id WHERE m.id = $1`, [id]);
+  // Por Socket.io va sin enlace: cada app lo pide con su propia dirección al recibirlo
+  emitirMensaje(solicitudId, rows[0]);
+  return { mensaje: conFoto(urlApi)(rows[0]) };
 }

@@ -1,12 +1,17 @@
-// Fotos de evidencia de un trabajo: el prestador muestra el trabajo terminado y el cliente el
-// problema que reporta. El equipo las revisa al resolver una disputa (HU-16).
+// Fotos de una solicitud: el cliente muestra lo que necesita (al pedir el trabajo, para que el maestro
+// cotice con más exactitud), las partes se envían fotos por el chat y, después, sirven de evidencia
+// del trabajo terminado o del problema reportado. El equipo las revisa al resolver una disputa (HU-16).
 import { pool } from '../../db/pool.js';
 import { AppError } from '../../utils/AppError.js';
 import { decodificarImagen, evidencias as almacen, MIME_POR_EXTENSION } from '../gastos/almacen.js';
 
-// Desde que el trabajo está pagado hasta que se cierra o se resuelve la disputa
-export const ESTADOS_PARA_SUBIR = ['pagada', 'finalizada', 'en_disputa'];
-export const MAX_FOTOS_POR_PERSONA = 6;
+// Mientras la solicitud está activa (desde que se publica hasta que se cierra o se resuelve la disputa)
+export const ESTADOS_PARA_SUBIR = [
+  'creada', 'asignada', 'visita_por_pagar', 'visita_pagada', 'en_diagnostico', 'cotizada',
+  'confirmada', 'pagada', 'finalizada', 'en_disputa',
+];
+export const MAX_FOTOS_POR_PERSONA = 12;
+export const urlFoto = (urlApi, id) => almacen.urlFirmada(urlApi, id);
 
 async function solicitudDe(usuario, solicitudId) {
   const { rows: [s] } = await pool.query(
@@ -31,11 +36,12 @@ export async function listar(usuario, solicitudId, urlApi) {
   };
 }
 
-export async function subir(usuario, solicitudId, { imagen_base64: base64, descripcion }, urlApi) {
+// Guarda una foto de la solicitud (galería, cámara o chat) y devuelve su id
+export async function guardarFoto(usuario, solicitudId, base64, descripcion) {
   const { s, rol } = await solicitudDe(usuario, solicitudId);
-  if (!rol) throw new AppError('Solo el cliente y el prestador pueden subir fotos', 403, 'SIN_PERMISO');
+  if (!rol) throw new AppError('Solo el cliente y el maestro pueden subir fotos', 403, 'SIN_PERMISO');
   if (!ESTADOS_PARA_SUBIR.includes(s.estado)) {
-    throw new AppError('Las fotos se pueden subir desde que el trabajo está pagado hasta que se cierra', 409, 'ESTADO_INVALIDO');
+    throw new AppError('Esta solicitud ya no admite fotos nuevas', 409, 'ESTADO_INVALIDO');
   }
   const { rows: [{ n }] } = await pool.query(
     'SELECT count(*)::int AS n FROM evidencias WHERE solicitud_id = $1 AND autor_id = $2', [solicitudId, usuario.id]);
@@ -46,13 +52,18 @@ export async function subir(usuario, solicitudId, { imagen_base64: base64, descr
   const imagen = decodificarImagen(base64);
   const archivo = await almacen.guardar(imagen);
   try {
-    await pool.query(
-      `INSERT INTO evidencias (solicitud_id, autor_id, rol, archivo, descripcion) VALUES ($1, $2, $3, $4, $5)`,
+    const { rows: [f] } = await pool.query(
+      `INSERT INTO evidencias (solicitud_id, autor_id, rol, archivo, descripcion) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
       [solicitudId, usuario.id, rol, archivo, descripcion ?? null]);
+    return f.id;
   } catch (err) {
     await almacen.eliminar(archivo);   // no dejar archivos huérfanos si falla el registro
     throw err;
   }
+}
+
+export async function subir(usuario, solicitudId, { imagen_base64: base64, descripcion }, urlApi) {
+  await guardarFoto(usuario, solicitudId, base64, descripcion);
   return listar(usuario, solicitudId, urlApi);
 }
 

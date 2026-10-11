@@ -1,4 +1,5 @@
 import { pool, enTransaccion } from '../../db/pool.js';
+import { sqlHorario } from './horario.js';
 import { AppError } from '../../utils/AppError.js';
 import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
 
@@ -35,7 +36,7 @@ const SQL_PUNTAJE = `(${PESO_PREVIO} * ${CALIFICACION_PREVIA} + p.calificacion_p
 export async function listarCatalogo({ categoria, comuna, pagina, limite }) {
   const { rows } = await pool.query(
     `WITH ${CTE_HABILITADAS}
-     SELECT u.id, u.nombre, p.descripcion, p.comunas_atendidas,
+     SELECT u.id, u.nombre, p.descripcion, p.comunas_atendidas, ${sqlHorario('p')} AS horario,
             p.calificacion_promedio::float AS calificacion_promedio,
             p.total_resenas, p.trabajos_cerrados,
             json_agg(json_build_object('slug', h.slug, 'nombre', h.nombre, 'verificada', h.verificada)
@@ -64,7 +65,7 @@ export async function listarCatalogo({ categoria, comuna, pagina, limite }) {
 export async function perfilPublico(id) {
   const { rows } = await pool.query(
     `WITH ${CTE_HABILITADAS}
-     SELECT u.id, u.nombre, p.descripcion, p.comunas_atendidas, p.disponible,
+     SELECT u.id, u.nombre, p.descripcion, p.comunas_atendidas, p.disponible, ${sqlHorario('p')} AS horario,
             p.calificacion_promedio::float AS calificacion_promedio,
             p.total_resenas, p.trabajos_cerrados, u.creado_en AS miembro_desde,
             COALESCE((SELECT json_agg(json_build_object('slug', h.slug, 'nombre', h.nombre, 'verificada', h.verificada)
@@ -97,7 +98,7 @@ export async function perfilPublico(id) {
 // ------------------------------------------------------------------ ficha propia del prestador
 export async function obtenerFicha(id) {
   const { rows } = await pool.query(
-    `SELECT u.id, u.nombre, p.descripcion, p.comunas_atendidas, p.disponible,
+    `SELECT u.id, u.nombre, p.descripcion, p.comunas_atendidas, p.disponible, ${sqlHorario('p')} AS horario,
             p.calificacion_promedio::float AS calificacion_promedio, p.total_resenas, p.trabajos_cerrados,
             COALESCE((
               SELECT json_agg(json_build_object(
@@ -124,15 +125,19 @@ export async function obtenerFicha(id) {
   return rows[0];
 }
 
-export async function actualizarFicha(id, { descripcion, comunas_atendidas, categorias, disponible }) {
+export async function actualizarFicha(id, { descripcion, comunas_atendidas, categorias, disponible, horario }) {
   await enTransaccion(async (db) => {
     await db.query(
       `UPDATE prestadores SET
          descripcion       = COALESCE($2, descripcion),
          comunas_atendidas = COALESCE($3, comunas_atendidas),
-         disponible        = COALESCE($4, disponible)
+         disponible        = COALESCE($4, disponible),
+         dias_atencion     = COALESCE($5::smallint[], dias_atencion),
+         hora_inicio       = COALESCE($6::time, hora_inicio),
+         hora_fin          = COALESCE($7::time, hora_fin)
        WHERE usuario_id = $1`,
-      [id, descripcion ?? null, comunas_atendidas ?? null, disponible ?? null],
+      [id, descripcion ?? null, comunas_atendidas ?? null, disponible ?? null,
+        horario?.dias ?? null, horario?.desde ?? null, horario?.hasta ?? null],
     );
 
     if (categorias) {

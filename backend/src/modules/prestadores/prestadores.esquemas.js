@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { esquemaHorario } from './horario.js';
 import { esquemaComuna } from '../../utils/comunas.js';
 import { normalizarRut, rutValido } from '../../utils/rut.js';
 
@@ -26,6 +27,7 @@ export const esquemaFicha = z.object({
     .transform((cs) => [...new Set(cs)])
     .optional(),
   disponible: z.boolean().optional(),
+  horario: esquemaHorario.optional(),
 }).refine((f) => Object.keys(f).length > 0, 'No hay cambios que guardar');
 
 // HU-13: datos para que el equipo transfiera al prestador los pagos liberados

@@ -157,4 +157,51 @@ describe('HU-09 · Panel contable del prestador', { skip: !hayBaseDeDatos && mot
     assert.equal(otroMes.body.totales.trabajos, 0);
     assert.equal((await como(prestador)(request(app).get('/api/prestadores/yo/finanzas?mes=13-2026'))).status, 422);
   });
+
+  test('un gasto ingresado a mano queda sin boleta hasta que el maestro la adjunta', async () => {
+    const gasto = await crearGasto({ monto: 8000, descripcion: 'Cuerda y clavos' });
+    assert.equal(gasto.status, 201);
+    assert.equal(gasto.body.gastos[0].con_boleta, false);
+    const id = gasto.body.gastos[0].id;
+    const adjuntar = (boletaId, u = prestador) =>
+      como(u)(request(app).patch(`/api/gastos/${id}`)).send({ boleta_id: boletaId });
+
+    const { body: boleta } = await subirBoleta();
+    assert.equal((await adjuntar(boleta.boleta_id, otroPrestador)).status, 404);   // un gasto ajeno
+    const res = await adjuntar(boleta.boleta_id);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.gastos[0].con_boleta, true);
+    assert.match(res.body.gastos[0].imagen_url, /\/boletas\/.+\/imagen\?vence=\d+&firma=/);
+    assert.equal(res.body.gastos[0].monto, 8000);   // el monto ingresado no cambia
+
+    // Ya tiene boleta: no se reemplaza, y una boleta usada no sirve para otro gasto
+    const segundo = await crearGasto({ monto: 3000, descripcion: 'Bolsas' });
+    assert.equal((await adjuntar(boleta.boleta_id)).body.error.codigo, 'YA_TIENE_BOLETA');
+    const otro = await como(prestador)(request(app).patch(`/api/gastos/${segundo.body.gastos[1].id}`))
+      .send({ boleta_id: boleta.boleta_id });
+    assert.equal(otro.body.error.codigo, 'BOLETA_USADA');
+  });
+
+  test('el cliente ve los gastos en materiales, cuáles no tienen boleta y si puede apelarlos', async () => {
+    const { body: boleta } = await subirBoleta();
+    await crearGasto({ monto: 14780, descripcion: 'Materiales', boleta_id: boleta.boleta_id });
+    await crearGasto({ monto: 5000, descripcion: 'Cuerda' });
+    const ver = (u = cliente) => como(u)(request(app).get(`/api/solicitudes/${solicitudId}/materiales`));
+
+    const res = await ver();
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.gastos.map((g) => [g.descripcion, g.con_boleta]), [['Materiales', true], ['Cuerda', false]]);
+    assert.equal(res.body.total, 19780);
+    assert.equal(res.body.sin_boleta, 1);
+    assert.equal(res.body.puede_apelar, false);   // aún no paga: no hay nada que apelar
+    assert.match(res.body.gastos[0].imagen_url, /\/boletas\//);
+    assert.equal(res.body.gastos[1].imagen_url, null);
+
+    await pool.query("UPDATE solicitudes SET estado = 'pagada' WHERE id = $1", [solicitudId]);
+    assert.equal((await ver()).body.puede_apelar, true);
+    // Solo el cliente de la solicitud
+    assert.equal((await ver(prestador)).status, 403);
+    const otroCliente = await registrar('cliente', 'Otra');
+    assert.equal((await ver(otroCliente)).status, 404);
+  });
 });

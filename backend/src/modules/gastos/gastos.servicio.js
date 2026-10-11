@@ -71,6 +71,41 @@ export async function crearGasto(usuario, solicitudId, { monto, descripcion, bol
   return rows[0].id;
 }
 
+// Adjuntar la boleta a un gasto ingresado a mano: sin boleta, el gasto no está justificado ante el cliente
+export async function adjuntarBoleta(usuario, gastoId, boletaId) {
+  const { rows: [g] } = await pool.query(
+    'SELECT id, solicitud_id, boleta_id FROM gastos WHERE id = $1 AND prestador_id = $2', [gastoId, usuario.id]);
+  if (!g) throw new AppError('Gasto no encontrado', 404, 'GASTO_NO_ENCONTRADO');
+  if (g.boleta_id) throw new AppError('Este gasto ya tiene su boleta', 409, 'YA_TIENE_BOLETA');
+  const { rows: [b] } = await pool.query(
+    `SELECT b.id, (SELECT count(*) FROM gastos x WHERE x.boleta_id = b.id)::int AS usos
+       FROM boletas b WHERE b.id = $1 AND b.prestador_id = $2 AND b.solicitud_id = $3`,
+    [boletaId, usuario.id, g.solicitud_id]);
+  if (!b) throw new AppError('Boleta no encontrada', 404, 'BOLETA_NO_ENCONTRADA');
+  if (b.usos) throw new AppError('Esta boleta ya está registrada', 409, 'BOLETA_USADA');
+  await pool.query('UPDATE gastos SET boleta_id = $2 WHERE id = $1', [gastoId, boletaId]);
+  return g.solicitud_id;
+}
+
+// El cliente ve los gastos en materiales de su trabajo y cuáles tienen boleta. Los que no la tienen
+// no están justificados: puede apelarlos ante el equipo (se abre un reclamo) mientras el trabajo no se cierre.
+export async function materialesParaCliente(usuario, solicitudId, urlApi) {
+  const { rows: [s] } = await pool.query('SELECT cliente_id, estado FROM solicitudes WHERE id = $1', [solicitudId]);
+  if (!s || s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+  const { rows } = await pool.query(
+    `SELECT id, monto, descripcion, boleta_id, creado_en FROM gastos WHERE solicitud_id = $1 ORDER BY creado_en`,
+    [solicitudId]);
+  const gastos = rows.map(({ boleta_id: boletaId, ...g }) => ({
+    ...g, con_boleta: Boolean(boletaId), imagen_url: boletaId ? almacen.urlFirmada(urlApi, boletaId) : null,
+  }));
+  return {
+    gastos,
+    total: gastos.reduce((t, g) => t + g.monto, 0),
+    sin_boleta: gastos.filter((g) => !g.con_boleta).length,
+    puede_apelar: ['pagada', 'finalizada'].includes(s.estado),
+  };
+}
+
 // Ingreso neto del prestador por un trabajo: lo que registra el ledger (si ya pagó) o la estimación
 function ingresoNeto(precio, netoLedger) {
   if (netoLedger != null) return netoLedger;
@@ -92,7 +127,9 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
   const neto = ingresoNeto(precio, ledger[0]?.monto_neto);
   const totalGastos = gastos.reduce((t, g) => t + g.monto, 0);
   return {
-    gastos: gastos.map((g) => ({ ...g, imagen_url: g.boleta_id ? almacen.urlFirmada(urlApi, g.boleta_id) : null })),
+    gastos: gastos.map((g) => ({
+      ...g, con_boleta: Boolean(g.boleta_id), imagen_url: g.boleta_id ? almacen.urlFirmada(urlApi, g.boleta_id) : null,
+    })),
     resumen: {
       precio,
       comision: ledger[0]?.comision ?? (precio ? calcularComision(precio) : 0),

@@ -7,9 +7,11 @@ import { rutasCategorias, rutasComunas } from './modules/categorias/categorias.r
 import { rutasPrestadores } from './modules/prestadores/prestadores.rutas.js';
 import { rutasVerificacionPrestador, rutasVerificacionAdmin } from './modules/verificaciones/verificaciones.rutas.js';
 import { rutasSolicitudes } from './modules/solicitudes/solicitudes.rutas.js';
-import { rutasMensajes } from './modules/mensajes/mensajes.rutas.js';
+import { rutasMensajes, rutasFotoChat } from './modules/mensajes/mensajes.rutas.js';
 import { rutasPagoSolicitud, rutasWebpay } from './modules/pagos/pagos.rutas.js';
-import { rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas } from './modules/gastos/gastos.rutas.js';
+import {
+  rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas, rutasMaterialesCliente,
+} from './modules/gastos/gastos.rutas.js';
 import { rutasAdmin } from './modules/admin/admin.rutas.js';
 import { rutasFotosSolicitud, rutasImagenEvidencia } from './modules/evidencias/evidencias.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
@@ -39,6 +41,7 @@ export function crearApp() {
   // Las fotos de boletas (HU-09) se aceptan más grandes; esta ruta va antes del lector JSON general
   app.use('/api/solicitudes/:id/boletas', rutasBoletas);
   app.use('/api/solicitudes/:id/fotos', rutasFotosSolicitud);
+  app.use('/api/solicitudes/:id/mensajes/foto', rutasFotoChat);
   app.use(express.json({ limit: '1mb' }));
 
   // Índice de la API: útil en desarrollo; en producción no se publica el inventario de rutas (OWASP API9)
@@ -113,6 +116,7 @@ export function crearApp() {
   app.use('/api/solicitudes/:id/pago', rutasPagoSolicitud);
   app.use('/api/pagos/webpay', rutasWebpay);
   app.use('/api/solicitudes/:id/gastos', rutasGastosTrabajo);
+  app.use('/api/solicitudes/:id/materiales', rutasMaterialesCliente);
   app.use('/api/gastos', rutasGastos);
   app.use('/api/boletas', rutasImagenBoleta);
   app.use('/api/evidencias', rutasImagenEvidencia);
