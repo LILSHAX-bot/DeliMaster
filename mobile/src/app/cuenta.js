@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { guardarTarjeta } from '../lib/pago';
 import { ES_PRO } from '../lib/variante';
@@ -8,11 +8,13 @@ import { useSesion } from '../context/sesion';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
+import { Casilla } from '../components/Casilla';
 import { SelectorComuna } from '../components/SelectorComuna';
 import { colores, crearEstilos, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
 
-// Mi cuenta (ambas apps): datos personales, apariencia, cambio de contraseña, documentos legales y cierre de sesión
+// Mi cuenta (ambas apps): datos personales, apariencia, cambio de contraseña, documentos legales, cierre de
+// sesión y eliminación de la cuenta
 export default function Cuenta() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { usuario, actualizarUsuario, abrirSesion, cerrarSesion } = useSesion();
@@ -32,6 +34,7 @@ export default function Cuenta() {
         </View>
 
         <Boton titulo="Cerrar sesión" variante="secundario" onPress={cerrarSesion} />
+        <EliminarCuenta alTerminar={cerrarSesion} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -144,6 +147,92 @@ function TarjetaGuardada() {
           ) : <Boton titulo="Quitar tarjeta" variante="secundario" onPress={() => setConfirmar(true)} deshabilitado={Boolean(accion)} />
         ) : null}
       </View>
+    </View>
+  );
+}
+
+// Ley N.º 21.719 (derecho de supresión): eliminar la cuenta. Se borran los datos personales; los pagos,
+// el libro contable, los mensajes y las fotos de los trabajos se conservan sin el nombre.
+function EliminarCuenta({ alTerminar }) {
+  const [abierto, setAbierto] = useState(false);
+  const [estado, setEstado] = useState(null);         // { puede_eliminar, motivo }
+  const [password, setPassword] = useState('');
+  const [entiende, setEntiende] = useState(false);
+  const [error, setError] = useState(null);
+  const [errores, setErrores] = useState({});
+  const [enviando, setEnviando] = useState(false);
+  const [eliminada, setEliminada] = useState(false);
+
+  async function abrir() {
+    setAbierto(true);
+    setError(null);
+    try {
+      setEstado(await api.get('/auth/yo/eliminar'));
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function eliminar() {
+    setEnviando(true);
+    setError(null);
+    setErrores({});
+    try {
+      await api.post('/auth/yo/eliminar', { password });
+      setEliminada(true);
+    } catch (e) {
+      setErrores(e.campos ?? {});
+      if (!e.campos?.password) setError(e.message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (!abierto) {
+    return (
+      <Text style={estilos.enlacePeligro} onPress={abrir} accessibilityRole="button">Eliminar mi cuenta</Text>
+    );
+  }
+  if (eliminada) {
+    return (
+      <View style={[estilos.tarjeta, { marginTop: espacio.m }]}>
+        <Text style={estilos.titulo}>Eliminamos tu cuenta</Text>
+        <Text style={estilos.ayudaTema}>Borramos tus datos personales. Gracias por haber usado DeliMaster.</Text>
+        <View style={{ marginTop: espacio.m }}><Boton titulo="Entendido" onPress={alTerminar} /></View>
+      </View>
+    );
+  }
+  return (
+    <View style={[estilos.tarjeta, estilos.tarjetaPeligro]}>
+      <Text style={estilos.titulo}>Eliminar mi cuenta</Text>
+      {!estado ? (error ? <Aviso mensaje={error} /> : <ActivityIndicator color={colores.primario} />) : !estado.puede_eliminar ? (
+        <View style={{ gap: espacio.s }}>
+          <Aviso mensaje={estado.motivo} />
+          <Boton titulo="Volver" variante="secundario" onPress={() => setAbierto(false)} />
+        </View>
+      ) : (
+        <View style={{ gap: espacio.xs }}>
+          <Text style={estilos.punto}>
+            • Se borran tu nombre, correo, celular y comuna{ES_PRO ? ', tu ficha y tus datos bancarios' : ' y tu tarjeta guardada'}.
+          </Text>
+          <Text style={estilos.punto}>• No podrás volver a entrar con esta cuenta (más adelante puedes crear otra con el mismo correo).</Text>
+          <Text style={estilos.punto}>
+            • Se conservan, sin tu nombre, los pagos, el libro contable, los mensajes y las fotos de tus trabajos: lo exige la ley
+            y sirven de respaldo si hay un reclamo.
+          </Text>
+          <View style={{ marginTop: espacio.s }}>
+            <Campo etiqueta="Tu contraseña" value={password} onChangeText={setPassword} error={errores.password}
+              secureTextEntry autoComplete="current-password" textContentType="password" />
+          </View>
+          <Casilla marcada={entiende} onCambio={setEntiende}>Entiendo que esto no se puede deshacer.</Casilla>
+          <Aviso mensaje={error} />
+          <Boton titulo="Eliminar mi cuenta definitivamente" variante="peligro" onPress={eliminar} cargando={enviando}
+            deshabilitado={!password || !entiende} />
+          <View style={{ marginTop: espacio.xs }}>
+            <Boton titulo="Volver" variante="secundario" onPress={() => setAbierto(false)} />
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -273,4 +362,7 @@ const estilos = crearEstilos((colores) => ({
   opcionTextoElegida: { color: colores.primarioOscuro },
   ayudaTema: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.s },
   ok: { color: colores.exitoTexto, fontWeight: '700', fontSize: 14, marginBottom: espacio.xs },
+  enlacePeligro: { color: colores.error, fontWeight: '700', fontSize: 14, textAlign: 'center', paddingVertical: espacio.m },
+  tarjetaPeligro: { marginTop: espacio.m, borderColor: colores.errorBorde },
+  punto: { fontSize: 14, color: colores.texto, lineHeight: 20 },
 }));

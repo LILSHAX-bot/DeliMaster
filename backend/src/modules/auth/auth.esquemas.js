@@ -59,3 +59,8 @@ export const esquemaRestablecer = z.object({
 });
 
 export const esquemaTerminos = z.object({ version: z.string().trim().min(1).max(20) });
+
+// Eliminar la cuenta: se confirma con la contraseña
+export const esquemaEliminarCuenta = z.object({
+  password: z.string({ error: 'Ingresa tu contraseña' }).min(1, 'Ingresa tu contraseña').max(72),
+});

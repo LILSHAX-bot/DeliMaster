@@ -272,7 +272,7 @@ export async function registrarTransferencia(admin, prestadorId, { movimientos, 
 export async function moderacion() {
   const { rows } = await pool.query(`
     SELECT u.id, u.nombre, u.email, u.rol, u.activo, u.desactivado_motivo, u.desactivado_en,
-           count(*)::int AS bloqueados,
+           u.eliminada_en IS NOT NULL AS eliminada, count(*)::int AS bloqueados,
            (SELECT count(*) FROM mensajes t WHERE t.emisor_id = u.id)::int AS enviados,
            max(m.creado_en) AS ultimo_bloqueo,
            (SELECT array_agg(DISTINCT motivo)
@@ -295,8 +295,9 @@ export async function moderacion() {
 
 export async function cambiarEstadoUsuario(admin, id, { activo, motivo }) {
   if (id === admin.id) throw new AppError('No puedes desactivar tu propia cuenta', 422, 'ACCION_NO_PERMITIDA');
-  const { rows: [u] } = await pool.query('SELECT rol FROM usuarios WHERE id = $1', [id]);
+  const { rows: [u] } = await pool.query('SELECT rol, eliminada_en FROM usuarios WHERE id = $1', [id]);
   if (!u) throw new AppError('Usuario no encontrado', 404, 'USUARIO_NO_ENCONTRADO');
+  if (u.eliminada_en) throw new AppError('Esta cuenta fue eliminada por su titular y no se puede reactivar', 422, 'ACCION_NO_PERMITIDA');
   if (u.rol === 'admin') throw new AppError('Las cuentas de administración no se gestionan desde aquí', 422, 'ACCION_NO_PERMITIDA');
 
   const { rows } = await pool.query(

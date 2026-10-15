@@ -5,6 +5,7 @@ import { colores, crearEstilos, degradado, espacio, radio } from '../theme';
 export function Boton({ titulo, onPress, cargando = false, variante = 'primario', deshabilitado = false }) {
   const inactivo = cargando || deshabilitado;
   const secundario = variante === 'secundario';
+  const peligro = variante === 'peligro';   // acciones que no se pueden deshacer
   return (
     <Pressable
       accessibilityRole="button"
@@ -13,7 +14,7 @@ export function Boton({ titulo, onPress, cargando = false, variante = 'primario'
       disabled={inactivo}
       style={({ pressed }) => [
         estilos.base,
-        secundario ? estilos.secundario : [estilos.primario, degradado(colores.degradadoBoton)],
+        secundario ? estilos.secundario : peligro ? estilos.peligro : [estilos.primario, degradado(colores.degradadoBoton)],
         pressed && !inactivo && { transform: [{ scale: 0.97 }], opacity: 0.92 },
         inactivo && { opacity: 0.55 },
       ]}
@@ -37,5 +38,6 @@ const estilos = crearEstilos((colores) => ({
   },
   primario: { backgroundColor: colores.primario, boxShadow: colores.sombraFuerte },
   secundario: { backgroundColor: colores.primarioSuave, borderWidth: 1.5, borderColor: colores.primario },
+  peligro: { backgroundColor: colores.error },
   texto: { color: colores.sobrePrimario, fontSize: 16, fontWeight: '700', letterSpacing: 0.2 },
 }));

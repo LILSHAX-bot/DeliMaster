@@ -6,6 +6,7 @@ import {
 } from '../../middlewares/limites.js';
 import {
   esquemaRegistro, esquemaLogin, esquemaPerfil, esquemaCambioPassword, esquemaRecuperar, esquemaRestablecer, esquemaTerminos,
+  esquemaEliminarCuenta,
 } from './auth.esquemas.js';
 import * as servicio from './auth.servicio.js';
 
@@ -39,6 +40,14 @@ rutasAuth.post('/terminos', autenticar, validar(esquemaTerminos), async (req, re
 });
 
 // Cambiar la contraseña: cierra las demás sesiones y devuelve un token nuevo
+// Eliminar la cuenta (Ley N.º 21.719): primero se consulta si hay algo pendiente, luego se confirma con la contraseña
+rutasAuth.get('/yo/eliminar', autenticar, async (req, res) => {
+  res.json(await servicio.puedeEliminar(req.usuario));
+});
+rutasAuth.post('/yo/eliminar', autenticar, limiteCambioPassword, validar(esquemaEliminarCuenta), async (req, res) => {
+  res.json(await servicio.eliminarCuenta(req.usuario, req.body));
+});
+
 rutasAuth.put('/password', autenticar, limiteCambioPassword, validar(esquemaCambioPassword), async (req, res) => {
   res.json(await servicio.cambiarPassword(req.usuario.id, req.body));
 });

@@ -1,10 +1,11 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { pool, enTransaccion } from '../../db/pool.js';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { HORARIO_POR_DEFECTO } from '../prestadores/horario.js';
+import { quitarTarjeta } from '../pagos/pagos.servicio.js';
 import { registrarEventoSeguridad, ocultarCorreo } from '../../utils/seguridad.js';
 import { enviarCorreo } from '../../utils/correo.js';
 
@@ -202,4 +203,70 @@ export async function restablecerPassword({ email, codigo, nueva }) {
     registrarEventoSeguridad('password_restablecida', { usuario: usuario.id });
     return resultado;
   });
+}
+
+// ------------------------------------------------------------------ eliminar la cuenta
+// Ley N.º 21.719 (derecho de supresión): la persona elimina su cuenta desde la app. Se borran sus datos
+// personales y la cuenta queda cerrada; los registros de pagos, el libro contable, los mensajes y las
+// fotos de los trabajos se conservan sin su nombre (obligaciones contables y respaldo de reclamos).
+const pesos = (n) => `$${Number(n).toLocaleString('es-CL')}`;
+
+// Lo que impide eliminar la cuenta ahora (null si se puede)
+async function pendientesDe(usuario) {
+  const campo = usuario.rol === 'prestador' ? 'prestador_id' : 'cliente_id';
+  const { rows: [s] } = await pool.query(
+    `SELECT count(*)::int AS n FROM solicitudes WHERE ${campo} = $1 AND estado NOT IN ('cerrada', 'cancelada')`, [usuario.id]);
+  if (s.n === 1) return 'Tienes una solicitud en curso. Ciérrala o cancélala antes de eliminar tu cuenta.';
+  if (s.n > 1) return `Tienes ${s.n} solicitudes en curso. Ciérralas o cancélalas antes de eliminar tu cuenta.`;
+  if (usuario.rol === 'prestador') {
+    const { rows: [m] } = await pool.query(
+      `SELECT COALESCE(sum(monto_neto), 0)::int AS monto FROM ledger_movimientos
+        WHERE prestador_id = $1 AND estado IN ('retenido', 'liberado')`, [usuario.id]);
+    if (m.monto) return `Tienes ${pesos(m.monto)} por recibir. Podrás eliminar tu cuenta cuando el equipo te los transfiera.`;
+  }
+  return null;
+}
+
+export async function puedeEliminar(usuario) {
+  if (usuario.rol === 'admin') return { puede_eliminar: false, motivo: 'Las cuentas de administración no se eliminan desde aquí.' };
+  const motivo = await pendientesDe(usuario);
+  return { puede_eliminar: !motivo, motivo };
+}
+
+export async function eliminarCuenta(usuario, { password }) {
+  const { rows: [u] } = await pool.query('SELECT rol, password_hash FROM usuarios WHERE id = $1', [usuario.id]);
+  if (u.rol === 'admin') throw new AppError('Las cuentas de administración no se eliminan desde aquí', 422, 'ACCION_NO_PERMITIDA');
+  if (!(await bcrypt.compare(password, u.password_hash))) {
+    registrarEventoSeguridad('eliminacion_cuenta_fallida', { usuario: usuario.id });
+    const err = new AppError('La contraseña no es correcta', 422, 'DATOS_INVALIDOS');
+    err.campos = { password: 'La contraseña no es correcta' };
+    throw err;
+  }
+  const pendiente = await pendientesDe(usuario);
+  if (pendiente) throw new AppError(pendiente, 409, 'CUENTA_CON_PENDIENTES');
+
+  // Nadie podrá volver a entrar: la contraseña se reemplaza por una al azar que nadie conoce
+  const inservible = await bcrypt.hash(randomBytes(32).toString('hex'), 10);
+  await enTransaccion(async (db) => {
+    await db.query(
+      `UPDATE usuarios SET nombre = 'Cuenta eliminada', email = $2, telefono = NULL, comuna = NULL, password_hash = $3,
+              activo = false, desactivado_motivo = 'Eliminada por su titular', desactivado_por = NULL,
+              desactivado_en = now(), eliminada_en = now(), sesiones_desde = now()
+        WHERE id = $1`,
+      // El correo queda libre: la persona puede crear una cuenta nueva más adelante si quiere
+      [usuario.id, `eliminada-${usuario.id}@cuentas.delimaster.invalid`, inservible]);
+    await db.query('DELETE FROM codigos_recuperacion WHERE usuario_id = $1', [usuario.id]);
+    await db.query('DELETE FROM inscripciones WHERE usuario_id = $1', [usuario.id]);
+    if (u.rol === 'prestador') {
+      // Sale del catálogo y se borran su ficha y sus datos bancarios
+      await db.query(
+        `UPDATE prestadores SET descripcion = NULL, comunas_atendidas = '{}', disponible = false,
+                rut = NULL, banco = NULL, tipo_cuenta = NULL, numero_cuenta = NULL
+          WHERE usuario_id = $1`, [usuario.id]);
+      await db.query('DELETE FROM prestador_categorias WHERE prestador_id = $1', [usuario.id]);
+    }
+  });
+  await quitarTarjeta(usuario);   // la tarjeta guardada se elimina también en Transbank
+  registrarEventoSeguridad('cuenta_eliminada', { usuario: usuario.id, rol: u.rol });
+  return { eliminada: true };
 }

@@ -48,6 +48,18 @@ describe('Moderación del chat (HU-04)', () => {
     expect(llamadas.find((l) => l.metodo === 'PATCH').cuerpo).toEqual({ activo: true });
   });
 
+  test('una cuenta que su titular eliminó no ofrece reactivarla', async () => {
+    simularApi({
+      'GET /admin/moderacion': { umbral: 3, usuarios: [{
+        ...pedro, nombre: 'Cuenta eliminada', activo: false, eliminada: true,
+        desactivado_motivo: 'Eliminada por su titular', desactivado_en: '2026-10-15T12:00:00Z',
+      }] },
+    });
+    mostrar(<Moderacion />);
+    expect(await screen.findByText(/Motivo: Eliminada por su titular/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reactivar cuenta' })).not.toBeInTheDocument();
+  });
+
   test('sin bloqueos se muestra el estado vacío', async () => {
     simularApi({ 'GET /admin/moderacion': { umbral: 3, usuarios: [] } });
     mostrar(<Moderacion />);

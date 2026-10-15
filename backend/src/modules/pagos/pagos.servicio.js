@@ -327,6 +327,10 @@ export async function quitarTarjeta(usuario) {
 // Se pide a Transbank que olvide la tarjeta. Si no responde, igual deja de usarse en DeliMaster
 // (el identificador no sirve sin las credenciales del comercio).
 function eliminarEnTransbank(usuarioId, tbkUserCifrado) {
-  pasarela.eliminarInscripcion({ tbkUser: descifrar(tbkUserCifrado, PROPOSITO), usuario: usuarioId })
-    .catch((err) => console.error(`[tarjetas] Transbank no eliminó la inscripción de ${usuarioId}: ${err.message}`));
+  const avisar = (err) => console.error(`[tarjetas] Transbank no eliminó la inscripción de ${usuarioId}: ${err.message}`);
+  try {
+    Promise.resolve(pasarela.eliminarInscripcion({ tbkUser: descifrar(tbkUserCifrado, PROPOSITO), usuario: usuarioId })).catch(avisar);
+  } catch (err) {
+    avisar(err);   // por ejemplo, un identificador que ya no se puede descifrar (cambió el secreto del servidor)
+  }
 }

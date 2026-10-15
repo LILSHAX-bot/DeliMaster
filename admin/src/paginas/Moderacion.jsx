@@ -73,7 +73,10 @@ function Usuario({ u, alCambiar }) {
       {!u.activo ? (
         <>
           <p className="suave pequeno">Motivo: {u.desactivado_motivo} · {fechaHora(u.desactivado_en)}</p>
-          <button className="boton secundario" disabled={enviando} onClick={() => cambiar(true)}>Reactivar cuenta</button>
+          {/* Una cuenta que su titular eliminó no se puede reactivar */}
+          {u.eliminada ? null : (
+            <button className="boton secundario" disabled={enviando} onClick={() => cambiar(true)}>Reactivar cuenta</button>
+          )}
         </>
       ) : desactivando ? (
         <div className="fila-formulario">
