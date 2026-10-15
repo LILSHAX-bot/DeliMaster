@@ -4,8 +4,9 @@ import Recuperar from '../src/app/recuperar';
 import { abrirApp, simularApi, errorApi, usarVariante, tokenGuardado, cliente, prestador } from './ayudas';
 
 describe('Registro (términos obligatorios)', () => {
-  async function completar(user, { nombre, email, password }) {
-    await user.type(screen.getByLabelText('Nombre completo'), nombre);
+  async function completar(user, { nombre, apellido = 'Pérez', email, password }) {
+    await user.type(screen.getByLabelText('Nombre'), nombre);
+    await user.type(screen.getByLabelText('Apellido'), apellido);
     await user.type(screen.getByLabelText('Correo'), email);
     await user.type(screen.getByLabelText('Contraseña'), password);
   }
@@ -14,7 +15,7 @@ describe('Registro (términos obligatorios)', () => {
     const llamadas = simularApi({});
     await abrirApp({ ruta: '/registro', pantallas: { registro: Registro } });
     const user = userEvent.setup();
-    await completar(user, { nombre: 'Ana Pérez', email: 'ana@demo.cl', password: 'clave1234' });
+    await completar(user, { nombre: 'Ana', email: 'ana@demo.cl', password: 'clave1234' });
     const crear = screen.getByRole('button', { name: 'Crear cuenta' });
     expect(crear).toBeDisabled();
     await user.press(crear);
@@ -25,23 +26,36 @@ describe('Registro (términos obligatorios)', () => {
     const llamadas = simularApi({ 'POST /auth/registro': { token: 't-nuevo', usuario: { ...cliente, nombre: 'Ana Pérez' } } });
     await abrirApp({ ruta: '/registro', pantallas: { registro: Registro } });
     const user = userEvent.setup();
-    await completar(user, { nombre: 'Ana Pérez', email: 'ana@demo.cl', password: 'clave1234' });
+    await completar(user, { nombre: 'Ana', apellido: 'Pérez', email: 'ana@demo.cl', password: 'clave1234' });
     await user.press(screen.getByRole('checkbox'));
     expect(screen.getByRole('checkbox')).toBeChecked();
     await user.press(screen.getByRole('button', { name: 'Crear cuenta' }));
 
     expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
     expect(llamadas[0].cuerpo).toEqual({
-      nombre: 'Ana Pérez', email: 'ana@demo.cl', password: 'clave1234', rol: 'cliente', acepta_terminos: true,
+      nombre: 'Ana', apellido: 'Pérez', email: 'ana@demo.cl', password: 'clave1234', rol: 'cliente', acepta_terminos: true,
     });
     expect(tokenGuardado()).toBe('t-nuevo');
+  });
+
+  test('el apellido va en su propio campo y es obligatorio', async () => {
+    simularApi({});
+    await abrirApp({ ruta: '/registro', pantallas: { registro: Registro } });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Nombre'), 'Ana');
+    await user.type(screen.getByLabelText('Correo'), 'ana@demo.cl');
+    await user.type(screen.getByLabelText('Contraseña'), 'clave1234');
+    await user.press(screen.getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Apellido'), 'Pérez');
+    expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled();
   });
 
   test('la comuna se elige con un toque entre Chillán y Coihueco (y se puede desmarcar)', async () => {
     const llamadas = simularApi({ 'POST /auth/registro': { token: 't-nuevo', usuario: cliente } });
     await abrirApp({ ruta: '/registro', pantallas: { registro: Registro } });
     const user = userEvent.setup();
-    await completar(user, { nombre: 'Ana Pérez', email: 'ana@demo.cl', password: 'clave1234' });
+    await completar(user, { nombre: 'Ana', email: 'ana@demo.cl', password: 'clave1234' });
     expect(screen.getByRole('button', { name: '📍 Chillán' })).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: '📍 Chillán' }));
     await user.press(screen.getByRole('button', { name: '📍 Chillán' }));          // la desmarca
@@ -74,7 +88,8 @@ describe('Registro (términos obligatorios)', () => {
     const llamadas = simularApi({ 'POST /auth/registro': { token: 't', usuario: prestador } });
     await abrirApp({ ruta: '/registro', pantallas: { registro: Registro } });
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText('Nombre completo o de tu empresa'), 'María González');
+    await user.type(screen.getByLabelText('Nombre'), 'María');
+    await user.type(screen.getByLabelText('Apellido'), 'González');
     await user.type(screen.getByLabelText('Correo'), 'maria@demo.cl');
     await user.type(screen.getByLabelText('Contraseña'), 'clave1234');
 

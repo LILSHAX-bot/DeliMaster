@@ -2,7 +2,7 @@ import { describe, test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 describe('HU-03 · Pago en garantía con Webpay', { skip: !hayBaseDeDatos && motivoOmision }, () => {
   let app, pool, usarPasarela;
@@ -37,7 +37,7 @@ describe('HU-03 · Pago en garantía con Webpay', { skip: !hayBaseDeDatos && mot
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
+      .send({ rol, ...partirNombre(nombre), email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
     return { id: body.usuario.id, token: body.token };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);

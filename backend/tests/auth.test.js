@@ -9,7 +9,8 @@ describe('HU-10 · Registro e inicio de sesión', { skip: !hayBaseDeDatos && mot
 
   const cliente = {
     rol: 'cliente',
-    nombre: 'Ana Pérez',
+    nombre: 'Ana',
+    apellido: 'Pérez',
     email: 'Ana.Perez@Correo.cl',
     password: 'clave1234', acepta_terminos: true,
     telefono: '9 1234 5678',
@@ -31,10 +32,21 @@ describe('HU-10 · Registro e inicio de sesión', { skip: !hayBaseDeDatos && mot
     assert.equal(res.body.usuario.email, 'ana.perez@correo.cl'); // normalizado
     assert.equal(res.body.usuario.telefono, '912345678');
     assert.equal(res.body.usuario.password_hash, undefined);
+    // Nombre y apellido por separado; "nombre" es el nombre completo que se muestra
+    assert.deepEqual([res.body.usuario.nombre, res.body.usuario.nombres, res.body.usuario.apellidos], ['Ana Pérez', 'Ana', 'Pérez']);
 
     const { rows } = await pool.query('SELECT password_hash FROM usuarios');
     assert.notEqual(rows[0].password_hash, cliente.password);
     assert.match(rows[0].password_hash, /^\$2[aby]\$12\$/); // Bcrypt con costo 12
+  });
+
+  test('el apellido es obligatorio y va en su propio campo', async () => {
+    const { apellido: _a, ...sinApellido } = cliente;
+    const res = await request(app).post('/api/auth/registro').send({ ...sinApellido, nombre: 'Ana Pérez' });
+    assert.equal(res.status, 422);
+    assert.equal(res.body.error.campos.apellido, 'Ingresa tu apellido');
+    const corto = await request(app).post('/api/auth/registro').send({ ...cliente, apellido: ' ' });
+    assert.equal(corto.status, 422);
   });
 
   test('registrar un prestador crea también su ficha profesional', async () => {

@@ -2,7 +2,7 @@ import { describe, test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 // Modalidad "visita + cotización": el cliente paga la visita, el prestador la recibe al llegar
 // (código de llegada), cotiza en la app y, si el cliente acepta, se paga el saldo con garantía.
@@ -35,7 +35,7 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `v${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
+      .send({ rol, ...partirNombre(nombre), email: `v${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
     return { id: body.usuario.id, token: body.token };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);

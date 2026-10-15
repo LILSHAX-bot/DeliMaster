@@ -2,7 +2,7 @@ import { describe, test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 describe('Panel de administración (HU-13, HU-14, HU-16)', { skip: !hayBaseDeDatos && motivoOmision }, () => {
   let app, pool, usarPasarela, firmarToken;
@@ -35,7 +35,7 @@ describe('Panel de administración (HU-13, HU-14, HU-16)', { skip: !hayBaseDeDat
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `a${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán', telefono: '+56911112222' });
+      .send({ rol, ...partirNombre(nombre), email: `a${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán', telefono: '+56911112222' });
     return { id: body.usuario.id, token: body.token, email: `a${n}@test.cl` };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);

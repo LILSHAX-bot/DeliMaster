@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { io as clienteSocket } from 'socket.io-client';
 import os from 'node:os';
 import path from 'node:path';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 // Las fotos del chat se guardan en una carpeta temporal, no en backend/uploads
 process.env.CARPETA_EVIDENCIAS = path.join(os.tmpdir(), `delimaster-chat-${process.pid}`);
@@ -39,7 +39,7 @@ describe('HU-04 · Chat con filtro anti-fuga', { skip: !hayBaseDeDatos && motivo
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `c${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
+      .send({ rol, ...partirNombre(nombre), email: `c${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
     return { id: body.usuario.id, token: body.token };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);

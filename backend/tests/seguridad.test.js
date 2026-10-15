@@ -8,7 +8,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { io as clienteSocket } from 'socket.io-client';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 describe('Seguridad · OWASP API Top 10', { skip: !hayBaseDeDatos && motivoOmision }, () => {
   let app, pool, servidor, url, iniciarSocket, cerrarSocket, firmarToken;
@@ -37,7 +37,7 @@ describe('Seguridad · OWASP API Top 10', { skip: !hayBaseDeDatos && motivoOmisi
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `s${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán', telefono: '+56987654321' });
+      .send({ rol, ...partirNombre(nombre), email: `s${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán', telefono: '+56987654321' });
     return { id: body.usuario.id, token: body.token, email: `s${n}@test.cl` };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);
@@ -162,7 +162,7 @@ describe('Seguridad · OWASP API Top 10', { skip: !hayBaseDeDatos && motivoOmisi
     assert.equal(admin.status, 422);
 
     const extra = await request(app).post('/api/auth/registro')
-      .send({ rol: 'cliente', nombre: 'Colado', email: 'x@test.cl', password: 'clave1234', acepta_terminos: true, activo: false, id: randomUUID() });
+      .send({ rol: 'cliente', nombre: 'Colado', apellido: 'Prueba', email: 'x@test.cl', password: 'clave1234', acepta_terminos: true, activo: false, id: randomUUID() });
     assert.equal(extra.status, 201);
     assert.equal(extra.body.usuario.rol, 'cliente');
 

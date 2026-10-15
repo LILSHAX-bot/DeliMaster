@@ -18,10 +18,17 @@ const telefono = z.string().trim()
   .transform((t) => t.replace(/[\s-]/g, ''))
   .pipe(z.string().regex(/^(\+?56)?9\d{8}$/, 'El teléfono debe ser un celular chileno válido'));
 
+// Nombre y apellido van por separado: así la persona siempre indica su apellido
+const nombre = z.string({ error: 'Ingresa tu nombre' }).trim().min(2, 'El nombre es muy corto').max(60)
+  .transform((t) => t.replace(/\s+/g, ' '));
+const apellido = z.string({ error: 'Ingresa tu apellido' }).trim().min(2, 'Ingresa tu apellido').max(60)
+  .transform((t) => t.replace(/\s+/g, ' '));
+
 export const esquemaRegistro = z.object({
   // El rol admin nunca se puede crear desde el registro público.
   rol: z.enum(['cliente', 'prestador'], { error: 'El rol debe ser cliente o prestador' }),
-  nombre: z.string().trim().min(2, 'El nombre es muy corto').max(100),
+  nombre,
+  apellido,
   email,
   password: esquemaPassword,
   telefono: telefono.optional(),
@@ -39,7 +46,8 @@ export const esquemaLogin = z.object({
 
 // Datos que cada persona puede editar de su cuenta (el correo no se cambia aquí)
 export const esquemaPerfil = z.object({
-  nombre: z.string().trim().min(2, 'El nombre es muy corto').max(100).optional(),
+  nombre: nombre.optional(),
+  apellido: apellido.optional(),
   // Vacío = quitar el celular
   telefono: z.union([telefono, z.literal('').transform(() => null), z.null()]).optional(),
   comuna: esquemaComuna.optional(),

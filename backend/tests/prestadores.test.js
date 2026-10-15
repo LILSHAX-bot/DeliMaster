@@ -2,7 +2,7 @@ import { describe, test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !hayBaseDeDatos && motivoOmision }, () => {
   let app;
@@ -21,7 +21,7 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
   async function crearPrestador(nombre, ficha) {
     n++;
     const { body } = await request(app).post('/api/auth/registro').send({
-      rol: 'prestador', nombre, email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true, telefono: '912345678',
+      rol: 'prestador', ...partirNombre(nombre), email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true, telefono: '912345678',
     });
     const res = await request(app).put('/api/prestadores/yo')
       .set('Authorization', `Bearer ${body.token}`).send(ficha);
@@ -85,7 +85,7 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
 
   test('un cliente no puede editar una ficha de prestador', async () => {
     const { body } = await request(app).post('/api/auth/registro').send({
-      rol: 'cliente', nombre: 'Ana', email: 'ana@test.cl', password: 'clave1234', acepta_terminos: true,
+      rol: 'cliente', nombre: 'Ana', apellido: 'Pérez', email: 'ana@test.cl', password: 'clave1234', acepta_terminos: true,
     });
     const res = await request(app).put('/api/prestadores/yo')
       .set('Authorization', `Bearer ${body.token}`).send({ disponible: false });
@@ -117,7 +117,7 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
   test('HU-07: ordena por reputación ponderada, no solo por promedio', async () => {
     const unaResena = await crearPrestador('Una reseña 5★', { categorias: ['poda-altura'] });
     const experto = await crearPrestador('40 reseñas 4,8★', { categorias: ['poda-altura'] });
-    const nuevo = await crearPrestador('Nuevo', { categorias: ['poda-altura'] });
+    const nuevo = await crearPrestador('Nuevo maestro', { categorias: ['poda-altura'] });
     const malo = await crearPrestador('10 reseñas 3★', { categorias: ['poda-altura'] });
     await reputacion(unaResena.id, 5, 1);
     await reputacion(experto.id, 4.8, 40);
@@ -125,7 +125,7 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
 
     const res = await request(app).get('/api/prestadores?categoria=poda-altura');
     assert.deepEqual(res.body.prestadores.map((p) => p.nombre),
-      ['40 reseñas 4,8★', 'Una reseña 5★', 'Nuevo', '10 reseñas 3★']);
+      ['40 reseñas 4,8★', 'Una reseña 5★', 'Nuevo maestro', '10 reseñas 3★']);
     assert.ok(nuevo.id);
   });
 
@@ -170,7 +170,7 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
   test('el maestro elige sus días y horario al registrarse; el cliente los ve en el perfil y el catálogo', async () => {
     n++;
     const { body, status } = await request(app).post('/api/auth/registro').send({
-      rol: 'prestador', nombre: 'Luis Horario', email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true,
+      rol: 'prestador', nombre: 'Luis', apellido: 'Horario', email: `p${n}@test.cl`, password: 'clave1234', acepta_terminos: true,
       horario: { dias: [6, 1, 3, 1], desde: '08:30', hasta: '17:00' },
     });
     assert.equal(status, 201, JSON.stringify(body));

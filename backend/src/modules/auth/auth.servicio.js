@@ -23,9 +23,17 @@ const MINUTOS_CODIGO = 15;
 const INTENTOS_CODIGO = 5;
 
 // Datos que se pueden devolver al propio usuario. Nunca incluye password_hash.
-const COLUMNAS_PUBLICAS = 'id, rol, nombre, email, telefono, comuna, creado_en, terminos_version';
+const COLUMNAS_PUBLICAS = 'id, rol, nombre, nombres, apellidos, email, telefono, comuna, creado_en, terminos_version';
 
-const publico = (u) => ({ ...u, terminos_pendientes: u.terminos_version !== VERSION_TERMINOS });
+// Nombre y apellido por separado. Las cuentas anteriores a la migración 018 solo tienen el nombre completo:
+// la primera palabra se toma como nombre y el resto como apellido.
+function separarNombre(u) {
+  if (u.nombres) return { nombres: u.nombres, apellidos: u.apellidos ?? '' };
+  const [primero, ...resto] = (u.nombre ?? '').split(' ');
+  return { nombres: primero, apellidos: resto.join(' ') };
+}
+
+const publico = (u) => ({ ...u, ...separarNombre(u), terminos_pendientes: u.terminos_version !== VERSION_TERMINOS });
 
 export function firmarToken(usuario) {
   return jwt.sign({ rol: usuario.rol }, config.jwtSecret, {
@@ -36,15 +44,16 @@ export function firmarToken(usuario) {
   });
 }
 
-export async function registrar({ rol, nombre, email, password, telefono, comuna, horario }) {
+export async function registrar({ rol, nombre, apellido, email, password, telefono, comuna, horario }) {
   const passwordHash = await bcrypt.hash(password, COSTO_BCRYPT);
   try {
     const usuario = await enTransaccion(async (db) => {
+      // "nombre" guarda el nombre completo, que es el que se muestra en la app
       const { rows } = await db.query(
-        `INSERT INTO usuarios (rol, nombre, email, telefono, password_hash, comuna, terminos_version, terminos_aceptados_en)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+        `INSERT INTO usuarios (rol, nombre, nombres, apellidos, email, telefono, password_hash, comuna, terminos_version, terminos_aceptados_en)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
          RETURNING ${COLUMNAS_PUBLICAS}`,
-        [rol, nombre, email, telefono ?? null, passwordHash, comuna ?? null, VERSION_TERMINOS],
+        [rol, `${nombre} ${apellido}`, nombre, apellido, email, telefono ?? null, passwordHash, comuna ?? null, VERSION_TERMINOS],
       );
       // Un prestador tiene además su ficha profesional (se completa después en su perfil).
       if (rol === 'prestador') {
@@ -105,13 +114,28 @@ export async function aceptarTerminos(id, { version }) {
   return obtenerPerfil(id);
 }
 
-// Nombre, celular y comuna (el correo identifica la cuenta y no se cambia aquí)
+// Nombre, apellido, celular y comuna (el correo identifica la cuenta y no se cambia aquí)
 export async function actualizarPerfil(id, datos) {
+  const cambios = { ...datos };
+  if ('nombre' in datos || 'apellido' in datos) {
+    // Se completa la parte que no cambió y se vuelve a armar el nombre completo
+    const { rows: [u] } = await pool.query('SELECT nombre, nombres, apellidos FROM usuarios WHERE id = $1', [id]);
+    const actual = separarNombre(u);
+    const nombres = datos.nombre ?? actual.nombres;
+    const apellidos = datos.apellido ?? actual.apellidos;
+    if (!apellidos) {
+      const err = new AppError('Ingresa tu apellido', 422, 'DATOS_INVALIDOS');
+      err.campos = { apellido: 'Ingresa tu apellido' };
+      throw err;
+    }
+    Object.assign(cambios, { nombre: `${nombres} ${apellidos}`, nombres, apellidos });
+    delete cambios.apellido;
+  }
   const campos = [];
   const valores = [id];
-  for (const columna of ['nombre', 'telefono', 'comuna']) {
-    if (columna in datos) {
-      valores.push(datos[columna]);
+  for (const columna of ['nombre', 'nombres', 'apellidos', 'telefono', 'comuna']) {
+    if (columna in cambios) {
+      valores.push(cambios[columna]);
       campos.push(`${columna} = $${valores.length}`);
     }
   }
@@ -249,7 +273,8 @@ export async function eliminarCuenta(usuario, { password }) {
   const inservible = await bcrypt.hash(randomBytes(32).toString('hex'), 10);
   await enTransaccion(async (db) => {
     await db.query(
-      `UPDATE usuarios SET nombre = 'Cuenta eliminada', email = $2, telefono = NULL, comuna = NULL, password_hash = $3,
+      `UPDATE usuarios SET nombre = 'Cuenta eliminada', nombres = NULL, apellidos = NULL, email = $2, telefono = NULL,
+              comuna = NULL, password_hash = $3,
               activo = false, desactivado_motivo = 'Eliminada por su titular', desactivado_por = NULL,
               desactivado_en = now(), eliminada_en = now(), sesiones_desde = now()
         WHERE id = $1`,

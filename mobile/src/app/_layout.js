@@ -6,8 +6,12 @@ import { ColaProvider } from '../context/cola';
 import { TemaProvider, useTema } from '../context/tema';
 import { InstalarEnIphone } from '../components/InstalarEnIphone';
 import { FondoPantalla } from '../components/FondoPantalla';
+import { BotonInicio } from '../components/BotonInicio';
 import { ES_PRO, NOMBRE_APP } from '../lib/variante';
 import { colores, degradado } from '../theme';
+
+// Pantallas interiores (con sesión): llevan un botón para volver al inicio en el encabezado
+const conInicio = (opciones) => ({ ...opciones, headerRight: () => <BotonInicio /> });
 
 function Navegacion() {
   const { usuario, cargando } = useSesion();
@@ -65,27 +69,27 @@ function Navegacion() {
         {/* DeliMaster Pro (prestador): panel, ficha y verificaciones */}
         <Stack.Protected guard={habilitado && ES_PRO}>
           <Stack.Screen name="panel" options={{ title: NOMBRE_APP }} />
-          <Stack.Screen name="ficha" options={{ title: 'Editar mi ficha' }} />
-          <Stack.Screen name="verificaciones" options={{ title: 'Verificaciones' }} />
-          <Stack.Screen name="recibidas" options={{ title: 'Solicitudes recibidas' }} />
-          <Stack.Screen name="trabajo/[id]" options={{ title: 'Detalle del trabajo' }} />
-          <Stack.Screen name="finanzas" options={{ title: 'Mis finanzas' }} />
-          <Stack.Screen name="datos-pago" options={{ title: 'Datos para recibir pagos' }} />
+          <Stack.Screen name="ficha" options={conInicio({ title: 'Editar mi ficha' })} />
+          <Stack.Screen name="verificaciones" options={conInicio({ title: 'Verificaciones' })} />
+          <Stack.Screen name="recibidas" options={conInicio({ title: 'Solicitudes recibidas' })} />
+          <Stack.Screen name="trabajo/[id]" options={conInicio({ title: 'Detalle del trabajo' })} />
+          <Stack.Screen name="finanzas" options={conInicio({ title: 'Mis finanzas' })} />
+          <Stack.Screen name="datos-pago" options={conInicio({ title: 'Datos para recibir pagos' })} />
         </Stack.Protected>
 
         {/* DeliMaster Lite (cliente): inicio con sus solicitudes, maestros disponibles (HU-01) y su perfil (HU-02) */}
         <Stack.Protected guard={habilitado && !ES_PRO}>
           <Stack.Screen name="index" options={{ title: 'DeliMaster' }} />
-          <Stack.Screen name="maestros" options={{ title: 'Maestros disponibles' }} />
-          <Stack.Screen name="prestador/[id]" options={{ title: 'Perfil del maestro' }} />
-          <Stack.Screen name="nueva-solicitud" options={{ title: 'Pedir un servicio' }} />
-          <Stack.Screen name="solicitud/[id]" options={{ title: 'Mi solicitud' }} />
+          <Stack.Screen name="maestros" options={conInicio({ title: 'Maestros disponibles' })} />
+          <Stack.Screen name="prestador/[id]" options={conInicio({ title: 'Perfil del maestro' })} />
+          <Stack.Screen name="nueva-solicitud" options={conInicio({ title: 'Pedir un servicio' })} />
+          <Stack.Screen name="solicitud/[id]" options={conInicio({ title: 'Mi solicitud' })} />
         </Stack.Protected>
 
         {/* Compartido por ambas apps: chat de una solicitud (HU-04) y la cuenta */}
         <Stack.Protected guard={habilitado}>
-          <Stack.Screen name="chat/[id]" options={{ title: 'Chat' }} />
-          <Stack.Screen name="cuenta" options={{ title: 'Mi cuenta' }} />
+          <Stack.Screen name="chat/[id]" options={conInicio({ title: 'Chat' })} />
+          <Stack.Screen name="cuenta" options={conInicio({ title: 'Mi cuenta' })} />
         </Stack.Protected>
 
         {/* Documentos legales: se pueden leer siempre, con o sin sesión */}

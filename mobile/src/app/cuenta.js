@@ -247,9 +247,11 @@ function Enlace({ texto, onPress }) {
 }
 
 function MisDatos({ usuario, alGuardar }) {
-  const [datos, setDatos] = useState({
-    nombre: usuario.nombre, telefono: usuario.telefono ?? '', comuna: usuario.comuna ?? '',
+  // Las cuentas antiguas solo tienen el nombre completo: el servidor ya lo separa en nombres y apellidos
+  const inicial = (u) => ({
+    nombre: u.nombres ?? u.nombre, apellido: u.apellidos ?? '', telefono: u.telefono ?? '', comuna: u.comuna ?? '',
   });
+  const [datos, setDatos] = useState(inicial(usuario));
   const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
   const [exito, setExito] = useState(null);
@@ -261,11 +263,11 @@ function MisDatos({ usuario, alGuardar }) {
     setError(null);
     setErrores({});
     try {
-      const cuerpo = { nombre: datos.nombre.trim(), telefono: datos.telefono.trim() };
+      const cuerpo = { nombre: datos.nombre.trim(), apellido: datos.apellido.trim(), telefono: datos.telefono.trim() };
       if (datos.comuna.trim()) cuerpo.comuna = datos.comuna.trim();
       const { usuario: u } = await api.put('/auth/yo', cuerpo);
       alGuardar(u);
-      setDatos({ nombre: u.nombre, telefono: u.telefono ?? '', comuna: u.comuna ?? '' });
+      setDatos(inicial(u));
       setExito('Datos guardados.');
     } catch (e) {
       setErrores(e.campos ?? {});
@@ -280,14 +282,22 @@ function MisDatos({ usuario, alGuardar }) {
       <Text style={estilos.titulo}>Mis datos</Text>
       <Aviso mensaje={error} />
       {exito ? <Text style={estilos.exito}>{exito}</Text> : null}
-      <Campo etiqueta="Nombre" value={datos.nombre} onChangeText={cambiar('nombre')} error={errores.nombre} autoComplete="name" />
+      <View style={estilos.filaNombre}>
+        <View style={{ flex: 1 }}>
+          <Campo etiqueta="Nombre" value={datos.nombre} onChangeText={cambiar('nombre')} error={errores.nombre} autoComplete="given-name" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Campo etiqueta="Apellido" value={datos.apellido} onChangeText={cambiar('apellido')} error={errores.apellido} autoComplete="family-name" />
+        </View>
+      </View>
       <Text style={estilos.etiqueta}>Correo</Text>
       <Text style={estilos.fijo}>{usuario.email}</Text>
       <Campo etiqueta="Celular (opcional)" value={datos.telefono} onChangeText={cambiar('telefono')} error={errores.telefono}
         placeholder="9 1234 5678" keyboardType="phone-pad" ayuda="Nunca se muestra a la otra parte. Déjalo vacío para quitarlo." />
       <SelectorComuna etiqueta="Comuna" valor={datos.comuna || null} onCambio={(c) => cambiar('comuna')(c ?? '')}
         error={errores.comuna} />
-      <Boton titulo="Guardar datos" onPress={guardar} cargando={guardando} deshabilitado={datos.nombre.trim().length < 2} />
+      <Boton titulo="Guardar datos" onPress={guardar} cargando={guardando}
+        deshabilitado={datos.nombre.trim().length < 2 || datos.apellido.trim().length < 2} />
     </View>
   );
 }
@@ -365,4 +375,5 @@ const estilos = crearEstilos((colores) => ({
   enlacePeligro: { color: colores.error, fontWeight: '700', fontSize: 14, textAlign: 'center', paddingVertical: espacio.m },
   tarjetaPeligro: { marginTop: espacio.m, borderColor: colores.errorBorde },
   punto: { fontSize: 14, color: colores.texto, lineHeight: 20 },
+  filaNombre: { flexDirection: 'row', gap: espacio.s },
 }));

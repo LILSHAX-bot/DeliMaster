@@ -7,16 +7,22 @@ import * as almacen from './almacen.js';
 // Bajo este nivel de confianza la app pide al prestador revisar el monto con más atención
 export const CONFIANZA_MINIMA = 0.6;
 
-// Estados en los que el prestador ya tiene el trabajo y puede registrar gastos
+// Estados en los que el prestador ya tiene el trabajo y puede ver sus gastos
 const ESTADOS_CON_GASTOS = ['confirmada', 'pagada', 'finalizada', 'cerrada', 'en_disputa'];
+// Solo mientras hace el trabajo puede agregarlos, quitarlos o adjuntarles la boleta: una vez que lo marca
+// como terminado quedan fijos (el cliente los revisa y puede apelarlos; no se pueden inflar ni esconder después)
+export const ESTADOS_GASTOS_EDITABLES = ['confirmada', 'pagada'];
 
-async function trabajoDelPrestador(usuario, solicitudId) {
+async function trabajoDelPrestador(usuario, solicitudId, { editar = false } = {}) {
   const { rows } = await pool.query(
     'SELECT id, estado, prestador_id, precio_acordado FROM solicitudes WHERE id = $1', [solicitudId]);
   const s = rows[0];
   if (!s || s.prestador_id !== usuario.id) throw new AppError('Trabajo no encontrado', 404, 'TRABAJO_NO_ENCONTRADO');
   if (!ESTADOS_CON_GASTOS.includes(s.estado)) {
     throw new AppError('Podrás registrar gastos cuando aceptes el trabajo', 409, 'ESTADO_INVALIDO');
+  }
+  if (editar && !ESTADOS_GASTOS_EDITABLES.includes(s.estado)) {
+    throw new AppError('El trabajo ya está marcado como terminado: los gastos ya no se pueden modificar', 409, 'GASTOS_CERRADOS');
   }
   return s;
 }
@@ -25,7 +31,7 @@ async function trabajoDelPrestador(usuario, solicitudId) {
 // Guarda la foto, la lee con el OCR y devuelve el total PROPUESTO. El gasto se crea recién cuando
 // el prestador confirma (o corrige) el monto.
 export async function leerYGuardarBoleta(usuario, solicitudId, imagenBase64, urlApi) {
-  await trabajoDelPrestador(usuario, solicitudId);
+  await trabajoDelPrestador(usuario, solicitudId, { editar: true });
   const imagen = almacen.decodificarImagen(imagenBase64);
   const archivo = await almacen.guardar(imagen);
   const lectura = await leerBoleta(imagen.buffer);
@@ -47,7 +53,7 @@ export async function leerYGuardarBoleta(usuario, solicitudId, imagenBase64, url
 
 // ------------------------------------------------------------------ gastos
 export async function crearGasto(usuario, solicitudId, { monto, descripcion, boleta_id: boletaId }) {
-  await trabajoDelPrestador(usuario, solicitudId);
+  await trabajoDelPrestador(usuario, solicitudId, { editar: true });
   let origen = 'manual';
   let confianza = null;
 
@@ -76,6 +82,7 @@ export async function adjuntarBoleta(usuario, gastoId, boletaId) {
   const { rows: [g] } = await pool.query(
     'SELECT id, solicitud_id, boleta_id FROM gastos WHERE id = $1 AND prestador_id = $2', [gastoId, usuario.id]);
   if (!g) throw new AppError('Gasto no encontrado', 404, 'GASTO_NO_ENCONTRADO');
+  await trabajoDelPrestador(usuario, g.solicitud_id, { editar: true });
   if (g.boleta_id) throw new AppError('Este gasto ya tiene su boleta', 409, 'YA_TIENE_BOLETA');
   const { rows: [b] } = await pool.query(
     `SELECT b.id, (SELECT count(*) FROM gastos x WHERE x.boleta_id = b.id)::int AS usos
@@ -145,10 +152,14 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
       ganancia_neta: neto - totalGastos,
       ingreso_confirmado: ledger[0]?.pagos > 0 && !pendiente,   // false = aún es una estimación (falta un pago)
     },
+    editable: ESTADOS_GASTOS_EDITABLES.includes(s.estado),
   };
 }
 
 export async function eliminarGasto(usuario, gastoId) {
+  const { rows: [g] } = await pool.query('SELECT solicitud_id FROM gastos WHERE id = $1 AND prestador_id = $2', [gastoId, usuario.id]);
+  if (!g) throw new AppError('Gasto no encontrado', 404, 'GASTO_NO_ENCONTRADO');
+  await trabajoDelPrestador(usuario, g.solicitud_id, { editar: true });
   const { rows } = await pool.query(
     `DELETE FROM gastos WHERE id = $1 AND prestador_id = $2 RETURNING boleta_id`, [gastoId, usuario.id]);
   if (!rows[0]) throw new AppError('Gasto no encontrado', 404, 'GASTO_NO_ENCONTRADO');

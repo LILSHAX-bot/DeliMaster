@@ -17,6 +17,24 @@ const diasHasta = (dia) => {
   return Math.round((new Date(`${dia}T00:00:00`) - hoy) / 86_400_000);
 };
 
+// Con cuántos días de anticipación se puede renovar un certificado (igual que en el servidor)
+const DIAS_RENOVACION = 15;
+
+// Situación de un oficio regulado según la verificación más reciente (las reemplazadas por una renovación no cuentan):
+//  · verificado  → aprobada y vigente: no se ofrece verificarse de nuevo
+//  · por_vencer  → aprobada, vence pronto: se ofrece renovar
+//  · en_revision → pendiente: se espera la revisión del equipo
+//  · null        → nunca se pidió, venció o fue rechazada: se ofrece solicitar
+function situacion(lista, slug) {
+  const v = lista.find((x) => x.categoria === slug && !x.renovada);
+  if (!v) return { estado: null };
+  if (v.estado === 'pendiente') return { estado: 'en_revision', v };
+  if (v.estado === 'aprobada') {
+    return { estado: v.vence_en && diasHasta(v.vence_en) <= DIAS_RENOVACION ? 'por_vencer' : 'verificado', v };
+  }
+  return { estado: null, v };
+}
+
 // DeliMaster Pro: solicitud, seguimiento y renovación de verificaciones oficiales (HU-11, HU-17)
 export default function Verificaciones() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
@@ -36,11 +54,14 @@ export default function Verificaciones() {
   );
 
   useEffect(() => {
-    Promise.all([api.get('/categorias'), cargarLista()])
-      .then(([cat]) => {
+    Promise.all([api.get('/categorias'), api.get('/prestadores/yo/verificaciones')])
+      .then(([cat, v]) => {
         const r = cat.categorias.filter((c) => c.requiere_verificacion);
+        setLista(v.verificaciones);
         setReguladas(r);
-        if (r.length) setCategoria(r[0].slug);
+        // Parte en el primer oficio en que aún no está verificado
+        const pendiente = r.find((c) => situacion(v.verificaciones, c.slug).estado !== 'verificado') ?? r[0];
+        if (pendiente) setCategoria(pendiente.slug);
       })
       .catch((e) => setError(e.message));
   }, [cargarLista]);
@@ -75,6 +96,8 @@ export default function Verificaciones() {
 
   const seleccionada = reguladas.find((c) => c.slug === categoria);
   const esSec = seleccionada?.organismo === 'SEC';
+  const { estado: estadoActual, v: actual } = situacion(lista, categoria);
+  const ofrecerFormulario = !['verificado', 'en_revision'].includes(estadoActual);
 
   return (
     <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
@@ -86,14 +109,36 @@ export default function Verificaciones() {
 
         <View style={estilos.chips}>
           {reguladas.map((c) => (
-            <Chip key={c.slug} texto={`${c.nombre} · ${c.organismo}`} activo={categoria === c.slug}
-              onPress={() => setCategoria(c.slug)} />
+            <Chip key={c.slug} activo={categoria === c.slug} onPress={() => { setCategoria(c.slug); setExito(null); setError(null); }}
+              texto={`${situacion(lista, c.slug).estado === 'verificado' ? '✓ ' : ''}${c.nombre} · ${c.organismo}`} />
           ))}
         </View>
 
         <Aviso mensaje={error} />
         {exito ? <Text style={estilos.exito}>{exito}</Text> : null}
 
+        {/* Ya verificado (o en revisión) en este oficio: se dice claramente en vez de ofrecer verificarse otra vez */}
+        {estadoActual === 'verificado' ? (
+          <View style={estilos.yaVerificado}>
+            <Text style={estilos.yaVerificadoTitulo}>✅ Ya estás verificado por la {actual.organismo} en {seleccionada?.nombre}</Text>
+            <Text style={estilos.yaVerificadoTexto}>
+              {actual.vence_en ? `Vigente hasta el ${fechaDia(actual.vence_en)}. ` : ''}
+              Apareces en el catálogo para este servicio.{actual.vence_en ? ' Te avisaremos cuando debas renovarlo.' : ''}
+            </Text>
+          </View>
+        ) : estadoActual === 'en_revision' ? (
+          <View style={estilos.enRevision}>
+            <Text style={estilos.enRevisionTitulo}>⏳ Tu solicitud para {seleccionada?.nombre} está en revisión</Text>
+            <Text style={estilos.enRevisionTexto}>La enviaste el {fecha(actual.creado_en)}. Te avisaremos cuando el equipo la revise.</Text>
+          </View>
+        ) : estadoActual === 'por_vencer' ? (
+          <Text style={estilos.motivo}>
+            Tu verificación de {seleccionada?.nombre} vence el {fechaDia(actual.vence_en)}. Envía tu certificado nuevo para renovarla.
+          </Text>
+        ) : null}
+
+        {ofrecerFormulario ? (
+          <>
         <Campo
           etiqueta={`N.º de registro ${seleccionada?.organismo ?? ''}`}
           value={numero}
@@ -114,8 +159,10 @@ export default function Verificaciones() {
             ayuda="Descarga tu certificado de instalador autorizado en sec.cl con tu ClaveÚnica: el código está bajo el QR. Vence a los 3 meses y te pediremos renovarlo."
           />
         ) : null}
-        <Boton titulo="Enviar solicitud" onPress={solicitar} cargando={enviando}
+        <Boton titulo={estadoActual === 'por_vencer' ? 'Renovar verificación' : 'Enviar solicitud'} onPress={solicitar} cargando={enviando}
           deshabilitado={!numero.trim() || (esSec && !codigo.trim())} />
+          </>
+        ) : null}
       </View>
 
       <Text style={estilos.subtitulo}>Mis solicitudes</Text>
@@ -163,4 +210,12 @@ const estilos = crearEstilos((colores) => ({
   suave: { fontSize: 14, color: colores.textoSuave, marginTop: espacio.xs },
   motivo: { fontSize: 14, color: colores.error, marginTop: espacio.s },
   exito: { color: colores.verificado, fontSize: 14, marginBottom: espacio.m, fontWeight: '600' },
+  yaVerificado: {
+    backgroundColor: colores.exitoSuave, borderRadius: radio.s, padding: espacio.m, borderWidth: 1, borderColor: colores.exitoBorde,
+  },
+  yaVerificadoTitulo: { fontSize: 15, fontWeight: '800', color: colores.verificado },
+  yaVerificadoTexto: { fontSize: 14, color: colores.texto, marginTop: espacio.xs, lineHeight: 20 },
+  enRevision: { backgroundColor: colores.infoFondo, borderRadius: radio.s, padding: espacio.m },
+  enRevisionTitulo: { fontSize: 15, fontWeight: '800', color: colores.infoTexto },
+  enRevisionTexto: { fontSize: 14, color: colores.infoTexto, marginTop: espacio.xs },
 }));

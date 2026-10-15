@@ -18,7 +18,7 @@ import { useTema } from '../context/tema';
 export default function Registro() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const { registrar } = useSesion();
-  const [datos, setDatos] = useState({ nombre: '', email: '', telefono: '', comuna: '', password: '' });
+  const [datos, setDatos] = useState({ nombre: '', apellido: '', email: '', telefono: '', comuna: '', password: '' });
   const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
@@ -52,8 +52,17 @@ export default function Registro() {
             : 'Crea tu cuenta para contratar maestros verificados con pago protegido.'}
         </Text>
         <Aviso mensaje={error} />
-        <Campo etiqueta={ES_PRO ? 'Nombre completo o de tu empresa' : 'Nombre completo'} value={datos.nombre}
-          onChangeText={cambiar('nombre')} error={errores.nombre} autoComplete="name" textContentType="name" />
+        {/* Nombre y apellido por separado: así nadie se registra sin apellido */}
+        <View style={estilos.fila}>
+          <View style={{ flex: 1 }}>
+            <Campo etiqueta="Nombre" value={datos.nombre} onChangeText={cambiar('nombre')} error={errores.nombre}
+              autoComplete="given-name" textContentType="givenName" placeholder="Ej.: Ana" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Campo etiqueta="Apellido" value={datos.apellido} onChangeText={cambiar('apellido')} error={errores.apellido}
+              autoComplete="family-name" textContentType="familyName" placeholder="Ej.: Pérez" />
+          </View>
+        </View>
         <Campo etiqueta="Correo" value={datos.email} onChangeText={cambiar('email')} error={errores.email}
           keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
         <Campo etiqueta="Celular (opcional)" value={datos.telefono} onChangeText={cambiar('telefono')}
@@ -81,7 +90,8 @@ export default function Registro() {
           <Text style={estilos.enlace} onPress={() => router.push('/privacidad')}>Política de privacidad</Text>
           {' '}de DeliMaster.
         </Casilla>
-        <Boton titulo="Crear cuenta" onPress={enviar} cargando={enviando} deshabilitado={!acepta || (ES_PRO && !horarioValido)} />
+        <Boton titulo="Crear cuenta" onPress={enviar} cargando={enviando}
+          deshabilitado={!acepta || (ES_PRO && !horarioValido) || datos.nombre.trim().length < 2 || datos.apellido.trim().length < 2} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -91,6 +101,7 @@ const estilos = crearEstilos((colores) => ({
   contenido: { padding: espacio.l, maxWidth: 480, width: '100%', alignSelf: 'center' },
   intro: { fontSize: 15, color: colores.textoSuave, marginBottom: espacio.l },
   enlace: { color: colores.primario, fontWeight: '700', textDecorationLine: 'underline' },
+  fila: { flexDirection: 'row', gap: espacio.s },
   horario: {
     backgroundColor: colores.superficie, borderRadius: radio.m, borderWidth: 1, borderColor: colores.bordeTarjeta,
     padding: espacio.m, marginBottom: espacio.m, boxShadow: colores.sombra, overflow: 'hidden',

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 // Las fotos de prueba se guardan en una carpeta temporal, no en backend/uploads
 process.env.CARPETA_EVIDENCIAS = path.join(os.tmpdir(), `delimaster-evidencias-${process.pid}`);
@@ -27,7 +27,7 @@ describe('Fotos de una solicitud y evidencia del trabajo (HU-16)', { skip: !hayB
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `e${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
+      .send({ rol, ...partirNombre(nombre), email: `e${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
     return { id: body.usuario.id, token: body.token };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);

@@ -2,7 +2,7 @@ import { describe, test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 // Tarjeta guardada (Webpay Oneclick): el cliente la registra al pagar la visita y paga el saldo sin
 // volver a ingresarla; puede cambiarla o quitarla.
@@ -47,7 +47,7 @@ describe('Pago con tarjeta guardada (Webpay Oneclick)', { skip: !hayBaseDeDatos 
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `t${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
+      .send({ rol, ...partirNombre(nombre), email: `t${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
     return { id: body.usuario.id, token: body.token, email: `t${n}@test.cl` };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);

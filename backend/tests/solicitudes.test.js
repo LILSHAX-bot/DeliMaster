@@ -2,7 +2,7 @@ import { describe, test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeDatos && motivoOmision }, () => {
   let app;
@@ -20,7 +20,7 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
   async function registrar(rol, nombre, extra = {}) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `u${n}@test.cl`, password: 'clave1234', acepta_terminos: true, telefono: '912345678', ...extra });
+      .send({ rol, ...partirNombre(nombre), email: `u${n}@test.cl`, password: 'clave1234', acepta_terminos: true, telefono: '912345678', ...extra });
     return { id: body.usuario.id, token: body.token };
   }
   async function prestador(nombre, categorias, verificar) {

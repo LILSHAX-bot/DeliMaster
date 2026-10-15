@@ -108,6 +108,8 @@ export function GastosDelTrabajo({ solicitudId }) {
 
   if (!datos) return error ? <Aviso mensaje={error} /> : <ActivityIndicator color={colores.primario} />;
   const { resumen, gastos } = datos;
+  // Una vez marcado como terminado, los gastos quedan fijos (el cliente los revisa y puede apelarlos)
+  const editable = datos.editable !== false;
   const leidoDistinto = boleta?.monto_propuesto && aEntero(monto) && aEntero(monto) !== boleta.monto_propuesto;
 
   return (
@@ -142,11 +144,13 @@ export function GastosDelTrabajo({ solicitudId }) {
                 ? <Text style={estilos.conBoleta}>✓ Con boleta</Text>
                 : <Text style={estilos.sinBoleta}>⚠️ Sin boleta: no es válido para el cliente</Text>}
             </View>
-            <Pressable onPress={() => eliminar(g.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Eliminar gasto">
-              <Text style={{ color: colores.error, fontSize: 13, fontWeight: '600' }}>Eliminar</Text>
-            </Pressable>
+            {editable ? (
+              <Pressable onPress={() => eliminar(g.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Eliminar gasto">
+                <Text style={{ color: colores.error, fontSize: 13, fontWeight: '600' }}>Eliminar</Text>
+              </Pressable>
+            ) : null}
           </View>
-          {!g.con_boleta ? (
+          {!g.con_boleta && editable ? (
             leyendo === g.id ? (
               <View style={estilos.leyendo}><ActivityIndicator color={colores.primario} /><Text style={estilos.texto}>Subiendo la boleta…</Text></View>
             ) : adjuntandoA === g.id ? (
@@ -158,7 +162,9 @@ export function GastosDelTrabajo({ solicitudId }) {
         </View>
       ))}
 
-      {abierto ? (
+      {!editable ? (
+        <Text style={estilos.cerrado}>🔒 Marcaste el trabajo como terminado: los gastos quedaron registrados y ya no se pueden modificar.</Text>
+      ) : abierto ? (
         <View style={estilos.formulario}>
           <Text style={estilos.subtitulo}>Nuevo gasto</Text>
           <Campo etiqueta="Monto (CLP)" value={monto} onChangeText={setMonto} keyboardType="number-pad" placeholder="Ej.: 14780" />
@@ -239,4 +245,5 @@ const estilos = crearEstilos((colores) => ({
   advertencia: { backgroundColor: colores.avisoFondo, borderWidth: 1, borderColor: colores.avisoBorde, borderRadius: radio.s, padding: espacio.s },
   advertenciaTexto: { color: colores.avisoTexto, fontSize: 13, lineHeight: 18 },
   vistaBoleta: { width: '100%', height: 220, borderRadius: radio.s, backgroundColor: colores.fondo },
+  cerrado: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.s, lineHeight: 18 },
 }));

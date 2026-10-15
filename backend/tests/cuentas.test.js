@@ -17,7 +17,7 @@ describe('Cuentas · términos, perfil y contraseña', { skip: !hayBaseDeDatos &
   });
   after(async () => { usarTransporteCorreo(null); await pool.end(); });
 
-  const DATOS = { rol: 'cliente', nombre: 'Ana Pérez', email: 'ana@test.cl', password: 'clave1234', comuna: 'Chillán' };
+  const DATOS = { rol: 'cliente', nombre: 'Ana', apellido: 'Pérez', email: 'ana@test.cl', password: 'clave1234', comuna: 'Chillán' };
   const como = (token) => (req) => req.set('Authorization', `Bearer ${token}`);
   const login = (password) => request(app).post('/api/auth/login').send({ email: 'ana@test.cl', password });
   const codigoDelCorreo = () => correos.at(-1).texto.match(/\b(\d{6})\b/)[1];
@@ -58,9 +58,12 @@ describe('Cuentas · términos, perfil y contraseña', { skip: !hayBaseDeDatos &
   // ------------------------------------------------------------------ perfil
   test('cada persona edita su nombre, celular y comuna', async () => {
     const res = await como(ana.token)(request(app).put('/api/auth/yo'))
-      .send({ nombre: 'Ana María Pérez', telefono: '9 8765 4321', comuna: 'coihueco' });
+      .send({ nombre: 'Ana María', telefono: '9 8765 4321', comuna: 'coihueco' });
     assert.equal(res.status, 200);
-    assert.equal(res.body.usuario.nombre, 'Ana María Pérez');
+    assert.equal(res.body.usuario.nombre, 'Ana María Pérez');   // el apellido que ya tenía se conserva
+    assert.deepEqual([res.body.usuario.nombres, res.body.usuario.apellidos], ['Ana María', 'Pérez']);
+    const apellido = await como(ana.token)(request(app).put('/api/auth/yo')).send({ apellido: 'Pérez Soto' });
+    assert.equal(apellido.body.usuario.nombre, 'Ana María Pérez Soto');
     assert.equal(res.body.usuario.telefono, '987654321');
     assert.equal(res.body.usuario.comuna, 'Coihueco');
     assert.equal(res.body.usuario.email, 'ana@test.cl');
@@ -69,6 +72,7 @@ describe('Cuentas · términos, perfil y contraseña', { skip: !hayBaseDeDatos &
     const quitar = await como(ana.token)(request(app).put('/api/auth/yo')).send({ telefono: '', email: 'x@test.cl', rol: 'admin' });
     assert.equal(quitar.body.usuario.telefono, null);
     assert.equal(quitar.body.usuario.email, 'ana@test.cl');
+    assert.equal(quitar.body.usuario.nombre, 'Ana María Pérez Soto');
     assert.equal(quitar.body.usuario.rol, 'cliente');
 
     assert.equal((await como(ana.token)(request(app).put('/api/auth/yo')).send({ comuna: 'Santiago' })).status, 422);

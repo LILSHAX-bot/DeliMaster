@@ -74,6 +74,17 @@ describe('Gastos del trabajo (maestro)', () => {
   });
 });
 
+describe('Gastos del trabajo terminado (maestro)', () => {
+  test('ya no ofrece ingresar ni modificar gastos', async () => {
+    simularApi({ [`GET /solicitudes/${ID}/gastos`]: { resumen, gastos: [gasto('g1', 8000, false)], editable: false } });
+    await render(<GastosDelTrabajo solicitudId={ID} />);
+    expect(await screen.findByText(/los gastos quedaron registrados y ya no se pueden modificar/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: '✍️ Ingresar gasto a mano' })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Eliminar gasto' })).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: '🧾 Adjuntar boleta' })).not.toBeOnTheScreen();
+  });
+});
+
 describe('Gastos en materiales (cliente)', () => {
   const materiales = (puedeApelar) => ({
     gastos: [gasto('g1', 14780, true, { descripcion: 'Cable' }), gasto('g2', 5000, false, { descripcion: 'Cuerda' })],

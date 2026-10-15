@@ -2,6 +2,7 @@ import { screen, userEvent } from 'expo-router/testing-library';
 import Inicio from '../src/app/index';
 import Maestros from '../src/app/maestros';
 import PerfilMaestro from '../src/app/prestador/[id]';
+import DetalleSolicitud from '../src/app/solicitud/[id]';
 import { abrirApp, simularApi, sesionGuardada, cliente } from './ayudas';
 
 // Lite: el inicio muestra las solicitudes del cliente; los maestros disponibles están en su propia pantalla
@@ -47,6 +48,20 @@ describe('Inicio del cliente', () => {
     await abrirApp({ ruta: '/', pantallas: { index: Inicio } });
     expect(await screen.findByText('Aún no tienes solicitudes')).toBeOnTheScreen();
     expect(screen.getByText(/aquí verás cómo avanza/)).toBeOnTheScreen();
+  });
+});
+
+describe('Volver al inicio', () => {
+  test('desde una solicitud abierta directo (por ejemplo, al volver de Webpay) el botón Inicio lleva al inicio', async () => {
+    simularApi({
+      'GET /auth/yo': { usuario: cliente },
+      'GET /solicitudes/s1': { solicitud: { ...solicitud('s1', 'pagada', { prestador: { id: 'p1', nombre: 'Juan Soto' }, precio_acordado: 45000 }), eventos: [] } },
+    });
+    const app = await abrirApp({ ruta: '/solicitud/s1?pago=aprobado', pantallas: { 'solicitud/[id]': DetalleSolicitud } });
+    expect(await screen.findByText('✔ Pago aprobado. Tu dinero quedó protegido.')).toBeOnTheScreen();
+    await userEvent.setup().press(screen.getByRole('button', { name: 'Ir al inicio' }));
+    expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
+    expect(app.ruta()).toBe('/');
   });
 });
 

@@ -12,6 +12,13 @@ export async function prepararBase() {
   return pool;
 }
 
+// El registro pide el nombre y el apellido por separado: "Luis Poda" → { nombre: 'Luis', apellido: 'Poda' }
+// (un nombre de una sola palabra recibe el apellido "Prueba")
+export function partirNombre(completo) {
+  const [nombre, ...resto] = completo.trim().split(/\s+/);
+  return { nombre, apellido: resto.join(' ') || 'Prueba' };
+}
+
 // Deja las tablas de datos vacías entre pruebas (las categorías iniciales se conservan).
 export async function limpiarBase(pool) {
   await pool.query('TRUNCATE usuarios RESTART IDENTITY CASCADE');

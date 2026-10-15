@@ -2,7 +2,7 @@ import { describe, test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 // Ley N.º 21.719 (derecho de supresión): eliminar la cuenta desde la app
 describe('Eliminar la cuenta', { skip: !hayBaseDeDatos && motivoOmision }, () => {
@@ -26,7 +26,7 @@ describe('Eliminar la cuenta', { skip: !hayBaseDeDatos && motivoOmision }, () =>
     n++;
     const email = `elim${n}@test.cl`;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email, password: 'clave1234', telefono: '912345678', acepta_terminos: true, comuna: 'Chillán', ...extra });
+      .send({ rol, ...partirNombre(nombre), email, password: 'clave1234', telefono: '912345678', acepta_terminos: true, comuna: 'Chillán', ...extra });
     return { id: body.usuario.id, token: body.token, email };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);
@@ -69,7 +69,7 @@ describe('Eliminar la cuenta', { skip: !hayBaseDeDatos && motivoOmision }, () =>
     assert.equal((await como(cliente)(request(app).get('/api/auth/yo'))).status, 401);
     assert.equal((await request(app).post('/api/auth/login').send({ email: cliente.email, password: 'clave1234' })).status, 401);
     const nueva = await request(app).post('/api/auth/registro')
-      .send({ rol: 'cliente', nombre: 'Ana Pérez', email: cliente.email, password: 'clave1234', acepta_terminos: true });
+      .send({ rol: 'cliente', nombre: 'Ana', apellido: 'Pérez', email: cliente.email, password: 'clave1234', acepta_terminos: true });
     assert.equal(nueva.status, 201);
     assert.notEqual(nueva.body.usuario.id, cliente.id);
   });

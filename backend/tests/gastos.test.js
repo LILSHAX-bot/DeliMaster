@@ -4,7 +4,7 @@ import request from 'supertest';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase, partirNombre } from './helpers/db.js';
 
 // Las fotos de prueba se guardan en una carpeta temporal, no en uploads/
 process.env.CARPETA_BOLETAS = path.join(os.tmpdir(), `delimaster-boletas-${process.pid}`);
@@ -30,7 +30,7 @@ describe('HU-09 · Panel contable del prestador', { skip: !hayBaseDeDatos && mot
   async function registrar(rol, nombre) {
     n++;
     const { body } = await request(app).post('/api/auth/registro')
-      .send({ rol, nombre, email: `g${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
+      .send({ rol, ...partirNombre(nombre), email: `g${n}@test.cl`, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
     return { id: body.usuario.id, token: body.token };
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);
@@ -145,9 +145,10 @@ describe('HU-09 · Panel contable del prestador', { skip: !hayBaseDeDatos && mot
   });
 
   test('panel del mes: totales de ingresos, gastos y ganancia', async () => {
-    await pool.query("UPDATE solicitudes SET estado = 'cerrada', cerrado_en = now() WHERE id = $1", [solicitudId]);
+    // Los gastos se registran mientras se hace el trabajo; después se cierra
     await crearGasto({ monto: 5000, descripcion: 'Cadena motosierra' });
     await crearGasto({ monto: 2500, descripcion: 'Combustible' });
+    await pool.query("UPDATE solicitudes SET estado = 'cerrada', cerrado_en = now() WHERE id = $1", [solicitudId]);
     const mes = new Date().toISOString().slice(0, 7);
     const res = await como(prestador)(request(app).get(`/api/prestadores/yo/finanzas?mes=${mes}`));
     assert.equal(res.status, 200);
@@ -203,5 +204,25 @@ describe('HU-09 · Panel contable del prestador', { skip: !hayBaseDeDatos && mot
     assert.equal((await ver(prestador)).status, 403);
     const otroCliente = await registrar('cliente', 'Otra');
     assert.equal((await ver(otroCliente)).status, 404);
+  });
+
+  test('al marcar el trabajo como terminado, los gastos quedan fijos', async () => {
+    const gasto = await crearGasto({ monto: 8000, descripcion: 'Cuerda' });
+    const id = gasto.body.gastos[0].id;
+    assert.equal(gasto.body.editable, true);
+    await pool.query("UPDATE solicitudes SET estado = 'finalizada' WHERE id = $1", [solicitudId]);
+
+    const nuevo = await crearGasto({ monto: 50000, descripcion: 'Gasto agregado después' });
+    assert.equal(nuevo.status, 409);
+    assert.equal(nuevo.body.error.codigo, 'GASTOS_CERRADOS');
+    assert.equal((await subirBoleta()).status, 409);
+    assert.equal((await como(prestador)(request(app).delete(`/api/gastos/${id}`))).status, 409);
+    assert.equal((await como(prestador)(request(app).patch(`/api/gastos/${id}`)).send({ boleta_id: randomUUID() })).status, 409);
+
+    // Se siguen viendo, sin poder modificarlos
+    const resumen = await como(prestador)(request(app).get(`/api/solicitudes/${solicitudId}/gastos`));
+    assert.equal(resumen.status, 200);
+    assert.equal(resumen.body.editable, false);
+    assert.deepEqual(resumen.body.gastos.map((g) => g.monto), [8000]);
   });
 });

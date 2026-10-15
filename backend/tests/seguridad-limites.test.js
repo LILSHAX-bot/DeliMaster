@@ -19,7 +19,7 @@ describe('Seguridad · límites de uso', { skip: !hayBaseDeDatos && motivoOmisio
     app = crearApp();
     const registrar = async (rol, email) => {
       const { body } = await request(app).post('/api/auth/registro')
-        .send({ rol, nombre: 'Usuario Prueba', email, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
+        .send({ rol, nombre: 'Usuario', apellido: 'Prueba', email, password: 'clave1234', acepta_terminos: true, comuna: 'Chillán' });
       return { id: body.usuario.id, token: body.token };
     };
     cliente = await registrar('cliente', 'limite.cliente@test.cl');
