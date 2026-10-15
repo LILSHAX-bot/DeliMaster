@@ -3,18 +3,19 @@ process.env.NODE_ENV = 'test';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarComuna, COMUNAS_NUBLE } from '../src/utils/comunas.js';
+import { normalizarComuna, COMUNAS } from '../src/utils/comunas.js';
 
 const { puntajeReputacion } = await import('../src/modules/prestadores/prestadores.servicio.js');
 
-test('Ñuble tiene 21 comunas', () => {
-  assert.equal(COMUNAS_NUBLE.length, 21);
+test('DeliMaster opera en Chillán y Coihueco', () => {
+  assert.deepEqual(COMUNAS, ['Chillán', 'Coihueco']);
 });
 
-test('normaliza comunas sin importar tildes, mayúsculas ni espacios', () => {
+test('normaliza comunas sin importar tildes, mayúsculas ni espacios; las demás no se aceptan', () => {
   assert.equal(normalizarComuna('chillan'), 'Chillán');
-  assert.equal(normalizarComuna('  SAN   CARLOS '), 'San Carlos');
-  assert.equal(normalizarComuna('niquen'), 'Ñiquén');
+  assert.equal(normalizarComuna('  COIHUECO '), 'Coihueco');
+  assert.equal(normalizarComuna('Chillán Viejo'), null);
+  assert.equal(normalizarComuna('San Carlos'), null);
   assert.equal(normalizarComuna('Santiago'), null);
 });
 

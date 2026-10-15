@@ -58,19 +58,20 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
     const res = await como(cliente)(request(app).post('/api/solicitudes/interpretar'))
       .send({ descripcion: 'Necesito cortar un árbol y hacer canales de regadío en Coihueco' });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.categorias.map((c) => c.slug), ['poda-altura']);
-    assert.ok(res.body.no_disponibles.some((c) => c.slug === 'riego'));
+    // Poda, tala y riego: los tres oficios están habilitados
+    assert.deepEqual(res.body.categorias.map((c) => c.slug).sort(), ['poda-altura', 'riego', 'tala']);
+    assert.deepEqual(res.body.no_disponibles, []);
     assert.equal(res.body.comuna, 'Coihueco');
     assert.equal((await pool.query('SELECT 1 FROM solicitudes')).rowCount, 0);
   });
 
   test('crea la solicitud detectando categoría y comuna, y registra el evento', async () => {
-    const res = await crear(cliente, { descripcion: 'Se me quemó un enchufe en San Carlos' });
+    const res = await crear(cliente, { descripcion: 'Se me quemó un enchufe en Coihueco' });
     assert.equal(res.status, 201);
     const s = res.body.solicitudes[0];
     assert.equal(s.estado, 'creada');
     assert.equal(s.categoria, 'electricidad');
-    assert.equal(s.comuna, 'San Carlos');
+    assert.equal(s.comuna, 'Coihueco');
     const ev = await pool.query('SELECT estado_nuevo FROM solicitud_eventos WHERE solicitud_id = $1', [s.id]);
     assert.deepEqual(ev.rows.map((r) => r.estado_nuevo), ['creada']);
   });
@@ -102,15 +103,43 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
   test('otro cliente no puede reutilizar un id ajeno', async () => {
     const id = randomUUID();
     await como(cliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar el árbol' });
-    const res = await como(otroCliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar el árbol', comuna: 'Pinto' });
+    const res = await como(otroCliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar el árbol', comuna: 'Coihueco' });
     assert.equal(res.status, 409);
   });
 
   test('si solo pide servicios no habilitados, lo dice con claridad', async () => {
-    const res = await crear(cliente, { descripcion: 'Quiero instalar riego por goteo en el huerto' });
+    // Un servicio que se deshabilita por un tiempo (las fases del lanzamiento lo permiten)
+    await pool.query("UPDATE categorias SET activa = false WHERE slug = 'riego'");
+    try {
+      const res = await crear(cliente, { descripcion: 'Quiero instalar riego por goteo en el huerto' });
+      assert.equal(res.status, 422);
+      assert.equal(res.body.error.codigo, 'SIN_CATEGORIA');
+      assert.match(res.body.error.mensaje, /riego tecnificado/i);
+    } finally {
+      await pool.query("UPDATE categorias SET activa = true WHERE slug = 'riego'");
+    }
+  });
+
+  test('los oficios nuevos se reconocen: gasfiter, cerrajero y gas', async () => {
+    const ver = async (descripcion) => (await como(cliente)(request(app).post('/api/solicitudes/interpretar'))
+      .send({ descripcion })).body.categorias.map((c) => c.slug);
+    assert.deepEqual(await ver('Se rompió una cañería y está saliendo agua por todos lados'), ['gasfiteria']);
+    assert.deepEqual(await ver('Me quedé afuera, se me quedaron las llaves adentro'), ['cerrajeria']);
+    assert.equal((await ver('Hay olor a gas en la cocina'))[0], 'gas');
+    assert.deepEqual(await ver('Tengo goteras en el techo'), ['techumbre']);
+  });
+
+  test('si menciona una comuna donde aún no operamos, lo avisa en vez de usar la de su perfil', async () => {
+    const vista = await como(cliente)(request(app).post('/api/solicitudes/interpretar'))
+      .send({ descripcion: 'Se me quemó un enchufe en San Carlos' });
+    assert.equal(vista.body.comuna, null);
+    assert.equal(vista.body.fuera_de_cobertura, 'San Carlos');
+    const res = await crear(cliente, { descripcion: 'Se me quemó un enchufe en San Carlos' });
     assert.equal(res.status, 422);
-    assert.equal(res.body.error.codigo, 'SIN_CATEGORIA');
-    assert.match(res.body.error.mensaje, /riego tecnificado/i);
+    assert.equal(res.body.error.codigo, 'FUERA_DE_COBERTURA');
+    assert.match(res.body.error.mensaje, /solo en Chillán y Coihueco/);
+    // Si elige una comuna cubierta, se crea ahí
+    assert.equal((await crear(cliente, { descripcion: 'Se me quemó un enchufe en San Carlos', comuna: 'Chillán' })).status, 201);
   });
 
   test('si el cliente corrige las categorías, se usan las que eligió', async () => {

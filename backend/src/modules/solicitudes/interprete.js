@@ -1,6 +1,6 @@
 // HU-08: interpretación de solicitudes escritas en lenguaje natural.
 // Enfoque por palabras clave (definido en el informe): simple, explicable y sin costo por uso.
-import { clave, COMUNAS_NUBLE } from '../../utils/comunas.js';
+import { clave, COMUNAS, COMUNAS_NUBLE } from '../../utils/comunas.js';
 
 // Separa el texto normalizado en palabras ("¿Podar el árbol?" → ["podar", "el", "arbol"])
 function palabras(texto) {
@@ -58,13 +58,25 @@ export function detectarCategorias(texto, categorias) {
     .sort((a, b) => b.puntaje - a.puntaje);
 }
 
-// Detecta una comuna de Ñuble mencionada en el texto ("... en Coihueco").
-// Se buscan primero los nombres más largos para que "Chillán Viejo" gane sobre "Chillán".
+// Comuna de Ñuble mencionada en el texto ("... en Coihueco"). Se buscan primero los nombres más
+// largos para que "Chillán Viejo" gane sobre "Chillán".
 const comunasPorLargo = [...COMUNAS_NUBLE].sort((a, b) => b.length - a.length);
 
-export function detectarComuna(texto) {
+function comunaMencionada(texto) {
   const normalizado = ` ${palabras(texto).join(' ')} `;
   return comunasPorLargo.find((c) => normalizado.includes(` ${palabras(c).join(' ')} `)) ?? null;
+}
+
+// La comuna mencionada, solo si DeliMaster opera en ella (Chillán o Coihueco)
+export function detectarComuna(texto) {
+  const c = comunaMencionada(texto);
+  return COMUNAS.includes(c) ? c : null;
+}
+
+// Una comuna mencionada en la que DeliMaster aún no opera (para avisarle al cliente)
+export function comunaFueraDeCobertura(texto) {
+  const c = comunaMencionada(texto);
+  return c && !COMUNAS.includes(c) ? c : null;
 }
 
 export function interpretar(texto, categorias) {
@@ -74,5 +86,6 @@ export function interpretar(texto, categorias) {
     // Mencionadas pero aún no habilitadas en la fase actual del lanzamiento
     no_disponibles: detectadas.filter((c) => !c.activa).map(({ slug, nombre }) => ({ slug, nombre })),
     comuna: detectarComuna(texto),
+    fuera_de_cobertura: comunaFueraDeCobertura(texto),
   };
 }

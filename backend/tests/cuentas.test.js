@@ -58,11 +58,11 @@ describe('Cuentas · términos, perfil y contraseña', { skip: !hayBaseDeDatos &
   // ------------------------------------------------------------------ perfil
   test('cada persona edita su nombre, celular y comuna', async () => {
     const res = await como(ana.token)(request(app).put('/api/auth/yo'))
-      .send({ nombre: 'Ana María Pérez', telefono: '9 8765 4321', comuna: 'chillan viejo' });
+      .send({ nombre: 'Ana María Pérez', telefono: '9 8765 4321', comuna: 'coihueco' });
     assert.equal(res.status, 200);
     assert.equal(res.body.usuario.nombre, 'Ana María Pérez');
     assert.equal(res.body.usuario.telefono, '987654321');
-    assert.equal(res.body.usuario.comuna, 'Chillán Viejo');
+    assert.equal(res.body.usuario.comuna, 'Coihueco');
     assert.equal(res.body.usuario.email, 'ana@test.cl');
 
     // Vacío quita el celular; el correo y el rol no se pueden cambiar por aquí
@@ -72,6 +72,7 @@ describe('Cuentas · términos, perfil y contraseña', { skip: !hayBaseDeDatos &
     assert.equal(quitar.body.usuario.rol, 'cliente');
 
     assert.equal((await como(ana.token)(request(app).put('/api/auth/yo')).send({ comuna: 'Santiago' })).status, 422);
+    assert.equal((await como(ana.token)(request(app).put('/api/auth/yo')).send({ comuna: 'Chillán Viejo' })).status, 422);
     assert.equal((await como(ana.token)(request(app).put('/api/auth/yo')).send({})).status, 422);
     assert.equal((await request(app).put('/api/auth/yo').send({ nombre: 'Sin sesión' })).status, 401);
   });

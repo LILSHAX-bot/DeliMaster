@@ -37,6 +37,21 @@ describe('Registro (términos obligatorios)', () => {
     expect(tokenGuardado()).toBe('t-nuevo');
   });
 
+  test('la comuna se elige con un toque entre Chillán y Coihueco (y se puede desmarcar)', async () => {
+    const llamadas = simularApi({ 'POST /auth/registro': { token: 't-nuevo', usuario: cliente } });
+    await abrirApp({ ruta: '/registro', pantallas: { registro: Registro } });
+    const user = userEvent.setup();
+    await completar(user, { nombre: 'Ana Pérez', email: 'ana@demo.cl', password: 'clave1234' });
+    expect(screen.getByRole('button', { name: '📍 Chillán' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: '📍 Chillán' }));
+    await user.press(screen.getByRole('button', { name: '📍 Chillán' }));          // la desmarca
+    await user.press(screen.getByRole('button', { name: '📍 Coihueco' }));
+    await user.press(screen.getByRole('checkbox'));
+    await user.press(screen.getByRole('button', { name: 'Crear cuenta' }));
+    expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
+    expect(llamadas[0].cuerpo.comuna).toBe('Coihueco');
+  });
+
   test('los errores de la API se muestran junto a cada campo', async () => {
     simularApi({
       'POST /auth/registro': errorApi(422, 'DATOS_INVALIDOS', 'Datos inválidos', {

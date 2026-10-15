@@ -2,7 +2,7 @@
 //
 //   npm.cmd run db:demo        ·  todas las cuentas usan la contraseña CLAVE_DEMO
 //
-// Crea clientes y prestadores de Ñuble con un historial coherente: trabajos cerrados con pago,
+// Crea clientes y maestros de Chillán y Coihueco con un historial coherente: trabajos cerrados con pago,
 // comisión, transferencia, chat, gastos y reseñas reales. La reputación de cada prestador se
 // calcula desde esas reseñas (nada inventado). Deja además casos listos para mostrar el panel
 // de administración: una disputa abierta, una verificación por revisar, un certificado por
@@ -66,13 +66,13 @@ const despues = (fecha, horas) => new Date(fecha.getTime() + horas * HORA);
 // ------------------------------------------------------------------ personas (ficticias)
 const CLIENTES = [
   { clave: 'ana', nombre: 'Ana Pérez', email: 'ana.perez@demo.cl', comuna: 'Chillán' },
-  { clave: 'carolina', nombre: 'Carolina Muñoz', email: 'carolina.munoz@demo.cl', comuna: 'Chillán Viejo' },
-  { clave: 'jorge', nombre: 'Jorge Sepúlveda', email: 'jorge.sepulveda@demo.cl', comuna: 'San Carlos' },
+  { clave: 'carolina', nombre: 'Carolina Muñoz', email: 'carolina.munoz@demo.cl', comuna: 'Chillán' },
+  { clave: 'jorge', nombre: 'Jorge Sepúlveda', email: 'jorge.sepulveda@demo.cl', comuna: 'Coihueco' },
   { clave: 'valentina', nombre: 'Valentina Rojas', email: 'valentina.rojas@demo.cl', comuna: 'Chillán' },
   { clave: 'hector', nombre: 'Héctor Fuentealba', email: 'hector.fuentealba@demo.cl', comuna: 'Coihueco' },
   { clave: 'francisca', nombre: 'Francisca Lagos', email: 'francisca.lagos@demo.cl', comuna: 'Chillán' },
-  { clave: 'ricardo', nombre: 'Ricardo Parra', email: 'ricardo.parra@demo.cl', comuna: 'Pinto' },
-  { clave: 'manuel', nombre: 'Manuel Jara', email: 'manuel.jara@demo.cl', comuna: 'Ñiquén' },
+  { clave: 'ricardo', nombre: 'Ricardo Parra', email: 'ricardo.parra@demo.cl', comuna: 'Coihueco' },
+  { clave: 'manuel', nombre: 'Manuel Jara', email: 'manuel.jara@demo.cl', comuna: 'Chillán' },
 ];
 
 // estrellas: calificación de cada trabajo (la reputación sale de aquí, no se escribe a mano)
@@ -81,44 +81,74 @@ const PRESTADORES = [
   {
     clave: 'juan', nombre: 'Juan Soto', email: 'juan.soto@demo.cl', categoria: 'electricidad',
     descripcion: 'Electricista autorizado SEC clase D. Tableros, enchufes, iluminación y fallas eléctricas. 12 años de experiencia.',
-    comunas: ['Chillán', 'Chillán Viejo'], verificado: true, banco: ['BancoEstado', 'CuentaRUT', 13456789],
+    comunas: ['Chillán'], verificado: true, banco: ['BancoEstado', 'CuentaRUT', 13456789],
     estrellas: [5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 3], precio: [25000, 120000], recientes: 2,
   },
   {
     clave: 'maria', nombre: 'María Fuentes', email: 'maria.fuentes@demo.cl', categoria: 'electricidad',
     descripcion: 'Instalaciones eléctricas domiciliarias, certificación TE1 y conexión de cocinas a inducción.',
-    comunas: ['Chillán', 'San Carlos'], verificado: true, banco: ['Banco de Chile', 'Cuenta Corriente', 15782431],
+    comunas: ['Chillán', 'Coihueco'], verificado: true, banco: ['Banco de Chile', 'Cuenta Corriente', 15782431],
     estrellas: [5, 5, 5, 5, 5, 4], precio: [35000, 140000], recientes: 0, porVencer: true,
   },
   {
     clave: 'pedro', nombre: 'Pedro Muñoz', email: 'pedro.munoz@demo.cl', categoria: 'electricidad',
     descripcion: 'Electricista. Reparaciones rápidas, cambio de enchufes e interruptores.',
-    comunas: ['Chillán', 'San Carlos'], verificado: true, banco: ['Santander', 'Cuenta Vista', 17234905],
+    comunas: ['Chillán'], verificado: true, banco: ['Santander', 'Cuenta Vista', 17234905],
     estrellas: [4, 4, 3], precio: [20000, 60000], recientes: 0,
   },
   {
     clave: 'luis', nombre: 'Luis Contreras', email: 'luis.contreras@demo.cl', categoria: 'poda-altura',
     descripcion: 'Poda de altura con equipo de seguridad certificado y motosierra propia. Cuadrilla de 3 personas.',
-    comunas: ['Coihueco', 'Pinto', 'Chillán'], verificado: false, banco: ['BancoEstado', 'CuentaRUT', 12345678],
+    comunas: ['Coihueco', 'Chillán'], verificado: false, banco: ['BancoEstado', 'CuentaRUT', 12345678],
     estrellas: [5, 5, 5, 5, 5, 5, 4, 4, 4, 3], precio: [45000, 180000], recientes: 1,
   },
   {
-    clave: 'agricola', nombre: 'Agrícola Ñuble Sur', email: 'contacto@agricolanuble.demo.cl', categoria: 'poda-altura',
+    clave: 'agricola', nombre: 'Agrícola Coihueco Sur', email: 'contacto@agricolanuble.demo.cl', categoria: 'poda-altura',
     descripcion: 'Contratista agrícola con cuadrilla propia: poda de huertos, nogales y manejo de arboledas en predios rurales.',
-    comunas: ['San Carlos', 'Ñiquén', 'San Fabián'], verificado: false, banco: null,   // aún sin datos bancarios
+    comunas: ['Coihueco'], verificado: false, banco: null,   // aún sin datos bancarios
     estrellas: [5, 5, 4], precio: [150000, 380000], recientes: 3,
   },
   {
     clave: 'roberto', nombre: 'Roberto Cifuentes', email: 'roberto.cifuentes@demo.cl', categoria: 'poda-altura',
     descripcion: 'Poda y despeje de árboles en sectores cordilleranos. Recién llegado a DeliMaster.',
-    comunas: ['Pinto', 'Coihueco'], verificado: false, banco: ['BCI', 'Cuenta Corriente', 16543210],
+    comunas: ['Coihueco'], verificado: false, banco: ['BCI', 'Cuenta Corriente', 16543210],
     estrellas: [], precio: [0, 0], recientes: 0,
   },
   {
     clave: 'rodrigo', nombre: 'Rodrigo Valdés', email: 'rodrigo.valdes@demo.cl', categoria: 'electricidad',
     descripcion: 'Electricista instalador. Mi certificado SEC está en revisión.',
-    comunas: ['Chillán', 'Bulnes'], verificado: false, pendiente: true, banco: null,
+    comunas: ['Chillán'], verificado: false, pendiente: true, banco: null,
     estrellas: [], precio: [0, 0], recientes: 0,
+  },
+  {
+    clave: 'carlos', nombre: 'Carlos Rivas', email: 'carlos.rivas@demo.cl', categoria: 'gasfiteria',
+    descripcion: 'Gasfiter con 15 años de experiencia. Filtraciones, destapes, cambio de llaves y WC. Atiendo urgencias de noche y fines de semana.',
+    comunas: ['Chillán', 'Coihueco'], verificado: false, banco: ['BancoEstado', 'CuentaRUT', 14567890],
+    estrellas: [5, 5, 5, 5, 4, 5, 4, 5], precio: [18000, 85000], recientes: 1,
+  },
+  {
+    clave: 'patricio', nombre: 'Patricio Lagos', email: 'patricio.lagos@demo.cl', categoria: 'cerrajeria',
+    descripcion: 'Cerrajero. Apertura de puertas sin daño, cambio de chapas y copias de llaves. Llego en menos de una hora en Chillán.',
+    comunas: ['Chillán'], verificado: false, banco: ['Banco Falabella', 'Cuenta Corriente', 15678234],
+    estrellas: [5, 5, 4, 5, 5], precio: [15000, 45000], recientes: 0,
+  },
+  {
+    clave: 'esteban', nombre: 'Esteban Ruiz', email: 'esteban.ruiz@demo.cl', categoria: 'gas',
+    descripcion: 'Instalador de gas autorizado SEC. Calefont, cocinas, estufas y redes de gas licuado y natural.',
+    comunas: ['Chillán', 'Coihueco'], verificado: true, banco: ['Scotiabank', 'Cuenta Corriente', 16789012],
+    estrellas: [5, 5, 4, 5], precio: [30000, 150000], recientes: 0,
+  },
+  {
+    clave: 'sergio', nombre: 'Sergio Medina', email: 'sergio.medina@demo.cl', categoria: 'carpinteria',
+    descripcion: 'Carpintero. Muebles a medida, reparación de puertas y closets, terrazas de madera.',
+    comunas: ['Chillán', 'Coihueco'], verificado: false, banco: ['BancoEstado', 'CuentaRUT', 13987654],
+    estrellas: [5, 4, 5], precio: [40000, 250000], recientes: 0,
+  },
+  {
+    clave: 'andres', nombre: 'Andrés Toro', email: 'andres.toro@demo.cl', categoria: 'techumbre',
+    descripcion: 'Reparación de techos, goteras y canaletas. Zinc, tejas y bajadas de agua antes de las lluvias.',
+    comunas: ['Coihueco', 'Chillán'], verificado: false, banco: ['BCI', 'Cuenta Vista', 17890123],
+    estrellas: [5, 5, 4, 4], precio: [35000, 180000], recientes: 0,
   },
 ];
 
@@ -147,9 +177,45 @@ const DESCRIPCIONES = {
   ],
 };
 
+Object.assign(DESCRIPCIONES, {
+  gasfiteria: [
+    'Se rompió una cañería bajo el lavaplatos y está saliendo agua',
+    'El WC está tapado y no baja el agua',
+    'Gotea la llave de la ducha toda la noche',
+    'Hay una filtración en la pared del baño',
+    'Cambiar el sifón y las llaves del lavamanos',
+  ],
+  cerrajeria: [
+    'Me quedé afuera de la casa, se me quedaron las llaves adentro',
+    'Cambiar la chapa de la puerta principal',
+    'La cerradura del portón está trabada',
+    'Necesito copias de llaves y un candado nuevo',
+  ],
+  gas: [
+    'Instalar un calefont nuevo en el patio de servicio',
+    'Hay olor a gas cerca de la cocina',
+    'Conectar una estufa a gas y revisar el regulador',
+  ],
+  carpinteria: [
+    'Reparar la puerta del dormitorio que no cierra',
+    'Hacer un closet empotrado en el pasillo',
+    'Arreglar una terraza de madera con tablas sueltas',
+  ],
+  techumbre: [
+    'Tengo una gotera en el living cuando llueve',
+    'Limpiar y reparar las canaletas antes del invierno',
+    'Cambiar planchas de zinc sueltas por el viento',
+  ],
+});
+
 const GASTOS = {
   electricidad: ['Enchufes y cajas de derivación', 'Cable 2,5 mm (20 m)', 'Automático 16 A', 'Interruptor diferencial', 'Focos LED'],
   'poda-altura': ['Combustible para motosierra', 'Cadena de motosierra', 'Arriendo de escala telescópica', 'Retiro de ramas en camioneta'],
+  gasfiteria: ['Sifón y flexibles', 'Llave monomando', 'Teflón y sellos', 'Tubería PPR (3 m)'],
+  cerrajeria: ['Cilindro de chapa', 'Chapa de seguridad', 'Copias de llaves'],
+  gas: ['Regulador y flexible de gas', 'Llave de paso de gas', 'Ducto de evacuación'],
+  carpinteria: ['Tablas de pino', 'Bisagras y tornillos', 'Barniz'],
+  techumbre: ['Planchas de zinc', 'Canaleta de PVC (3 m)', 'Silicona y tornillos autoperforantes'],
 };
 
 const COMENTARIOS = {

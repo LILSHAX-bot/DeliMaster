@@ -226,6 +226,13 @@ export async function crear(usuario, datos) {
     throw err;
   }
 
+  // Si el texto menciona una comuna donde aún no operamos (y no eligió otra), no se asume la de su perfil
+  if (!datos.comuna && !interpretacion.comuna && interpretacion.fuera_de_cobertura) {
+    const err = new AppError(`Por ahora DeliMaster atiende solo en Chillán y Coihueco (mencionaste ${interpretacion.fuera_de_cobertura})`,
+      422, 'FUERA_DE_COBERTURA');
+    err.campos = { comuna: 'Elige Chillán o Coihueco' };
+    throw err;
+  }
   const comuna = datos.comuna ?? interpretacion.comuna ?? usuario.comuna ?? null;
   if (!comuna) {
     const err = new AppError('Indica en qué comuna necesitas el servicio', 422, 'DATOS_INVALIDOS');

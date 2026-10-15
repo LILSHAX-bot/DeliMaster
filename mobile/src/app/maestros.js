@@ -67,7 +67,7 @@ export default function Maestros() {
               ))}
             </ScrollView>
 
-            <SelectorComuna comunas={comunas} valor={comuna} onCambio={setComuna} />
+            <SelectorComuna comunas={comunas} valor={comuna} onCambio={setComuna} permitirTodas />
 
             {paginacion ? (
               <Text style={estilos.resultado}>

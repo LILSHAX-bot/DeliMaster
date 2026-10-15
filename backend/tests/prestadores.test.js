@@ -40,28 +40,47 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
       [prestadorId, slug]);
   }
 
-  test('lista solo las categorías habilitadas en la fase actual', async () => {
+  test('lista los oficios habilitados: primero los oficios, luego los trabajos de campo', async () => {
     const res = await request(app).get('/api/categorias');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.categorias.map((c) => c.slug).sort(), ['electricidad', 'poda-altura']);
+    const slugs = res.body.categorias.map((c) => c.slug);
+    assert.deepEqual([...slugs].sort(), [
+      'agroquimicos', 'albanileria', 'carpinteria', 'cercos', 'cerrajeria', 'electricidad', 'electrodomesticos', 'gas',
+      'gasfiteria', 'jardineria', 'mecanica', 'pintura', 'poda-altura', 'preparacion-suelo', 'riego', 'tala', 'techumbre', 'vidrieria',
+    ]);
+    assert.equal(res.body.categorias[0].tipo, 'oficio');
+    assert.equal(res.body.categorias.at(-1).tipo, 'campo');
+    // Las instalaciones de gas, como la electricidad, exigen verificación SEC
+    assert.deepEqual(res.body.categorias.find((c) => c.slug === 'gas').organismo, 'SEC');
+  });
+
+  test('DeliMaster atiende en Chillán y Coihueco', async () => {
+    assert.deepEqual((await request(app).get('/api/comunas')).body.comunas, ['Chillán', 'Coihueco']);
   });
 
   test('el prestador edita su ficha y las comunas se normalizan', async () => {
-    const { token } = await crearPrestador('Juan Soto', { descripcion: 'Poda segura', comunas_atendidas: ['chillan', 'CHILLAN VIEJO'], categorias: ['poda-altura'] });
+    const { token } = await crearPrestador('Juan Soto', { descripcion: 'Poda segura', comunas_atendidas: ['chillan', 'COIHUECO'], categorias: ['poda-altura'] });
     const res = await request(app).get('/api/prestadores/yo').set('Authorization', `Bearer ${token}`);
-    assert.deepEqual(res.body.ficha.comunas_atendidas, ['Chillán', 'Chillán Viejo']);
+    assert.deepEqual(res.body.ficha.comunas_atendidas, ['Chillán', 'Coihueco']);
     assert.equal(res.body.ficha.categorias[0].slug, 'poda-altura');
   });
 
-  test('rechaza comunas fuera de Ñuble y categorías no habilitadas', async () => {
+  test('rechaza comunas fuera de la cobertura y categorías no habilitadas', async () => {
     const { token } = await crearPrestador('Pedro', { categorias: ['poda-altura'] });
-    const comuna = await request(app).put('/api/prestadores/yo')
-      .set('Authorization', `Bearer ${token}`).send({ comunas_atendidas: ['Santiago'] });
-    assert.equal(comuna.status, 422);
-    const categoria = await request(app).put('/api/prestadores/yo')
-      .set('Authorization', `Bearer ${token}`).send({ categorias: ['gasfiteria'] });
-    assert.equal(categoria.status, 422);
-    assert.match(categoria.body.error.campos.categorias, /gasfiteria/);
+    for (const comunas of [['Santiago'], ['San Carlos'], ['Chillán', 'Chillán Viejo']]) {
+      const comuna = await request(app).put('/api/prestadores/yo')
+        .set('Authorization', `Bearer ${token}`).send({ comunas_atendidas: comunas });
+      assert.equal(comuna.status, 422, comunas.join());
+    }
+    await pool.query("UPDATE categorias SET activa = false WHERE slug = 'mecanica'");
+    try {
+      const categoria = await request(app).put('/api/prestadores/yo')
+        .set('Authorization', `Bearer ${token}`).send({ categorias: ['mecanica'] });
+      assert.equal(categoria.status, 422);
+      assert.match(categoria.body.error.campos.categorias, /mecanica/);
+    } finally {
+      await pool.query("UPDATE categorias SET activa = true WHERE slug = 'mecanica'");
+    }
   });
 
   test('un cliente no puede editar una ficha de prestador', async () => {

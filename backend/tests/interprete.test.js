@@ -1,7 +1,7 @@
 // HU-08: pruebas del intérprete de lenguaje natural (sin base de datos).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interpretar, detectarComuna } from '../src/modules/solicitudes/interprete.js';
+import { interpretar, detectarComuna, comunaFueraDeCobertura } from '../src/modules/solicitudes/interprete.js';
 
 // Mismas palabras clave que la migración 004; activas = fase 1 del lanzamiento
 const categorias = [
@@ -51,9 +51,14 @@ test('un texto sin relación no detecta nada', () => {
   assert.equal(r.comuna, null);
 });
 
-test('detecta la comuna más específica', () => {
-  assert.equal(detectarComuna('vivo en chillan viejo, cerca de la plaza'), 'Chillán Viejo');
+test('detecta Chillán o Coihueco, y reconoce las comunas donde aún no operamos', () => {
   assert.equal(detectarComuna('en CHILLÁN centro'), 'Chillán');
-  assert.equal(detectarComuna('trabajo en San Carlos y Ñiquén'), 'San Carlos');
+  assert.equal(detectarComuna('una parcela en coihueco'), 'Coihueco');
+  // "Chillán Viejo" es otra comuna: no se confunde con Chillán
+  assert.equal(detectarComuna('vivo en chillan viejo, cerca de la plaza'), null);
+  assert.equal(comunaFueraDeCobertura('vivo en chillan viejo, cerca de la plaza'), 'Chillán Viejo');
+  assert.equal(comunaFueraDeCobertura('trabajo en San Carlos'), 'San Carlos');
+  assert.equal(comunaFueraDeCobertura('en Coihueco'), null);
   assert.equal(detectarComuna('en Santiago'), null);
+  assert.equal(comunaFueraDeCobertura('en Santiago'), null);   // fuera de Ñuble: no se reconoce
 });

@@ -45,6 +45,23 @@ describe('Pedir un servicio', () => {
     expect(app.ruta()).toBe(`/solicitud/${publicada.id}`);
   });
 
+  test('si menciona una comuna donde aún no operamos, lo avisa y pide elegir Chillán o Coihueco', async () => {
+    const llamadas = simularApi({
+      ...base,
+      'POST /solicitudes/interpretar': { categorias: [{ slug: 'electricidad' }], no_disponibles: [], comuna: null, fuera_de_cobertura: 'San Carlos' },
+      'POST /solicitudes': (cuerpo) => ({ solicitudes: [{ id: cuerpo.id, estado: 'creada' }] }),
+    });
+    await abrirApp({ ruta: '/nueva-solicitud', pantallas: { 'nueva-solicitud': NuevaSolicitud } });
+    const user = await escribir('Se me quemó un enchufe en San Carlos');
+    expect(await screen.findByText(/Por ahora atendemos solo en Chillán y Coihueco \(mencionaste San Carlos\)/)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Publicar solicitud' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Elige la comuna donde necesitas el servicio.');
+    await user.press(screen.getByRole('button', { name: '📍 Coihueco' }));
+    await user.press(screen.getByRole('button', { name: 'Publicar solicitud' }));
+    expect(await screen.findByText('Pantalla solicitud/[id]')).toBeOnTheScreen();
+    expect(llamadas.find((l) => l.ruta === '/solicitudes').cuerpo.comuna).toBe('Coihueco');
+  });
+
   test('si no ofrecemos el servicio lo avisa y pide elegir uno antes de publicar', async () => {
     const llamadas = simularApi({
       ...base,

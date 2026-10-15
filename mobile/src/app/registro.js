@@ -6,6 +6,7 @@ import { useSesion } from '../context/sesion';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
 import { Aviso } from '../components/Aviso';
+import { SelectorComuna } from '../components/SelectorComuna';
 import { HorarioAtencion } from '../components/HorarioAtencion';
 import { HORARIO_INICIAL } from '../lib/horario';
 import { ES_PRO, ROL_APP } from '../lib/variante';
@@ -58,8 +59,8 @@ export default function Registro() {
         <Campo etiqueta="Celular (opcional)" value={datos.telefono} onChangeText={cambiar('telefono')}
           error={errores.telefono} placeholder="9 1234 5678" keyboardType="phone-pad"
           ayuda={ES_PRO ? 'Nunca se muestra a los clientes.' : 'Nunca se muestra a los maestros.'} />
-        <Campo etiqueta="Comuna (opcional)" value={datos.comuna} onChangeText={cambiar('comuna')}
-          error={errores.comuna} placeholder="Chillán" />
+        <SelectorComuna etiqueta="Tu comuna (opcional)" valor={datos.comuna || null}
+          onCambio={(c) => cambiar('comuna')(c ?? '')} opcional error={errores.comuna} />
         <Campo etiqueta="Contraseña" value={datos.password} onChangeText={cambiar('password')}
           error={errores.password} secureTextEntry autoComplete="new-password" textContentType="newPassword"
           ayuda="Mínimo 8 caracteres, con letras y números." />

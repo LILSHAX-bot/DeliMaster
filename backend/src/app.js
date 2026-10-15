@@ -60,7 +60,7 @@ export function crearApp() {
         'POST /api/auth/recuperar': 'Pedir un código por correo para recuperar la contraseña',
         'POST /api/auth/restablecer': 'Crear una nueva contraseña con el código recibido',
         'GET /api/categorias': 'Categorías habilitadas',
-        'GET /api/comunas': 'Comunas de Ñuble',
+        'GET /api/comunas': 'Comunas atendidas (Chillán y Coihueco)',
         'GET /api/prestadores?categoria=&comuna=&pagina=': 'Catálogo de prestadores (HU-01, HU-07)',
         'GET /api/prestadores/:id': 'Perfil público del prestador (HU-02)',
         'GET /api/prestadores/yo': 'Ficha del prestador con sesión (requiere token)',

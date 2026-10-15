@@ -65,7 +65,7 @@ export default function Inicio() {
               <View style={[estilos.burbuja, { width: 80, height: 80, bottom: -30, right: 70 }]} />
               <Text style={estilos.pedirEtiqueta}>PIDE CON TUS PALABRAS</Text>
               <Text style={estilos.pedirTitulo}>✍️  Escríbelo y lo resolvemos</Text>
-              <Text style={estilos.pedirTexto}>“Se me quemó un enchufe…” · “Necesito podar un árbol…” · y agrega fotos</Text>
+              <Text style={estilos.pedirTexto}>“Se rompió una cañería…” · “Me quedé sin llaves…” · y agrega fotos</Text>
               <View style={estilos.pedirBoton}><Text style={estilos.pedirBotonTexto}>Pedir un servicio →</Text></View>
             </Pressable>
 

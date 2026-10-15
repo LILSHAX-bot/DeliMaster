@@ -8,6 +8,7 @@ import { useSesion } from '../context/sesion';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { Campo } from '../components/Campo';
+import { SelectorComuna } from '../components/SelectorComuna';
 import { colores, crearEstilos, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
 
@@ -195,7 +196,8 @@ function MisDatos({ usuario, alGuardar }) {
       <Text style={estilos.fijo}>{usuario.email}</Text>
       <Campo etiqueta="Celular (opcional)" value={datos.telefono} onChangeText={cambiar('telefono')} error={errores.telefono}
         placeholder="9 1234 5678" keyboardType="phone-pad" ayuda="Nunca se muestra a la otra parte. Déjalo vacío para quitarlo." />
-      <Campo etiqueta="Comuna" value={datos.comuna} onChangeText={cambiar('comuna')} error={errores.comuna} placeholder="Chillán" />
+      <SelectorComuna etiqueta="Comuna" valor={datos.comuna || null} onCambio={(c) => cambiar('comuna')(c ?? '')}
+        error={errores.comuna} />
       <Boton titulo="Guardar datos" onPress={guardar} cargando={guardando} deshabilitado={datos.nombre.trim().length < 2} />
     </View>
   );

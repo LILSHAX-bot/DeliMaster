@@ -6,10 +6,9 @@ import { clave } from '../../utils/comunas.js';
 // cotiza en terreno y, si el cliente acepta, se paga el saldo (total − visita) con garantía.
 
 // Tarifa de visita: DeliMaster fija un rango por zona y cada prestador elige dentro de él.
-// La zona urbana (Chillán y Chillán Viejo) tiene un rango; el resto de las comunas (rurales,
-// como Coihueco) suma el traslado.
+// La zona urbana (Chillán) tiene un rango; la rural (Coihueco) suma el traslado.
 export const RANGOS_VISITA = {
-  urbano: { min: 15_000, max: 35_000, comunas: ['Chillán', 'Chillán Viejo'] },
+  urbano: { min: 15_000, max: 35_000, comunas: ['Chillán'] },
   rural: { min: 20_000, max: 45_000 },
 };
 

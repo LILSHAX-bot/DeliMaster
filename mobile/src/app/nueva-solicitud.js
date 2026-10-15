@@ -15,8 +15,9 @@ import { colores, crearEstilos, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
 
 const EJEMPLOS = [
+  'Se rompió una cañería y está saliendo agua',
+  'Se me quedaron las llaves adentro de la casa',
   'Se me quemó un enchufe y saltó el automático',
-  'Necesito podar un árbol alto en Chillán',
 ];
 const MAX_FOTOS = 4;
 
@@ -36,6 +37,7 @@ export default function NuevaSolicitud() {
   const [elegidas, setElegidas] = useState([]);
   const [comuna, setComuna] = useState(usuario?.comuna ?? null);
   const [noDisponibles, setNoDisponibles] = useState([]);
+  const [fueraDeCobertura, setFueraDeCobertura] = useState(null);   // comuna mencionada donde aún no operamos
   const [error, setError] = useState(null);
   const [cargando, setCargando] = useState(false);
   const [sinConexion, setSinConexion] = useState(false);
@@ -73,7 +75,9 @@ export default function NuevaSolicitud() {
       if (prestador && !detectadas.length && opciones.length === 1) detectadas = [opciones[0].slug];
       setElegidas(detectadas);
       setNoDisponibles(r.no_disponibles);
+      setFueraDeCobertura(r.fuera_de_cobertura ?? null);
       if (r.comuna) setComuna(r.comuna);
+      else if (r.fuera_de_cobertura) setComuna(null);   // que elija Chillán o Coihueco a conciencia
       setPaso('revisar');
     } catch (e) {
       if (e.codigo === 'SIN_CONEXION') setSinConexion(true);
@@ -252,6 +256,11 @@ export default function NuevaSolicitud() {
             ) : null}
 
             <Text style={estilos.subtitulo}>¿Dónde?</Text>
+            {fueraDeCobertura ? (
+              <Text style={estilos.noDisponible}>
+                Por ahora atendemos solo en Chillán y Coihueco (mencionaste {fueraDeCobertura}). Si el trabajo es en una de ellas, elígela.
+              </Text>
+            ) : null}
             <SelectorComuna comunas={comunas} valor={comuna} onCambio={setComuna} />
 
             <View style={{ marginTop: espacio.l }}>
