@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api, consulta } from '../../lib/api';
-import { pagarConWebpay } from '../../lib/pago';
+import { pagar as pagarSolicitud } from '../../lib/pago';
 import { pesos, fechaCorta, hora, diaYHora } from '../../lib/formato';
 import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
@@ -11,6 +11,7 @@ import { EstadoSolicitud } from '../../components/EstadoSolicitud';
 import { CuentaRegresiva } from '../../components/CuentaRegresiva';
 import { SelectorEstrellas } from '../../components/SelectorEstrellas';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
+import { OpcionesDePago } from '../../components/OpcionesDePago';
 import { MaterialesDelTrabajo } from '../../components/MaterialesDelTrabajo';
 import { Campo } from '../../components/Campo';
 import { ResumenCotizacion } from '../../components/ResumenCotizacion';
@@ -21,6 +22,7 @@ const RESULTADOS = {
   aprobado: { texto: '✔ Pago aprobado. Tu dinero quedó protegido.', fondo: 'exitoFondo', borde: 'exitoBorde', color: 'exitoTexto' },
   rechazado: { texto: 'El pago fue rechazado. Puedes intentarlo de nuevo con otro medio de pago.', fondo: 'errorSuave', borde: 'errorBorde', color: 'errorTexto' },
   cancelado: { texto: 'Cancelaste el pago en Webpay. Puedes intentarlo de nuevo cuando quieras.', fondo: 'avisoFondo', borde: 'avisoBorde', color: 'avisoTexto' },
+  tarjeta_guardada: { texto: '✔ Tu tarjeta quedó guardada.', fondo: 'exitoFondo', borde: 'exitoBorde', color: 'exitoTexto' },
 };
 
 const NOMBRE_EVENTO = {
@@ -53,6 +55,7 @@ export default function DetalleSolicitud() {
   const [motivo, setMotivo] = useState('');
   const [estrellas, setEstrellas] = useState(0);
   const [comentario, setComentario] = useState('');
+  const [tarjeta, setTarjeta] = useState(null);        // tarjeta guardada del cliente (Webpay Oneclick)
 
   const cargar = useCallback(async () => {
     try {
@@ -70,6 +73,13 @@ export default function DetalleSolicitud() {
     const t = setInterval(cargar, 10000);
     return () => clearInterval(t);
   }, [s?.estado, cargar]);
+
+  // Tarjeta guardada: se consulta cuando hay algo que pagar
+  const porPagar = ['visita_por_pagar', 'confirmada'].includes(s?.estado);
+  useEffect(() => {
+    if (!porPagar) return;
+    api.get('/pagos/tarjeta').then((r) => setTarjeta(r.tarjeta)).catch(() => setTarjeta(null));
+  }, [porPagar, resultadoPago]);
 
   // Prestadores disponibles para elegir (solo en estado "creada")
   useEffect(() => {
@@ -107,11 +117,12 @@ export default function DetalleSolicitud() {
     && new Date(s.visita_programada_en).getTime() - Date.now() < 2 * 3_600_000;
   const puedeReclamar = s.estado === 'visita_pagada' && Date.now() >= new Date(s.reclamo_no_llego_desde).getTime();
 
-  async function pagar() {
+  // medio: tarjeta_guardada (un toque), guardar_tarjeta (la registra y paga) o webpay (sin guardarla)
+  async function pagar(medio) {
     setError(null);
-    setAccion('pagar');
+    setAccion(medio);
     try {
-      const r = await pagarConWebpay(s.id);   // en web la página se va a Webpay y no vuelve aquí
+      const r = await pagarSolicitud(s.id, medio);   // en web la página se va a Transbank y no vuelve aquí
       if (r) { setResultadoPago(r); await cargar(); }
     } catch (e) {
       setError(e.message);
@@ -193,8 +204,9 @@ export default function DetalleSolicitud() {
           <Text style={estilos.nombre}>{primerNombre} irá a diagnosticar el {diaYHora(s.visita_programada_en)}</Text>
           <Text style={estilos.precio}>{pesos(s.tarifa_visita)}</Text>
           <Text style={estilos.texto}>Paga la visita para confirmarla. Después del diagnóstico recibirás la cotización del trabajo aquí.</Text>
-          <Boton titulo={`Pagar visita ${pesos(s.tarifa_visita)} con Webpay`} cargando={accion === 'pagar'} deshabilitado={Boolean(accion)}
-            onPress={pagar} />
+          {/* Al pagar la visita conviene guardar la tarjeta: el saldo se paga después con un toque */}
+          <OpcionesDePago monto={s.tarifa_visita} etiqueta="Pagar visita" tarjeta={tarjeta} onPagar={pagar}
+            cargando={accion} guardarPorDefecto />
           <Text style={estilos.suave}>
             🔒 Si contratas el trabajo, la visita se descuenta del total. Si {primerNombre} no llega, te la devolvemos.
           </Text>
@@ -270,8 +282,7 @@ export default function DetalleSolicitud() {
           {conVisita ? (
             <Text style={estilos.suave}>Total {pesos(s.precio_acordado)} menos la visita ya pagada ({pesos(s.tarifa_visita)}).</Text>
           ) : null}
-          <Boton titulo={`Pagar ${pesos(s.monto_por_pagar)} con Webpay`} cargando={accion === 'pagar'} deshabilitado={Boolean(accion)}
-            onPress={pagar} />
+          <OpcionesDePago monto={s.monto_por_pagar} tarjeta={tarjeta} onPagar={pagar} cargando={accion} />
           <Text style={estilos.suave}>
             🔒 Tu pago queda retenido por DeliMaster y solo se libera al maestro cuando confirmes que el trabajo terminó.
           </Text>

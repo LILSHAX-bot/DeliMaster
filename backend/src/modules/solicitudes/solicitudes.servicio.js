@@ -4,7 +4,7 @@ import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { interpretar } from './interprete.js';
 import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
-import { pasarela } from '../pagos/pasarela.js';
+import { reembolsarPago } from '../pagos/pasarela.js';
 import { calcularComision } from '../pagos/pagos.servicio.js';
 import { expulsarDeSala } from '../../socket.js';
 import { rangoVisita, REGLAS_VISITA } from './visita.js';
@@ -421,13 +421,13 @@ async function liberarVisita(db, solicitudId, actorId) {
 // y cancela la solicitud. Primero Transbank: si el reembolso falla, la transacción se revierte.
 async function devolverVisita(db, s, actorId, detalle) {
   const { rows: [mov] } = await db.query(
-    `SELECT lm.id, lm.monto_bruto, lm.monto_neto, p.id AS pago_id, p.token_webpay
+    `SELECT lm.id, lm.monto_bruto, lm.monto_neto, p.id AS pago_id, p.token_webpay, p.medio, p.orden_compra, p.orden_hija
        FROM ledger_movimientos lm JOIN pagos p ON p.id = lm.pago_id
       WHERE lm.solicitud_id = $1 AND lm.concepto = 'visita' AND lm.estado = 'retenido' FOR UPDATE OF lm`, [s.id]);
   if (!mov) throw new AppError('La visita de esta solicitud no está retenida', 409, 'ESTADO_INVALIDO');
   let reembolso;
   try {
-    reembolso = await pasarela.reembolsar(mov.token_webpay, mov.monto_bruto);
+    reembolso = await reembolsarPago(mov, mov.monto_bruto);
   } catch {
     throw new AppError('Transbank no aceptó la devolución; inténtalo de nuevo más tarde', 502, 'REEMBOLSO_FALLIDO');
   }
@@ -649,7 +649,7 @@ export async function resolverDisputa(admin, id, { decision, observacion, monto_
     }
 
     const { rows: [mov] } = await db.query(
-      `SELECT lm.id, lm.estado, lm.monto_bruto, p.id AS pago_id, p.token_webpay
+      `SELECT lm.id, lm.estado, lm.monto_bruto, p.id AS pago_id, p.token_webpay, p.medio, p.orden_compra, p.orden_hija
          FROM ledger_movimientos lm JOIN pagos p ON p.id = lm.pago_id
         WHERE lm.solicitud_id = $1 AND lm.concepto <> 'visita' FOR UPDATE OF lm`, [id]);
     if (!mov || mov.estado !== 'retenido') {
@@ -664,7 +664,7 @@ export async function resolverDisputa(admin, id, { decision, observacion, monto_
       }
       let reembolso;
       try {
-        reembolso = await pasarela.reembolsar(mov.token_webpay, devolver);
+        reembolso = await reembolsarPago(mov, devolver);
       } catch {
         throw new AppError('Transbank no aceptó la devolución parcial (algunas tarjetas solo permiten devolver el total); '
           + 'inténtalo más tarde o elige otra decisión', 502, 'REEMBOLSO_FALLIDO');
@@ -688,7 +688,7 @@ export async function resolverDisputa(admin, id, { decision, observacion, monto_
     // Primero Transbank: si el reembolso falla, la transacción se revierte y la disputa sigue abierta
     let reembolso;
     try {
-      reembolso = await pasarela.reembolsar(mov.token_webpay, mov.monto_bruto);
+      reembolso = await reembolsarPago(mov, mov.monto_bruto);
     } catch {
       throw new AppError('Transbank no aceptó el reembolso; inténtalo de nuevo más tarde', 502, 'REEMBOLSO_FALLIDO');
     }

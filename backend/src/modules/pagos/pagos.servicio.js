@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { pool, enTransaccion, alConfirmar } from '../../db/pool.js';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
-import { pasarela } from './pasarela.js';
+import { pasarela, reembolsarPago } from './pasarela.js';
+import { cifrar, descifrar } from '../../utils/cifrado.js';
 import { nuevoCodigoLlegada } from '../solicitudes/visita.js';
 import { avisar } from '../../utils/avisos.js';
 
@@ -45,7 +46,11 @@ export function cobroPendiente(s) {
 const ESTADO_ESPERADO = { visita: 'visita_por_pagar', saldo: 'confirmada', total: 'confirmada' };
 
 // ------------------------------------------------------------------ HU-03: iniciar el pago
-export async function iniciar(usuario, solicitudId, { volverA, urlApi }) {
+// Tres formas de pagar:
+//  · webpay           → el cliente ingresa su tarjeta en Webpay Plus (no se guarda)
+//  · guardar_tarjeta  → registra su tarjeta en Transbank (Oneclick) y, al volver, se cobra con ella
+//  · tarjeta_guardada → se cobra al instante con la tarjeta que ya guardó (sin salir de la app)
+export async function iniciar(usuario, solicitudId, { volverA, urlApi, medio = 'webpay' }) {
   const { rows } = await pool.query(
     'SELECT id, cliente_id, estado, modalidad, precio_acordado, tarifa_visita FROM solicitudes WHERE id = $1', [solicitudId]);
   const s = rows[0];
@@ -56,6 +61,9 @@ export async function iniciar(usuario, solicitudId, { volverA, urlApi }) {
       s.estado === 'pagada' ? 'Esta solicitud ya está pagada' : 'Solo se puede pagar un trabajo aceptado por el maestro',
       409, 'ESTADO_INVALIDO');
   }
+  if (medio === 'tarjeta_guardada') return { ...(await cobrarConTarjetaGuardada(usuario, s.id, cobro)), ...cobro };
+  if (medio === 'guardar_tarjeta') return { ...(await iniciarInscripcion(usuario, { solicitudId: s.id, volverA, urlApi })), ...cobro };
+
   const { concepto, monto } = cobro;
   const ordenCompra = nuevaOrdenCompra();
   const { token, url } = await pasarela.crear({
@@ -67,7 +75,7 @@ export async function iniciar(usuario, solicitudId, { volverA, urlApi }) {
     // solo cualquier transacción que el comercio no confirme (commit).
     await db.query(
       `UPDATE pagos SET estado = 'anulado', respuesta = respuesta || '{"motivo": "reemplazado_por_nuevo_intento"}'::jsonb
-        WHERE solicitud_id = $1 AND estado = 'iniciado'`, [s.id]);
+        WHERE solicitud_id = $1 AND estado = 'iniciado' AND medio = 'webpay'`, [s.id]);
     await db.query(
       `INSERT INTO pagos (solicitud_id, orden_compra, token_webpay, monto, concepto, respuesta)
        VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -107,7 +115,8 @@ export async function procesarRetorno(params) {
   if (!tokenWs) throw new AppError('Retorno de Webpay sin datos', 400, 'RETORNO_INVALIDO');
 
   const { rows } = await pool.query(
-    "SELECT id, solicitud_id, monto, concepto, orden_compra, estado, respuesta->>'volver_a' AS volver_a FROM pagos WHERE token_webpay = $1",
+    `SELECT id, solicitud_id, monto, concepto, orden_compra, orden_hija, token_webpay, medio, estado, respuesta->>'volver_a' AS volver_a
+       FROM pagos WHERE token_webpay = $1`,
     [tokenWs]);
   const pago = rows[0];
   if (!pago) throw new AppError('Pago no encontrado', 404, 'PAGO_NO_ENCONTRADO');
@@ -134,19 +143,27 @@ export async function procesarRetorno(params) {
     return { destino: pago.volver_a, resultado: 'rechazado' };
   }
 
+  const resultado = await aplicarPagoAutorizado(pago, { codigo: confirmacion.authorization_code, respuesta: { confirmacion } });
+  return { destino: pago.volver_a, resultado };
+}
+
+// Registra un pago que Transbank ya autorizó (Webpay Plus o tarjeta guardada): avanza la solicitud y deja
+// el dinero retenido en el ledger. Si la solicitud cambió mientras el cliente pagaba, se le devuelve.
+async function aplicarPagoAutorizado(pago, { codigo, respuesta }) {
+  const medio = pago.medio === 'oneclick' ? 'Tarjeta guardada' : 'Webpay';
   const resultado = await enTransaccion(async (db) => {
     const { rows: [s] } = await db.query(
       'SELECT id, estado, prestador_id FROM solicitudes WHERE id = $1 FOR UPDATE', [pago.solicitud_id]);
 
     if (s.estado !== ESTADO_ESPERADO[pago.concepto]) {
       // La solicitud cambió mientras el cliente pagaba (por ejemplo, la canceló): se devuelve el dinero
-      await db.query("UPDATE pagos SET estado = 'anulado', respuesta = respuesta || $2::jsonb WHERE id = $1",
-        [pago.id, { confirmacion, motivo: `solicitud_${s.estado}`, reembolso: 'solicitado' }]);
+      await db.query("UPDATE pagos SET estado = 'anulado', respuesta = COALESCE(respuesta, '{}'::jsonb) || $2::jsonb WHERE id = $1",
+        [pago.id, { ...respuesta, motivo: `solicitud_${s.estado}`, reembolso: 'solicitado' }]);
       return 'reembolsado';
     }
 
-    await db.query("UPDATE pagos SET estado = 'autorizado', respuesta = respuesta || $2::jsonb WHERE id = $1",
-      [pago.id, { confirmacion }]);
+    await db.query("UPDATE pagos SET estado = 'autorizado', respuesta = COALESCE(respuesta, '{}'::jsonb) || $2::jsonb WHERE id = $1",
+      [pago.id, respuesta]);
     // Aviso por correo al maestro: le pagaron la visita o el trabajo
     alConfirmar(db, () => avisar(s.id, pago.concepto === 'visita' ? 'visita_pagada' : 'pagada'));
     if (pago.concepto === 'visita') {
@@ -157,13 +174,13 @@ export async function procesarRetorno(params) {
       await db.query(
         `INSERT INTO solicitud_eventos (solicitud_id, estado_anterior, estado_nuevo, detalle)
          VALUES ($1, 'visita_por_pagar', 'visita_pagada', $2)`,
-        [s.id, `Webpay · visita · autorización ${confirmacion.authorization_code}`]);
+        [s.id, `${medio} · visita · autorización ${codigo}`]);
     } else {
       await db.query("UPDATE solicitudes SET estado = 'pagada' WHERE id = $1", [s.id]);
       await db.query(
         `INSERT INTO solicitud_eventos (solicitud_id, estado_anterior, estado_nuevo, detalle)
          VALUES ($1, 'confirmada', 'pagada', $2)`,
-        [s.id, `Webpay${pago.concepto === 'saldo' ? ' · saldo' : ''} · autorización ${confirmacion.authorization_code}`]);
+        [s.id, `${medio}${pago.concepto === 'saldo' ? ' · saldo' : ''} · autorización ${codigo}`]);
     }
 
     // Ledger de garantía: el dinero queda "retenido" a favor del prestador hasta que se libere
@@ -181,7 +198,135 @@ export async function procesarRetorno(params) {
   });
 
   if (resultado === 'reembolsado') {
-    await pasarela.reembolsar(tokenWs, pago.monto).catch(() => {}); // se reintenta manualmente si falla
+    await reembolsarPago(pago, pago.monto).catch(() => {}); // se reintenta manualmente si falla
   }
-  return { destino: pago.volver_a, resultado };
+  return resultado;
+}
+
+// ------------------------------------------------------------------ tarjeta guardada (Webpay Oneclick)
+const PROPOSITO = 'tarjeta';
+
+// La tarjeta guardada del cliente, para mostrarla (sin el identificador de Transbank)
+export async function tarjetaDe(usuarioId) {
+  const { rows: [t] } = await pool.query(
+    'SELECT tipo, ultimos4, creada_en FROM tarjetas WHERE usuario_id = $1', [usuarioId]);
+  return t ?? null;
+}
+
+// Cobra al instante con la tarjeta guardada. Devuelve { resultado: 'aprobado' | 'rechazado' }
+async function cobrarConTarjetaGuardada(usuario, solicitudId, { concepto, monto }) {
+  const { rows: [t] } = await pool.query('SELECT tbk_user FROM tarjetas WHERE usuario_id = $1', [usuario.id]);
+  if (!t) throw new AppError('No tienes una tarjeta guardada', 409, 'SIN_TARJETA');
+
+  const pago = await enTransaccion(async (db) => {
+    await db.query('SELECT id FROM solicitudes WHERE id = $1 FOR UPDATE', [solicitudId]);
+    // Evita cobrar dos veces si el cliente toca el botón dos veces seguidas
+    const { rowCount: enCurso } = await db.query(
+      `SELECT 1 FROM pagos WHERE solicitud_id = $1 AND concepto = $2 AND medio = 'oneclick' AND estado = 'iniciado'
+          AND creado_en > now() - interval '2 minutes'`, [solicitudId, concepto]);
+    if (enCurso) throw new AppError('Ya estamos procesando este pago', 409, 'PAGO_EN_CURSO');
+    const { rows: [p] } = await db.query(
+      `INSERT INTO pagos (solicitud_id, orden_compra, orden_hija, monto, concepto, medio)
+       VALUES ($1, $2, $3, $4, $5, 'oneclick')
+       RETURNING id, solicitud_id, monto, concepto, medio, orden_compra, orden_hija, token_webpay`,
+      [solicitudId, nuevaOrdenCompra(), nuevaOrdenCompra(), monto, concepto]);
+    return p;
+  });
+
+  let cobro;
+  try {
+    cobro = await pasarela.cobrarTarjeta({
+      usuario: usuario.id, tbkUser: descifrar(t.tbk_user, PROPOSITO), ordenCompra: pago.orden_compra, ordenHija: pago.orden_hija, monto,
+    });
+  } catch (err) {
+    await pool.query("UPDATE pagos SET estado = 'rechazado', respuesta = $2 WHERE id = $1", [pago.id, { error: err.message }]);
+    return { resultado: 'rechazado' };
+  }
+  if (!cobro.autorizado) {
+    await pool.query("UPDATE pagos SET estado = 'rechazado', respuesta = $2 WHERE id = $1", [pago.id, { oneclick: cobro.respuesta }]);
+    return { resultado: 'rechazado' };
+  }
+  return { resultado: await aplicarPagoAutorizado(pago, { codigo: cobro.codigo, respuesta: { oneclick: cobro.respuesta } }) };
+}
+
+// El cliente registra (o cambia) su tarjeta en la página de Transbank. Si lo hace para pagar una
+// solicitud, el cobro se hace al volver.
+export async function iniciarInscripcion(usuario, { solicitudId = null, volverA, urlApi }) {
+  const { rows: [u] } = await pool.query('SELECT email FROM usuarios WHERE id = $1', [usuario.id]);
+  const { token, url } = await pasarela.iniciarInscripcion({
+    usuario: usuario.id, email: u.email, urlRetorno: `${urlApi}/pagos/oneclick/retorno`,
+  });
+  await pool.query(
+    'INSERT INTO inscripciones (token, usuario_id, url_webpay, solicitud_id, volver_a) VALUES ($1, $2, $3, $4, $5)',
+    [token, usuario.id, url, solicitudId, volverA]);
+  return { url_pago: `${urlApi}/pagos/oneclick/ir/${encodeURIComponent(token)}` };
+}
+
+// Datos para el formulario que lleva al cliente a registrar su tarjeta (Transbank exige un POST con TBK_TOKEN)
+export async function datosInscripcion(token) {
+  const { rows: [i] } = await pool.query('SELECT url_webpay, estado FROM inscripciones WHERE token = $1', [token]);
+  if (!i || i.estado !== 'iniciada') throw new AppError('Inscripción no encontrada o ya procesada', 404, 'INSCRIPCION_NO_ENCONTRADA');
+  return { url: i.url_webpay, token };
+}
+
+// Vuelta desde Transbank: si la tarjeta quedó registrada se guarda (reemplaza la anterior) y, si era
+// para pagar una solicitud, se cobra. Devuelve { destino, resultado } para volver a la app.
+export async function procesarRetornoInscripcion(params) {
+  const token = params.TBK_TOKEN;
+  if (!token) throw new AppError('Retorno de Transbank sin datos', 400, 'RETORNO_INVALIDO');
+  // Se marca como procesada antes de nada: si el navegador repite el retorno, no se cobra dos veces
+  const { rows: [i] } = await pool.query(
+    "UPDATE inscripciones SET estado = 'completada' WHERE token = $1 AND estado = 'iniciada' RETURNING usuario_id, solicitud_id, volver_a",
+    [token]);
+  if (!i) {
+    const { rows: [previa] } = await pool.query('SELECT volver_a FROM inscripciones WHERE token = $1', [token]);
+    if (!previa) throw new AppError('Inscripción no encontrada', 404, 'INSCRIPCION_NO_ENCONTRADA');
+    return { destino: previa.volver_a, resultado: 'procesado' };
+  }
+
+  let inscripcion;
+  try {
+    inscripcion = await pasarela.finalizarInscripcion(token);
+  } catch (err) {
+    inscripcion = { aprobada: false, respuesta: { error: err.message } };
+  }
+  if (!inscripcion.aprobada) {
+    await pool.query("UPDATE inscripciones SET estado = 'rechazada', respuesta = $2 WHERE token = $1", [token, inscripcion.respuesta]);
+    return { destino: i.volver_a, resultado: 'cancelado' };
+  }
+
+  // Guarda la tarjeta nueva; la anterior (si había) se elimina también en Transbank
+  const { rows: [anterior] } = await pool.query('SELECT tbk_user FROM tarjetas WHERE usuario_id = $1', [i.usuario_id]);
+  await pool.query(
+    `INSERT INTO tarjetas (usuario_id, tbk_user, tipo, ultimos4) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (usuario_id) DO UPDATE SET tbk_user = $2, tipo = $3, ultimos4 = $4, creada_en = now()`,
+    [i.usuario_id, cifrar(inscripcion.tbkUser, PROPOSITO), inscripcion.tipo, inscripcion.ultimos4]);
+  await pool.query('UPDATE inscripciones SET respuesta = $2 WHERE token = $1', [token, { tipo: inscripcion.tipo, ultimos4: inscripcion.ultimos4 }]);
+  if (anterior) eliminarEnTransbank(i.usuario_id, anterior.tbk_user);
+
+  if (!i.solicitud_id) return { destino: i.volver_a, resultado: 'tarjeta_guardada' };
+  const { rows: [s] } = await pool.query(
+    'SELECT id, cliente_id, estado, modalidad, precio_acordado, tarifa_visita FROM solicitudes WHERE id = $1', [i.solicitud_id]);
+  const cobro = s && s.cliente_id === i.usuario_id ? cobroPendiente(s) : null;
+  if (!cobro) return { destino: i.volver_a, resultado: 'tarjeta_guardada' };   // ya se pagó por otro lado
+  try {
+    const { resultado } = await cobrarConTarjetaGuardada({ id: i.usuario_id }, s.id, cobro);
+    return { destino: i.volver_a, resultado };
+  } catch {
+    return { destino: i.volver_a, resultado: 'rechazado' };   // por ejemplo, un pago que ya estaba en curso
+  }
+}
+
+// Quita la tarjeta guardada (Mi cuenta → Tarjeta guardada)
+export async function quitarTarjeta(usuario) {
+  const { rows: [t] } = await pool.query('DELETE FROM tarjetas WHERE usuario_id = $1 RETURNING tbk_user', [usuario.id]);
+  if (t) eliminarEnTransbank(usuario.id, t.tbk_user);
+  return null;
+}
+
+// Se pide a Transbank que olvide la tarjeta. Si no responde, igual deja de usarse en DeliMaster
+// (el identificador no sirve sin las credenciales del comercio).
+function eliminarEnTransbank(usuarioId, tbkUserCifrado) {
+  pasarela.eliminarInscripcion({ tbkUser: descifrar(tbkUserCifrado, PROPOSITO), usuario: usuarioId })
+    .catch((err) => console.error(`[tarjetas] Transbank no eliminó la inscripción de ${usuarioId}: ${err.message}`));
 }

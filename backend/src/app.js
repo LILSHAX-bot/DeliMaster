@@ -8,7 +8,7 @@ import { rutasPrestadores } from './modules/prestadores/prestadores.rutas.js';
 import { rutasVerificacionPrestador, rutasVerificacionAdmin } from './modules/verificaciones/verificaciones.rutas.js';
 import { rutasSolicitudes } from './modules/solicitudes/solicitudes.rutas.js';
 import { rutasMensajes, rutasFotoChat } from './modules/mensajes/mensajes.rutas.js';
-import { rutasPagoSolicitud, rutasWebpay } from './modules/pagos/pagos.rutas.js';
+import { rutasPagoSolicitud, rutasWebpay, rutasOneclick, rutasTarjeta } from './modules/pagos/pagos.rutas.js';
 import {
   rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas, rutasMaterialesCliente,
 } from './modules/gastos/gastos.rutas.js';
@@ -115,6 +115,8 @@ export function crearApp() {
   app.use('/api/solicitudes/:id/mensajes', rutasMensajes);
   app.use('/api/solicitudes/:id/pago', rutasPagoSolicitud);
   app.use('/api/pagos/webpay', rutasWebpay);
+  app.use('/api/pagos/oneclick', rutasOneclick);
+  app.use('/api/pagos/tarjeta', rutasTarjeta);
   app.use('/api/solicitudes/:id/gastos', rutasGastosTrabajo);
   app.use('/api/solicitudes/:id/materiales', rutasMaterialesCliente);
   app.use('/api/gastos', rutasGastos);

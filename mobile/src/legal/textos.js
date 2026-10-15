@@ -1,7 +1,7 @@
 // Términos de uso y Política de privacidad de DeliMaster.
 // VERSION_TERMINOS debe coincidir con la del backend (auth.servicio.js): si se publica una versión
 // nueva, la app vuelve a pedir la aceptación a cada persona.
-export const VERSION_TERMINOS = '1.2';
+export const VERSION_TERMINOS = '1.3';
 export const FECHA_TERMINOS = 'octubre de 2026';
 
 export const AVISO_PROYECTO = 'DeliMaster es un proyecto en desarrollo (Proyecto de Título, INACAP Chillán). '
@@ -20,11 +20,11 @@ export const TERMINOS = [
   ['Visita de diagnóstico y cotización', [
     'El prestador fija la tarifa de la visita dentro del rango que DeliMaster define para cada comuna, e indica el día y la hora. El cliente paga la visita en la aplicación y recibe un código de 4 dígitos.',
     'Al llegar, el prestador ingresa ese código: así se confirma la visita y su pago pasa al prestador. El cliente no debe entregar el código antes de que el prestador llegue.',
-    'Después del diagnóstico, el prestador envía la cotización por la aplicación, con el detalle del trabajo. Si el cliente la acepta, paga el saldo (el total menos la visita ya pagada), que queda protegido igual que cualquier pago. Si la rechaza, la solicitud termina y la visita queda para el prestador por el diagnóstico realizado.',
+    'Después del diagnóstico, el prestador envía la cotización por la aplicación, con el detalle del trabajo; mientras el cliente no responda, puede corregirla y el cliente ve el monto anterior. Si el cliente la acepta, paga el saldo (el total menos la visita ya pagada), que queda protegido igual que cualquier pago. Si la rechaza, la solicitud termina y la visita queda para el prestador por el diagnóstico realizado.',
     'El trabajo cotizado se paga en la aplicación. Si el cliente y el prestador lo acuerdan por fuera, pierden la garantía de pago, la revisión de reclamos y la reseña.',
   ]],
   ['Pago protegido', [
-    'El cliente paga con Webpay (Transbank). DeliMaster nunca ve ni guarda los datos de la tarjeta.',
+    'El cliente paga con Webpay (Transbank). DeliMaster nunca ve ni guarda el número de la tarjeta. Si el cliente decide guardarla para no volver a ingresarla (Webpay Oneclick), Transbank la guarda y DeliMaster solo conserva un identificador cifrado, el tipo y los últimos 4 dígitos. Con ella solo se cobra cuando el cliente confirma un pago en la aplicación, y puede cambiarla o quitarla cuando quiera en Mi cuenta.',
     'El dinero queda retenido por DeliMaster: la visita, hasta que el prestador confirma su llegada; el pago del trabajo, hasta el cierre, cuando el cliente confirma que quedó bien o, si no responde, 72 horas después de que el prestador lo marca como terminado. Luego se transfiere al prestador dentro de 48 horas hábiles, descontada la comisión.',
   ]],
   ['Cancelaciones y devoluciones', [
@@ -37,7 +37,7 @@ export const TERMINOS = [
     'DeliMaster cobra una comisión de 12% sobre cada pago del trabajo (la visita y el saldo, o el precio cerrado), que se descuenta del monto que recibe el prestador. Registrarse y usar la aplicación no tiene costo. Si la comisión cambia, se avisará con anticipación.',
   ]],
   ['Reclamos y disputas', [
-    'Antes del cierre, el cliente puede reportar un problema. El dinero sigue retenido y el equipo revisa la evidencia (chat, fotos, cotización e historial) para decidir si libera el pago del trabajo al prestador o lo reembolsa al cliente a través de Webpay. La visita no se reembolsa en una disputa sobre el trabajo, porque corresponde al diagnóstico ya realizado. La decisión y su fundamento quedan registrados.',
+    'Antes del cierre, el cliente puede reportar un problema. El dinero sigue retenido y el equipo revisa la evidencia (chat, fotos, cotización e historial) para decidir si libera el pago del trabajo al prestador, lo reembolsa al cliente o le devuelve solo una parte (por ejemplo, gastos en materiales que el prestador no justificó con su boleta), a través de Webpay. La visita no se reembolsa en una disputa sobre el trabajo, porque corresponde al diagnóstico ya realizado. La decisión y su fundamento quedan registrados.',
   ]],
   ['Chat y filtro de seguridad', [
     'Hasta que el pago está protegido, el chat bloquea teléfonos, correos, datos bancarios, enlaces y propuestas de pagar por fuera de la plataforma. Después del pago se pueden compartir teléfonos para coordinar la visita, pero se siguen bloqueando las propuestas de pago por fuera y los datos bancarios.',
@@ -66,7 +66,7 @@ export const PRIVACIDAD = [
   ]],
   ['Qué datos usamos', [
     'Cuenta: nombre, correo, celular (opcional), comuna y tu contraseña, que se guarda cifrada y nadie puede leer.',
-    'Uso del servicio: tus solicitudes, los mensajes del chat (incluidos los bloqueados), los pagos (monto, orden y código de autorización) y las reseñas.',
+    'Uso del servicio: tus solicitudes, los mensajes del chat (incluidos los bloqueados), los pagos (monto, orden y código de autorización), la tarjeta guardada si decides guardarla (solo un identificador cifrado de Transbank, el tipo y los últimos 4 dígitos) y las reseñas.',
     'Prestadores: ficha, certificados (número y código), datos bancarios para recibir pagos, fotos de boletas y gastos del panel contable.',
     'Seguridad: registros de intentos de inicio de sesión fallidos y de acciones bloqueadas.',
   ]],

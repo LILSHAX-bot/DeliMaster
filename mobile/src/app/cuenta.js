@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { guardarTarjeta } from '../lib/pago';
+import { ES_PRO } from '../lib/variante';
 import { api } from '../lib/api';
 import { useSesion } from '../context/sesion';
 import { Aviso } from '../components/Aviso';
@@ -19,6 +21,7 @@ export default function Cuenta() {
       <ScrollView contentContainerStyle={estilos.contenido} keyboardShouldPersistTaps="handled">
         <MisDatos usuario={usuario} alGuardar={actualizarUsuario} />
         <Apariencia />
+        {ES_PRO ? null : <TarjetaGuardada />}
         <CambiarPassword alCambiar={abrirSesion} />
 
         <View style={estilos.tarjeta}>
@@ -63,6 +66,83 @@ function Apariencia() {
           ? 'Cambia sola según el modo claro u oscuro de tu teléfono.'
           : 'Queda guardado en este dispositivo.'}
       </Text>
+    </View>
+  );
+}
+
+// Lite: la tarjeta guardada para pagar sin volver a ingresarla (Webpay Oneclick)
+function TarjetaGuardada() {
+  const { pago } = useLocalSearchParams();   // al volver de Transbank (versión web)
+  const [tarjeta, setTarjeta] = useState(undefined);
+  const [accion, setAccion] = useState(null);
+  const [confirmar, setConfirmar] = useState(false);
+  const [mensaje, setMensaje] = useState(pago === 'tarjeta_guardada' ? '✔ Tu tarjeta quedó guardada.' : null);
+  const [error, setError] = useState(null);
+
+  const cargar = useCallback(() => {
+    api.get('/pagos/tarjeta').then((r) => setTarjeta(r.tarjeta)).catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => { cargar(); }, [cargar]);
+
+  async function cambiar() {
+    setError(null);
+    setMensaje(null);
+    setAccion('guardar');
+    try {
+      const r = await guardarTarjeta();   // en web la página se va a Transbank y vuelve aquí
+      if (r === 'tarjeta_guardada') setMensaje('✔ Tu tarjeta quedó guardada.');
+      if (r) cargar();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setAccion(null);
+    }
+  }
+
+  async function quitar() {
+    setError(null);
+    setAccion('quitar');
+    try {
+      setTarjeta((await api.delete('/pagos/tarjeta')).tarjeta);
+      setMensaje('Quitamos tu tarjeta guardada.');
+      setConfirmar(false);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setAccion(null);
+    }
+  }
+
+  if (tarjeta === undefined) return error ? <Aviso mensaje={error} /> : null;
+  return (
+    <View style={estilos.tarjeta}>
+      <Text style={estilos.titulo}>💳 Tarjeta guardada</Text>
+      {mensaje ? <Text style={estilos.ok}>{mensaje}</Text> : null}
+      <Aviso mensaje={error} />
+      {tarjeta ? (
+        <Text style={estilos.ayudaTema}>
+          <Text style={{ fontWeight: '700', color: colores.texto }}>{tarjeta.tipo ?? 'Tarjeta'} •••• {tarjeta.ultimos4}</Text>
+          {'  '}· la usas para pagar con un toque. Transbank la guarda; DeliMaster solo ve los últimos 4 dígitos.
+        </Text>
+      ) : (
+        <Text style={estilos.ayudaTema}>
+          No tienes una tarjeta guardada. Guárdala para pagar el saldo y tus próximos trabajos sin volver a ingresarla
+          (Transbank hace un pequeño cobro de validación que se devuelve).
+        </Text>
+      )}
+      <View style={{ gap: espacio.s, marginTop: espacio.s }}>
+        <Boton titulo={tarjeta ? 'Cambiar tarjeta' : 'Guardar una tarjeta'} variante={tarjeta ? 'secundario' : 'primario'}
+          onPress={cambiar} cargando={accion === 'guardar'} deshabilitado={Boolean(accion)} />
+        {tarjeta ? (
+          confirmar ? (
+            <>
+              <Text style={estilos.ayudaTema}>¿Quitar la tarjeta •••• {tarjeta.ultimos4}? En el próximo pago tendrás que ingresarla en Webpay.</Text>
+              <Boton titulo="Sí, quitar la tarjeta" variante="secundario" onPress={quitar} cargando={accion === 'quitar'} />
+              <Boton titulo="Volver" variante="secundario" onPress={() => setConfirmar(false)} />
+            </>
+          ) : <Boton titulo="Quitar tarjeta" variante="secundario" onPress={() => setConfirmar(true)} deshabilitado={Boolean(accion)} />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -190,4 +270,5 @@ const estilos = crearEstilos((colores) => ({
   opcionTexto: { fontSize: 14, fontWeight: '600', color: colores.texto },
   opcionTextoElegida: { color: colores.primarioOscuro },
   ayudaTema: { fontSize: 13, color: colores.textoSuave, marginTop: espacio.s },
+  ok: { color: colores.exitoTexto, fontWeight: '700', fontSize: 14, marginBottom: espacio.xs },
 }));

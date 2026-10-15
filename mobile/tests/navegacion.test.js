@@ -54,7 +54,7 @@ describe('Navegación según la sesión', () => {
     await user.press(aceptar);
 
     expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
-    expect(llamadas.find((l) => l.ruta === '/auth/terminos').cuerpo).toEqual({ version: '1.2' });
+    expect(llamadas.find((l) => l.ruta === '/auth/terminos').cuerpo).toEqual({ version: '1.3' });
   });
 
   test('DeliMaster Pro abre el panel del prestador', async () => {

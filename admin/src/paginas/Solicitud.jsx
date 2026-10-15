@@ -47,7 +47,7 @@ export default function Solicitud() {
           <h2>Pago y garantía</h2>
           {s.pago ? (
             <dl className="montos">
-              <div><dt>Webpay · orden {s.pago.orden_compra}</dt><dd>{pesos(s.pago.monto)}</dd></div>
+              <div><dt>{s.pago.medio === 'oneclick' ? 'Tarjeta guardada' : 'Webpay'} · orden {s.pago.orden_compra}</dt><dd>{pesos(s.pago.monto)}</dd></div>
               {s.pago.codigo_autorizacion
                 ? <div><dt>Código de autorización</dt><dd className="mono">{s.pago.codigo_autorizacion}</dd></div>
                 : null}

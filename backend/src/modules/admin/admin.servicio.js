@@ -171,7 +171,7 @@ export async function detalleSolicitud(admin, id, urlApi) {
          FROM mensajes m JOIN solicitudes s ON s.id = m.solicitud_id
         WHERE m.solicitud_id = $1 ORDER BY m.creado_en, m.id`, [id]),
     pool.query(
-      `SELECT DISTINCT ON (concepto) concepto, orden_compra, monto, estado, creado_en,
+      `SELECT DISTINCT ON (concepto) concepto, orden_compra, monto, estado, creado_en, medio,
               respuesta -> 'confirmacion' ->> 'authorization_code' AS codigo_autorizacion
          FROM pagos WHERE solicitud_id = $1 AND estado IN ('autorizado', 'anulado')
         ORDER BY concepto, creado_en DESC`, [id]),
