@@ -35,7 +35,7 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
     return p;
   }
   const como = (u) => (req) => req.set('Authorization', `Bearer ${u.token}`);
-  const crear = (u, cuerpo) => como(u)(request(app).post('/api/solicitudes')).send({ id: randomUUID(), ...cuerpo });
+  const crear = (u, cuerpo) => como(u)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id: randomUUID(), ...cuerpo });
 
   beforeEach(async () => {
     await limpiarBase(pool);
@@ -90,7 +90,7 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
   });
 
   test('HU-12: reenviar la misma solicitud no la duplica (tampoco las derivadas)', async () => {
-    const cuerpo = { id: randomUUID(), descripcion: 'Hay que podar el árbol y revisar el tablero eléctrico' };
+    const cuerpo = { id: randomUUID(), direccion: 'Av. Libertad 1234', descripcion: 'Hay que podar el árbol y revisar el tablero eléctrico' };
     const primera = await como(cliente)(request(app).post('/api/solicitudes')).send(cuerpo);
     const segunda = await como(cliente)(request(app).post('/api/solicitudes')).send(cuerpo);
     assert.equal(primera.status, 201);
@@ -102,8 +102,8 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
 
   test('otro cliente no puede reutilizar un id ajeno', async () => {
     const id = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar el árbol' });
-    const res = await como(otroCliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar el árbol', comuna: 'Coihueco' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id, descripcion: 'Necesito podar el árbol' });
+    const res = await como(otroCliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id, descripcion: 'Necesito podar el árbol', comuna: 'Coihueco' });
     assert.equal(res.status, 409);
   });
 

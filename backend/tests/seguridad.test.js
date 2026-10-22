@@ -53,7 +53,7 @@ describe('Seguridad · OWASP API Top 10', { skip: !hayBaseDeDatos && motivoOmisi
       await como(p)(request(app).put('/api/prestadores/yo')).send({ categorias: ['poda-altura'], comunas_atendidas: ['Chillán'] });
     }
     solicitudId = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id: solicitudId, descripcion: 'Necesito podar un árbol alto' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id: solicitudId, descripcion: 'Necesito podar un árbol alto' });
     await como(cliente)(request(app).post(`/api/solicitudes/${solicitudId}/asignar`)).send({ prestador_id: prestador.id });
   });
 
@@ -196,7 +196,7 @@ describe('Seguridad · OWASP API Top 10', { skip: !hayBaseDeDatos && motivoOmisi
 
   // ------------------------------------------------------------------ API5: autorización por función
   test('API5 · cada rol solo usa sus funciones', async () => {
-    assert.equal((await como(prestador)(request(app).post('/api/solicitudes')).send({ id: randomUUID(), descripcion: 'Necesito podar un árbol' })).status, 403);
+    assert.equal((await como(prestador)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id: randomUUID(), descripcion: 'Necesito podar un árbol' })).status, 403);
     assert.equal((await como(cliente)(request(app).get('/api/prestadores/yo/finanzas'))).status, 403);
     assert.equal((await como(cliente)(request(app).put('/api/prestadores/yo/datos-pago')).send({})).status, 403);
     assert.equal((await como(prestador)(request(app).get('/api/admin/verificaciones'))).status, 403);

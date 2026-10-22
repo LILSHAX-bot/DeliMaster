@@ -138,11 +138,13 @@ export function GastosDelTrabajo({ solicitudId }) {
               <View style={[estilos.miniatura, estilos.sinFoto]}><Text>🧾</Text></View>
             )}
             <View style={{ flex: 1 }}>
-              <Text style={estilos.gastoMonto}>{pesos(g.monto)}</Text>
+              <Text style={[estilos.gastoMonto, g.rechazado && { textDecorationLine: 'line-through', color: colores.textoSuave }]}>{pesos(g.monto)}</Text>
               <Text style={estilos.suave} numberOfLines={1}>{g.descripcion ?? 'Sin descripción'}</Text>
-              {g.con_boleta
-                ? <Text style={estilos.conBoleta}>✓ Con boleta</Text>
-                : <Text style={estilos.sinBoleta}>⚠️ Sin boleta: no es válido para el cliente</Text>}
+              {g.rechazado
+                ? <Text style={estilos.rechazado}>✖ Rechazado por la administración: se devolvió al cliente y no cuenta como gasto</Text>
+                : g.con_boleta
+                  ? <Text style={estilos.conBoleta}>✓ Con boleta</Text>
+                  : <Text style={estilos.sinBoleta}>⚠️ Sin boleta: no es válido para el cliente</Text>}
             </View>
             {editable ? (
               <Pressable onPress={() => eliminar(g.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Eliminar gasto">
@@ -150,7 +152,7 @@ export function GastosDelTrabajo({ solicitudId }) {
               </Pressable>
             ) : null}
           </View>
-          {!g.con_boleta && editable ? (
+          {!g.con_boleta && !g.rechazado && editable ? (
             leyendo === g.id ? (
               <View style={estilos.leyendo}><ActivityIndicator color={colores.primario} /><Text style={estilos.texto}>Subiendo la boleta…</Text></View>
             ) : adjuntandoA === g.id ? (
@@ -239,6 +241,7 @@ const estilos = crearEstilos((colores) => ({
   gastoMonto: { fontSize: 15, fontWeight: '700', color: colores.texto },
   conBoleta: { fontSize: 12, fontWeight: '700', color: colores.exitoTexto, marginTop: 2 },
   sinBoleta: { fontSize: 12, fontWeight: '700', color: colores.avisoTexto, marginTop: 2 },
+  rechazado: { fontSize: 12, fontWeight: '700', color: colores.error, marginTop: 2 },
   enlace: { color: colores.primario, fontWeight: '700', fontSize: 14, paddingVertical: 4 },
   leyendo: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, padding: espacio.s },
   formulario: { marginTop: espacio.s, gap: espacio.xs, borderTopWidth: 1, borderTopColor: colores.fondo, paddingTop: espacio.s },

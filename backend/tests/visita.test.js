@@ -80,7 +80,7 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
     // (en la app el horario se elige desde las 08:00)
     await pool.query("UPDATE prestadores SET hora_inicio = '00:00', hora_fin = '24:00' WHERE usuario_id = $1", [prestador.id]);
     solicitudId = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id: solicitudId, descripcion: 'Necesito podar un árbol alto en Chillán' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id: solicitudId, descripcion: 'Necesito podar un árbol alto en Chillán' });
     await como(cliente)(request(app).post(`/api/solicitudes/${solicitudId}/asignar`)).send({ prestador_id: prestador.id });
   });
 
@@ -185,7 +185,7 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
     const gastos = (await como(prestador)(request(app).get(`/api/solicitudes/${solicitudId}/gastos`))).body.resumen;
     assert.deepEqual(gastos, {
       precio: 120_000, comision: 3_000 + Math.round(95_000 * 0.12), reembolsado: 0, ingreso_neto: 120_000 - 3_000 - Math.round(95_000 * 0.12),
-      gastos: 0, ganancia_neta: 120_000 - 3_000 - Math.round(95_000 * 0.12), ingreso_confirmado: false,
+      gastos: 0, gastos_rechazados: 0, ganancia_neta: 120_000 - 3_000 - Math.round(95_000 * 0.12), ingreso_confirmado: false,
     });
 
     const saldo = await pagar();
@@ -286,7 +286,7 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
 
     // Otra solicitud, cancelada una hora antes de la visita
     solicitudId = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id: solicitudId, descripcion: 'Necesito podar otro árbol alto' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id: solicitudId, descripcion: 'Necesito podar otro árbol alto' });
     await como(cliente)(request(app).post(`/api/solicitudes/${solicitudId}/asignar`)).send({ prestador_id: prestador.id });
     await aceptarConVisita({ visita_programada_en: enHoras(1) });
     await pagar();

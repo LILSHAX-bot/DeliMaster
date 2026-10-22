@@ -8,6 +8,8 @@ export const esquemaResolverDisputa = z.object({
   // Solo en la devolución parcial: cuánto se le devuelve al cliente (el resto se libera al maestro)
   monto_reembolso: z.number({ error: 'Indica cuánto devolver al cliente' }).int('Monto en pesos, sin decimales')
     .positive('Indica cuánto devolver al cliente').optional(),
+  // Solo en la devolución parcial: gastos del maestro que se rechazan (no justificados con boleta)
+  gastos_rechazados: z.array(z.uuid('Gasto no válido')).max(50).transform((ids) => [...new Set(ids)]).optional(),
   observacion: z.string().trim()
     .min(10, 'Explica en al menos 10 caracteres por qué se resuelve así')
     .max(500, 'La observación no puede superar 500 caracteres'),

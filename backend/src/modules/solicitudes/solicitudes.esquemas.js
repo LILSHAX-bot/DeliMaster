@@ -16,8 +16,13 @@ export const esquemaCrear = z.object({
   // Si el cliente corrigió lo que entendió el sistema, manda las categorías elegidas
   categorias: z.array(slug).min(1).max(5).transform((cs) => [...new Set(cs)]).optional(),
   comuna: esquemaComuna.optional(),
-  latitud: z.number().min(-90).max(90).optional(),
-  longitud: z.number().min(-180).max(180).optional(),
+  // Dónde es el trabajo: el maestro la ve recién cuando el pago está asegurado
+  direccion: z.string({ error: 'Indica la dirección exacta' }).trim()
+    .min(5, 'Indica la dirección exacta (calle y número, o sector y parcela)').max(200, 'Máximo 200 caracteres'),
+  referencia: z.string().trim().max(200, 'Máximo 200 caracteres').optional(),
+  // Ubicación GPS opcional ("Usar mi ubicación"): debe caer en la zona de Chillán y Coihueco
+  latitud: z.number().min(-37.1, 'La ubicación está fuera de Chillán y Coihueco').max(-36.2, 'La ubicación está fuera de Chillán y Coihueco').optional(),
+  longitud: z.number().min(-72.6, 'La ubicación está fuera de Chillán y Coihueco').max(-71.2, 'La ubicación está fuera de Chillán y Coihueco').optional(),
   creado_en_dispositivo: z.iso.datetime({ offset: true }).optional(),
 });
 

@@ -47,7 +47,7 @@ describe('HU-09 · Panel contable del prestador', { skip: !hayBaseDeDatos && mot
     otroPrestador = await registrar('prestador', 'Otro');
     await como(prestador)(request(app).put('/api/prestadores/yo')).send({ categorias: ['poda-altura'], comunas_atendidas: ['Chillán'] });
     solicitudId = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id: solicitudId, descripcion: 'Necesito podar un árbol alto' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id: solicitudId, descripcion: 'Necesito podar un árbol alto' });
     await como(cliente)(request(app).post(`/api/solicitudes/${solicitudId}/asignar`)).send({ prestador_id: prestador.id });
     await como(prestador)(request(app).post(`/api/solicitudes/${solicitudId}/responder`)).send({ aceptar: true, precio: 45000 });
   });
@@ -64,7 +64,7 @@ describe('HU-09 · Panel contable del prestador', { skip: !hayBaseDeDatos && mot
     assert.equal(gasto.status, 201);
     assert.equal(gasto.body.gastos[0].origen, 'ocr');
     assert.deepEqual(gasto.body.resumen, {
-      precio: 45000, comision: 5400, reembolsado: 0, ingreso_neto: 39600, gastos: 14780, ganancia_neta: 24820, ingreso_confirmado: false,
+      precio: 45000, comision: 5400, reembolsado: 0, ingreso_neto: 39600, gastos: 14780, gastos_rechazados: 0, ganancia_neta: 24820, ingreso_confirmado: false,
     });
   });
 

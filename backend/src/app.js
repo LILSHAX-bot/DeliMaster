@@ -8,9 +8,10 @@ import { rutasPrestadores } from './modules/prestadores/prestadores.rutas.js';
 import { rutasVerificacionPrestador, rutasVerificacionAdmin } from './modules/verificaciones/verificaciones.rutas.js';
 import { rutasSolicitudes } from './modules/solicitudes/solicitudes.rutas.js';
 import { rutasMensajes, rutasFotoChat } from './modules/mensajes/mensajes.rutas.js';
+import { rutasNotificaciones } from './modules/notificaciones/notificaciones.rutas.js';
 import { rutasPagoSolicitud, rutasWebpay, rutasOneclick, rutasTarjeta } from './modules/pagos/pagos.rutas.js';
 import {
-  rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas, rutasMaterialesCliente,
+  rutasBoletas, rutasGastosTrabajo, rutasGastos, rutasImagenBoleta, rutasFinanzas, rutasMaterialesCliente, rutasDinero,
 } from './modules/gastos/gastos.rutas.js';
 import { rutasAdmin } from './modules/admin/admin.rutas.js';
 import { rutasFotosSolicitud, rutasImagenEvidencia } from './modules/evidencias/evidencias.rutas.js';
@@ -109,6 +110,7 @@ export function crearApp() {
   app.use('/api/comunas', rutasComunas);
   app.use('/api/prestadores/yo/verificaciones', rutasVerificacionPrestador);
   app.use('/api/prestadores/yo/finanzas', rutasFinanzas);
+  app.use('/api/prestadores/yo/dinero', rutasDinero);
   app.use('/api/prestadores', rutasPrestadores);
   app.use('/api/admin/verificaciones', rutasVerificacionAdmin);
   app.use('/api/admin', rutasAdmin);
@@ -117,6 +119,7 @@ export function crearApp() {
   app.use('/api/pagos/webpay', rutasWebpay);
   app.use('/api/pagos/oneclick', rutasOneclick);
   app.use('/api/pagos/tarjeta', rutasTarjeta);
+  app.use('/api/notificaciones', rutasNotificaciones);
   app.use('/api/solicitudes/:id/gastos', rutasGastosTrabajo);
   app.use('/api/solicitudes/:id/materiales', rutasMaterialesCliente);
   app.use('/api/gastos', rutasGastos);

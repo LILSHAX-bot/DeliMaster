@@ -1,5 +1,9 @@
 import { screen, userEvent } from 'expo-router/testing-library';
 import * as ImagePicker from 'expo-image-picker';
+
+jest.mock('expo-location', () => ({
+  requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn(), Accuracy: { High: 4 },
+}));
 import * as almacenCola from '../src/lib/almacenCola';
 import NuevaSolicitud from '../src/app/nueva-solicitud';
 import { abrirApp, simularApi, SIN_CONEXION, sesionGuardada, cliente } from './ayudas';
@@ -20,6 +24,10 @@ async function escribir(texto = TEXTO) {
   return user;
 }
 
+// Dirección exacta del trabajo (obligatoria antes de publicar)
+const DIRECCION = 'Av. Libertad 1234';
+const completarDireccion = async (user) => user.type(await screen.findByLabelText('Dirección exacta'), DIRECCION);
+
 beforeEach(() => sesionGuardada());
 
 describe('Pedir un servicio', () => {
@@ -35,12 +43,14 @@ describe('Pedir un servicio', () => {
     expect(await screen.findByText('Entendimos que necesitas:')).toBeOnTheScreen();
     expect(screen.getByRole('checkbox', { name: /Electricidad/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Poda en altura/ })).not.toBeChecked();
+    await completarDireccion(user);
     await user.press(screen.getByRole('button', { name: 'Publicar solicitud' }));
 
     expect(await screen.findByText('Pantalla solicitud/[id]')).toBeOnTheScreen();
     const publicada = llamadas.find((l) => l.ruta === '/solicitudes').cuerpo;
     expect(publicada).toEqual({
-      id: UUID, descripcion: TEXTO, categorias: ['electricidad'], comuna: 'Chillán', creado_en_dispositivo: expect.any(String),
+      id: UUID, descripcion: TEXTO, categorias: ['electricidad'], comuna: 'Chillán', direccion: DIRECCION,
+      creado_en_dispositivo: expect.any(String),
     });
     expect(app.ruta()).toBe(`/solicitud/${publicada.id}`);
   });
@@ -54,6 +64,7 @@ describe('Pedir un servicio', () => {
     await abrirApp({ ruta: '/nueva-solicitud', pantallas: { 'nueva-solicitud': NuevaSolicitud } });
     const user = await escribir('Se me quemó un enchufe en San Carlos');
     expect(await screen.findByText(/Por ahora atendemos solo en Chillán y Coihueco \(mencionaste San Carlos\)/)).toBeOnTheScreen();
+    await completarDireccion(user);
     await user.press(screen.getByRole('button', { name: 'Publicar solicitud' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Elige la comuna donde necesitas el servicio.');
     await user.press(screen.getByRole('button', { name: '📍 Coihueco' }));
@@ -84,12 +95,14 @@ describe('Pedir un servicio', () => {
     const user = await escribir();
 
     expect(await screen.findByText('📶 Estás sin conexión')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Guardar y enviar cuando haya señal' })).toBeDisabled();   // falta la dirección
+    await user.type(screen.getByLabelText('Dirección exacta del trabajo'), DIRECCION);
     await user.press(screen.getByRole('button', { name: 'Guardar y enviar cuando haya señal' }));
 
     expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
     expect(app.ruta()).toBe('/?guardada=1');
     const [item] = almacenCola.__todos();
-    expect(item).toMatchObject({ usuario_id: 'c1', estado: 'pendiente', datos: { id: UUID, descripcion: TEXTO, comuna: 'Chillán' } });
+    expect(item).toMatchObject({ usuario_id: 'c1', estado: 'pendiente', datos: { id: UUID, descripcion: TEXTO, comuna: 'Chillán', direccion: DIRECCION } });
     expect(item.datos).not.toHaveProperty('categorias');   // el servidor identificará el servicio al recibirla
   });
 
@@ -101,6 +114,7 @@ describe('Pedir un servicio', () => {
     });
     await abrirApp({ ruta: '/nueva-solicitud', pantallas: { 'nueva-solicitud': NuevaSolicitud } });
     const user = await escribir();
+    await completarDireccion(user);
     await user.press(await screen.findByRole('button', { name: 'Publicar solicitud' }));
 
     expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
@@ -131,6 +145,7 @@ describe('Pedir un servicio', () => {
     expect(screen.queryByLabelText('Foto 3')).not.toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Continuar' }));
+    await completarDireccion(user);
     await user.press(await screen.findByRole('button', { name: 'Publicar solicitud' }));
     expect(await screen.findByText('Pantalla solicitud/[id]')).toBeOnTheScreen();
     const id = llamadas.find((l) => l.ruta === '/solicitudes').cuerpo.id;
@@ -153,9 +168,37 @@ describe('Pedir un servicio', () => {
     await user.press(screen.getByRole('button', { name: '📷 Cámara' }));
     await screen.findByLabelText('Foto 1');
     await user.press(screen.getByRole('button', { name: 'Continuar' }));
+    await completarDireccion(user);
     await user.press(await screen.findByRole('button', { name: 'Publicar solicitud' }));
     expect(await screen.findByText('Pantalla solicitud/[id]')).toBeOnTheScreen();
     const id = llamadas.find((l) => l.ruta === '/solicitudes').cuerpo.id;
     expect(app.ruta()).toBe(`/solicitud/${id}?fotos=fallidas`);
+  });
+
+  test('pide la dirección exacta y puede guardar la ubicación del celular', async () => {
+    const Location = require('expo-location');
+    Location.requestForegroundPermissionsAsync.mockResolvedValue({ granted: true });
+    Location.getCurrentPositionAsync.mockResolvedValue({ coords: { latitude: -36.6066, longitude: -72.1034, accuracy: 12 } });
+    const llamadas = simularApi({
+      ...base,
+      'POST /solicitudes/interpretar': { categorias: [{ slug: 'electricidad' }], no_disponibles: [], comuna: null },
+      'POST /solicitudes': (cuerpo) => ({ solicitudes: [{ id: cuerpo.id, estado: 'creada' }] }),
+    });
+    await abrirApp({ ruta: '/nueva-solicitud', pantallas: { 'nueva-solicitud': NuevaSolicitud } });
+    const user = await escribir();
+    await user.press(await screen.findByRole('button', { name: 'Publicar solicitud' }));
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('Falta la dirección exacta del trabajo.');
+    expect(llamadas.some((l) => l.ruta === '/solicitudes')).toBe(false);
+
+    await completarDireccion(user);
+    await user.type(screen.getByLabelText('Referencia (opcional)'), 'Portón verde');
+    await user.press(screen.getByRole('button', { name: '📍 Usar mi ubicación actual' }));
+    expect(await screen.findByText(/Ubicación guardada \(±12 m\)/)).toBeOnTheScreen();
+    expect(screen.getByText(/El maestro verá la dirección recién cuando pagues/)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Publicar solicitud' }));
+    expect(await screen.findByText('Pantalla solicitud/[id]')).toBeOnTheScreen();
+    expect(llamadas.find((l) => l.ruta === '/solicitudes').cuerpo).toMatchObject({
+      direccion: DIRECCION, referencia: 'Portón verde', latitud: -36.6066, longitud: -72.1034,
+    });
   });
 });

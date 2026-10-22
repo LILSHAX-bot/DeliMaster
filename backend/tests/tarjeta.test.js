@@ -75,7 +75,7 @@ describe('Pago con tarjeta guardada (Webpay Oneclick)', { skip: !hayBaseDeDatos 
     await como(prestador)(request(app).put('/api/prestadores/yo')).send({ categorias: ['poda-altura'], comunas_atendidas: ['Chillán'] });
     await pool.query("UPDATE prestadores SET hora_inicio = '00:00', hora_fin = '24:00' WHERE usuario_id = $1", [prestador.id]);
     solicitudId = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id: solicitudId, descripcion: 'Necesito podar un árbol alto en Chillán' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id: solicitudId, descripcion: 'Necesito podar un árbol alto en Chillán' });
     await post(cliente, '/asignar', { prestador_id: prestador.id });
     await post(prestador, '/responder', {
       aceptar: true, modalidad: 'visita', tarifa_visita: 25_000, visita_programada_en: enHoras(5),

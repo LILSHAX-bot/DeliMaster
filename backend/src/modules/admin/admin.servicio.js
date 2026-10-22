@@ -4,6 +4,7 @@ import { AppError } from '../../utils/AppError.js';
 import { obtener as obtenerSolicitud } from '../solicitudes/solicitudes.servicio.js';
 import { DIAS_AVISO_RENOVACION } from '../verificaciones/verificaciones.servicio.js';
 import { evidencias as almacenEvidencias, boletas as almacenBoletas } from '../gastos/almacen.js';
+import { crearNotificacion } from '../notificaciones/notificaciones.servicio.js';
 
 // Un usuario con esta cantidad de mensajes bloqueados queda marcado para revisión
 export const UMBRAL_MODERACION = 3;
@@ -187,7 +188,9 @@ export async function detalleSolicitud(admin, id, urlApi) {
          FROM ledger_movimientos lm WHERE lm.solicitud_id = $1`, [id]),
     pool.query('SELECT id, rol, descripcion, creado_en FROM evidencias WHERE solicitud_id = $1 ORDER BY creado_en, id', [id]),
     // Gastos en materiales del maestro: el equipo ve cuáles tienen boleta (los sin boleta se pueden devolver)
-    pool.query('SELECT id, monto, descripcion, boleta_id, creado_en FROM gastos WHERE solicitud_id = $1 ORDER BY creado_en', [id]),
+    pool.query(
+      `SELECT id, monto, descripcion, boleta_id, creado_en, rechazado_en IS NOT NULL AS rechazado
+         FROM gastos WHERE solicitud_id = $1 ORDER BY creado_en`, [id]),
   ]);
   return {
     ...solicitud,
@@ -260,11 +263,15 @@ export async function registrarTransferencia(admin, prestadorId, { movimientos, 
         `INSERT INTO ledger_eventos (movimiento_id, estado_anterior, estado_nuevo, monto, actor_id)
          VALUES ($1, 'liberado', 'transferido', $2, $3)`, [m.id, m.monto_neto, admin.id]);
     }
-    return {
-      comprobante,
-      cantidad: rows.length,
-      total: rows.reduce((t, m) => t + m.monto_neto, 0),
-    };
+    const total = rows.reduce((t, m) => t + m.monto_neto, 0);
+    // Aviso al maestro: el dinero ya está en su cuenta
+    await crearNotificacion(db, prestadorId, {
+      tipo: 'pago',
+      titulo: '🏦 Te transferimos tu pago',
+      texto: `Te transferimos $${total.toLocaleString('es-CL')} por ${rows.length === 1 ? '1 trabajo' : `${rows.length} trabajos`}. `
+        + `Comprobante ${comprobante}.`,
+    });
+    return { comprobante, cantidad: rows.length, total };
   });
 }
 

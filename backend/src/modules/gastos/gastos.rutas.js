@@ -82,6 +82,13 @@ rutasImagenBoleta.get('/:id/imagen', async (req, res) => {
   res.set('Cache-Control', 'private, max-age=3600').type(mime).send(buffer);
 });
 
+// ------------------------------------------------------------------ /api/prestadores/yo/dinero
+// Retenido, por transferir y ya transferido (con cada transferencia)
+export const rutasDinero = Router();
+rutasDinero.get('/', autenticar, autorizar('prestador'), async (req, res) => {
+  res.json(await servicio.dineroDelPrestador(req.usuario));
+});
+
 // ------------------------------------------------------------------ /api/prestadores/yo/finanzas
 export const rutasFinanzas = Router();
 const mesActual = () => new Date().toISOString().slice(0, 7);

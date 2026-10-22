@@ -50,7 +50,7 @@ export const tokenGuardado = () => SecureStore.__datos.get(CLAVE_TOKEN) ?? null;
 const RUTAS = [
   'login', 'registro', 'recuperar', 'aceptar-terminos', 'panel', 'ficha', 'verificaciones', 'recibidas',
   'trabajo/[id]', 'finanzas', 'datos-pago', 'index', 'maestros', 'prestador/[id]', 'nueva-solicitud',
-  'solicitud/[id]', 'chat/[id]', 'cuenta', 'terminos', 'privacidad',
+  'solicitud/[id]', 'chat/[id]', 'avisos', 'cuenta', 'terminos', 'privacidad',
 ];
 const falsa = (ruta) => function PantallaFalsa() { return <Text>Pantalla {ruta}</Text>; };
 

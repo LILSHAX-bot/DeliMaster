@@ -36,6 +36,15 @@ export default function Solicitud() {
                 ? `${s.prestador.calificacion_promedio.toLocaleString('es-CL')} ★ (${s.prestador.total_resenas} reseñas)`
                 : 'Sin reseñas'} />
           ) : null}
+          <h3>Dónde es el trabajo</h3>
+          <p className="pequeno">
+            {s.direccion ? `${s.direccion}, ${s.comuna}` : `${s.comuna} (sin dirección exacta)`}
+            {s.referencia ? <span className="bloque suave">Referencia: {s.referencia}</span> : null}
+            {s.latitud != null ? (
+              <a className="bloque" href={`https://www.google.com/maps/search/?api=1&query=${s.latitud},${s.longitud}`}
+                target="_blank" rel="noreferrer">Ver ubicación en el mapa</a>
+            ) : null}
+          </p>
           {s.motivo_disputa ? (
             <>
               <h3>Motivo del reclamo</h3>
@@ -118,9 +127,11 @@ export default function Solicitud() {
               {s.gastos.map((g) => (
                 <li key={g.id}>
                   <span>{g.descripcion ?? 'Sin descripción'} · <strong>{pesos(g.monto)}</strong></span>
-                  {g.con_boleta
-                    ? <a href={g.imagen_url} target="_blank" rel="noreferrer"><Insignia tono="ok">Con boleta · ver</Insignia></a>
-                    : <Insignia tono="alerta">Sin boleta</Insignia>}
+                  {g.rechazado
+                    ? <Insignia tono="peligro">Rechazado · devuelto al cliente</Insignia>
+                    : g.con_boleta
+                      ? <a href={g.imagen_url} target="_blank" rel="noreferrer"><Insignia tono="ok">Con boleta · ver</Insignia></a>
+                      : <Insignia tono="alerta">Sin boleta</Insignia>}
                 </li>
               ))}
             </ul>
@@ -163,14 +174,23 @@ const aPesos = (texto) => Number(String(texto).replace(/\D/g, ''));
 function Resolver({ solicitud, alResolver }) {
   const [decision, setDecision] = useState(null);
   const [parte, setParte] = useState('');   // monto a devolver en la devolución parcial
+  const [rechazados, setRechazados] = useState([]);   // gastos del prestador que se rechazan (no justificados)
   const [observacion, setObservacion] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const monto = solicitud.ledger?.monto_bruto ?? solicitud.precio_acordado;
-  // Sugerencia: los gastos en materiales sin boleta (no justificados ante el cliente)
-  const sinBoleta = (solicitud.gastos ?? []).filter((g) => !g.con_boleta).reduce((t, g) => t + g.monto, 0);
+  const gastos = (solicitud.gastos ?? []).filter((g) => !g.rechazado);
   const devolver = aPesos(parte);
+
+  // Rechazar un gasto suma su monto a lo que se devuelve al cliente (el monto se puede ajustar)
+  function alternarGasto(g) {
+    const nuevos = rechazados.includes(g.id) ? rechazados.filter((x) => x !== g.id) : [...rechazados, g.id];
+    setRechazados(nuevos);
+    const suma = gastos.filter((x) => nuevos.includes(x.id)).reduce((t, x) => t + x.monto, 0);
+    setParte(suma ? String(Math.min(suma, monto - 1)) : '');
+    setConfirmar(false);
+  }
   const parcialValido = devolver > 0 && devolver < monto;
 
   function elegir(d) {
@@ -183,11 +203,12 @@ function Resolver({ solicitud, alResolver }) {
     setError(null);
     try {
       await api.post(`/admin/disputas/${solicitud.id}/resolver`, {
-        decision, observacion: observacion.trim(), ...(decision === 'parcial' ? { monto_reembolso: devolver } : {}),
+        decision, observacion: observacion.trim(),
+        ...(decision === 'parcial' ? { monto_reembolso: devolver, gastos_rechazados: rechazados } : {}),
       });
       alResolver();
     } catch (e) {
-      setError(e.campos?.observacion ?? e.campos?.monto_reembolso ?? e.message);
+      setError(e.campos?.observacion ?? e.campos?.monto_reembolso ?? e.campos?.gastos_rechazados ?? e.message);
       setConfirmar(false);
     } finally {
       setEnviando(false);
@@ -231,10 +252,16 @@ function Resolver({ solicitud, alResolver }) {
             <input inputMode="numeric" value={parte} onChange={(e) => { setParte(e.target.value); setConfirmar(false); }}
               placeholder="Ej.: 15000" />
           </label>
-          {sinBoleta ? (
-            <button type="button" className="boton secundario pequeno" onClick={() => setParte(String(Math.min(sinBoleta, monto - 1)))}>
-              Usar los gastos sin boleta ({pesos(sinBoleta)})
-            </button>
+          {gastos.length ? (
+            <fieldset className="rechazar-gastos">
+              <legend className="pequeno">Gastos del prestador que se rechazan (se devuelven al cliente y no se le descuentan como gasto)</legend>
+              {gastos.map((g) => (
+                <label key={g.id} className="pequeno">
+                  <input type="checkbox" checked={rechazados.includes(g.id)} onChange={() => alternarGasto(g)} />
+                  {' '}{g.descripcion ?? 'Sin descripción'} · {pesos(g.monto)} {g.con_boleta ? '(con boleta)' : '(sin boleta)'}
+                </label>
+              ))}
+            </fieldset>
           ) : null}
           {parte && !parcialValido ? (
             <p className="error-campo">Debe ser mayor que $0 y menor que {pesos(monto)} (para devolver todo, elige «Reembolsar»).</p>
@@ -258,7 +285,7 @@ function Resolver({ solicitud, alResolver }) {
             <strong>¿Confirmas?</strong>{' '}
             {decision === 'liberar' ? 'Se liberará el pago al prestador.'
               : decision === 'parcial'
-                ? `Se devolverán ${pesos(devolver)} al cliente y ${pesos(monto - devolver)} se liberarán al prestador.`
+                ? `Se devolverán ${pesos(devolver)} al cliente y ${pesos(monto - devolver)} se liberarán al prestador.${rechazados.length ? ` Se rechazan ${rechazados.length === 1 ? '1 gasto' : `${rechazados.length} gastos`}.` : ''}`
                 : `Se reembolsarán ${pesos(monto)} al cliente.`}{' '}
             Esta acción no se puede deshacer.
           </p>

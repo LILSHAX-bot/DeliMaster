@@ -8,6 +8,7 @@ import { Aviso } from '../components/Aviso';
 import { PendientesDeEnvio } from '../components/PendientesDeEnvio';
 import { TarjetaSolicitud } from '../components/TarjetaSolicitud';
 import { BotonCuenta } from '../components/BotonCuenta';
+import { BotonAvisos } from '../components/BotonAvisos';
 import { colores, crearEstilos, degradado, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
 
@@ -46,7 +47,7 @@ export default function Inicio() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ headerRight: () => <BotonCuenta /> }} />
+      <Stack.Screen options={{ headerRight: () => <View style={{ flexDirection: 'row', alignItems: 'center' }}><BotonAvisos /><BotonCuenta /></View> }} />
       <FlatList
         data={solicitudes ?? []}
         keyExtractor={(s) => s.id}

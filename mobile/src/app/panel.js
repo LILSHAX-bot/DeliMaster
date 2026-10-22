@@ -10,6 +10,8 @@ import { EstadoVerificacion } from '../components/EstadoVerificacion';
 import { colores, crearEstilos, degradado, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
 import { BotonCuenta } from '../components/BotonCuenta';
+import { BotonAvisos } from '../components/BotonAvisos';
+import { pesos } from '../lib/formato';
 
 // Una categoría aparece en el catálogo si no es regulada, o si su verificación está aprobada.
 const esVisible = (c) => !c.requiere_verificacion || c.verificacion === 'aprobada';
@@ -24,12 +26,14 @@ export default function Panel() {
 
   const [porResponder, setPorResponder] = useState(0);
   const [datosPagoCompletos, setDatosPagoCompletos] = useState(true);
+  const [dinero, setDinero] = useState(null);
 
   // Se recarga cada vez que se vuelve a esta pantalla (por ejemplo, después de editar la ficha)
   useFocusEffect(useCallback(() => {
     api.get('/prestadores/yo').then((r) => setFicha(r.ficha)).catch((e) => setError(e.message));
     api.get('/solicitudes?estado=asignada').then((r) => setPorResponder(r.solicitudes.length)).catch(() => {});
     api.get('/prestadores/yo/datos-pago').then((r) => setDatosPagoCompletos(r.datos_pago.completos)).catch(() => {});
+    api.get('/prestadores/yo/dinero').then(setDinero).catch(() => {});
   }, []));
 
   async function cambiarDisponible(valor) {
@@ -49,7 +53,7 @@ export default function Panel() {
   const cabecera = (
     <Stack.Screen
       options={{
-        headerRight: () => <BotonCuenta />,
+        headerRight: () => <View style={{ flexDirection: 'row', alignItems: 'center' }}><BotonAvisos /><BotonCuenta /></View>,
       }}
     />
   );
@@ -115,6 +119,33 @@ export default function Panel() {
         </View>
         <Text style={[estilos.enlace, porResponder > 0 && { color: colores.sobrePrimario }]}>Ver →</Text>
       </Pressable>
+
+      {/* Mi dinero: lo retenido (trabajos en curso), lo liberado por transferir y lo ya recibido */}
+      {dinero ? (
+        <Pressable style={estilos.tarjeta} onPress={() => router.push('/finanzas')} accessibilityRole="button">
+          <View style={estilos.fila}>
+            <Text style={estilos.tarjetaTitulo}>💰 Mi dinero</Text>
+            <Text style={estilos.enlace}>Detalle →</Text>
+          </View>
+          <View style={estilos.dinero}>
+            <View style={estilos.dineroCifra}>
+              <Text style={estilos.dineroValor}>{pesos(dinero.retenido)}</Text>
+              <Text style={estilos.dineroNombre}>Retenido</Text>
+            </View>
+            <View style={estilos.dineroCifra}>
+              <Text style={estilos.dineroValor}>{pesos(dinero.por_transferir)}</Text>
+              <Text style={estilos.dineroNombre}>Por transferir</Text>
+            </View>
+            <View style={estilos.dineroCifra}>
+              <Text style={[estilos.dineroValor, { color: colores.exitoTexto }]}>{pesos(dinero.transferido)}</Text>
+              <Text style={estilos.dineroNombre}>Recibido</Text>
+            </View>
+          </View>
+          <Text style={estilos.suave}>
+            Retenido: trabajos pagados que aún no se cierran. Por transferir: ya liberado, te llega dentro de 48 horas hábiles.
+          </Text>
+        </Pressable>
+      ) : null}
 
       {/* Disponibilidad: controla si aparece o no en el catálogo */}
       <View style={[estilos.tarjeta, estilos.fila]}>
@@ -247,4 +278,8 @@ const estilos = crearEstilos((colores) => ({
   pendientes: { backgroundColor: colores.primario, borderColor: 'transparent', boxShadow: colores.sombraFuerte },
   alertaTitulo: { fontSize: 15, fontWeight: '700', color: colores.avisoTexto, marginBottom: espacio.xs },
   alertaTexto: { fontSize: 14, color: colores.avisoTexto, marginTop: 2 },
+  dinero: { flexDirection: 'row', gap: espacio.s, marginVertical: espacio.s },
+  dineroCifra: { flex: 1, backgroundColor: colores.fondo, borderRadius: radio.s, padding: espacio.s, alignItems: 'center' },
+  dineroValor: { fontSize: 16, fontWeight: '800', color: colores.texto },
+  dineroNombre: { fontSize: 12, color: colores.textoSuave, marginTop: 2 },
 }));

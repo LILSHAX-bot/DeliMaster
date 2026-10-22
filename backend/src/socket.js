@@ -28,6 +28,9 @@ export function iniciarSocket(servidorHttp) {
   });
 
   io.on('connection', (socket) => {
+    // Cada persona recibe sus avisos en su propia sala
+    socket.join(`usuario:${socket.data.usuario.id}`);
+
     // Unirse al chat de una solicitud: solo el cliente y el prestador asignado
     socket.on('unirse', async (solicitudId, responder = () => {}) => {
       try {
@@ -57,6 +60,11 @@ export function expulsarDeSala(solicitudId) {
 // Avisa un mensaje nuevo a quienes tienen abierto el chat de esa solicitud
 export function emitirMensaje(solicitudId, mensaje) {
   io?.to(sala(solicitudId)).emit('mensaje', mensaje);
+}
+
+// Aviso nuevo para una persona (si tiene la app abierta)
+export function emitirNotificacion(usuarioId, notificacion) {
+  io?.to(`usuario:${usuarioId}`).emit('notificacion', notificacion);
 }
 
 export function cerrarSocket() {

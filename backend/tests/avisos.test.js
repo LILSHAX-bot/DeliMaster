@@ -62,7 +62,7 @@ describe('Avisos por correo de cada etapa de una solicitud', { skip: !hayBaseDeD
     prestador = await registrar('prestador', 'Luis Poda');
     await como(prestador)(request(app).put('/api/prestadores/yo')).send({ categorias: ['poda-altura'], comunas_atendidas: ['Chillán'] });
     solicitudId = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id: solicitudId, descripcion: 'Necesito podar un árbol alto' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id: solicitudId, descripcion: 'Necesito podar un árbol alto' });
   });
 
   test('el maestro recibe un aviso cuando lo eligen, y el cliente cuando acepta (publicar no avisa)', async () => {

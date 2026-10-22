@@ -28,7 +28,7 @@ describe('Cierre del trabajo y reseñas (HU-06, HU-07)', { skip: !hayBaseDeDatos
   // Crea una solicitud pagada de `p`, con el dinero retenido en el ledger (como deja el pago con Webpay)
   async function solicitudPagada(p = prestador, precio = 45000) {
     const id = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar un árbol alto' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id, descripcion: 'Necesito podar un árbol alto' });
     await accion(cliente, id, 'asignar', { prestador_id: p.id });
     await accion(p, id, 'responder', { aceptar: true, precio });
     await pool.query("UPDATE solicitudes SET estado = 'pagada' WHERE id = $1", [id]);

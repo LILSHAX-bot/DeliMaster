@@ -6,6 +6,7 @@ import { pasarela, reembolsarPago } from './pasarela.js';
 import { cifrar, descifrar } from '../../utils/cifrado.js';
 import { nuevoCodigoLlegada } from '../solicitudes/visita.js';
 import { avisar } from '../../utils/avisos.js';
+import { notificarCambio } from '../notificaciones/notificaciones.servicio.js';
 
 // Orden de compra para Transbank (máximo 26 caracteres, única)
 function nuevaOrdenCompra() {
@@ -164,8 +165,9 @@ async function aplicarPagoAutorizado(pago, { codigo, respuesta }) {
 
     await db.query("UPDATE pagos SET estado = 'autorizado', respuesta = COALESCE(respuesta, '{}'::jsonb) || $2::jsonb WHERE id = $1",
       [pago.id, respuesta]);
-    // Aviso por correo al maestro: le pagaron la visita o el trabajo
-    alConfirmar(db, () => avisar(s.id, pago.concepto === 'visita' ? 'visita_pagada' : 'pagada'));
+    // Aviso al maestro (en la app y por correo): le pagaron la visita o el trabajo
+    const nuevoEstado = pago.concepto === 'visita' ? 'visita_pagada' : 'pagada';
+    alConfirmar(db, () => avisar(s.id, nuevoEstado));
     if (pago.concepto === 'visita') {
       // Visita pagada: queda retenida y el cliente recibe el código que dictará cuando llegue el prestador
       await db.query(
@@ -194,6 +196,7 @@ async function aplicarPagoAutorizado(pago, { codigo, respuesta }) {
       `INSERT INTO ledger_eventos (movimiento_id, estado_anterior, estado_nuevo, monto)
        VALUES ($1, NULL, 'retenido', $2)`,
       [mov.id, pago.monto]);
+    await notificarCambio(db, s.id, nuevoEstado, ESTADO_ESPERADO[pago.concepto]);
     return 'aprobado';
   });
 

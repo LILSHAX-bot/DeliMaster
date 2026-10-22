@@ -76,7 +76,7 @@ describe('Eliminar la cuenta', { skip: !hayBaseDeDatos && motivoOmision }, () =>
 
   test('con una solicitud en curso no se puede eliminar; al cancelarla, sí', async () => {
     const id = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar un árbol alto' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id, descripcion: 'Necesito podar un árbol alto' });
     const consulta = await consultar(cliente);
     assert.equal(consulta.body.puede_eliminar, false);
     assert.match(consulta.body.motivo, /Tienes una solicitud en curso/);
@@ -92,7 +92,7 @@ describe('Eliminar la cuenta', { skip: !hayBaseDeDatos && motivoOmision }, () =>
   test('el maestro con dinero por recibir espera la transferencia; al eliminar sale del catálogo y se borran sus datos bancarios', async () => {
     // Un trabajo cerrado con el pago liberado, aún sin transferir
     const id = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar un árbol alto' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id, descripcion: 'Necesito podar un árbol alto' });
     await pool.query("UPDATE solicitudes SET estado = 'cerrada', prestador_id = $2, precio_acordado = 40000 WHERE id = $1", [id, prestador.id]);
     const { rows: [pago] } = await pool.query(
       "INSERT INTO pagos (solicitud_id, orden_compra, monto, estado) VALUES ($1, 'OC-ELIM', 40000, 'autorizado') RETURNING id", [id]);

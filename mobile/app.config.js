@@ -24,7 +24,7 @@ module.exports = ({ config }) => ({
     ...config.android,
     package: esPro ? 'cl.delimaster.pro' : 'cl.delimaster.lite',
     // Sube con cada APK nueva para que Android la instale como actualización de la anterior
-    versionCode: 3,
+    versionCode: 4,
     // OWASP M9: sin respaldo automático de los datos de la app en la nube de Google
     allowBackup: false,
     adaptiveIcon: {

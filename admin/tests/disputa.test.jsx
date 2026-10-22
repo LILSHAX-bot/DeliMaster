@@ -118,15 +118,15 @@ describe('Disputa: evidencia y resolución (HU-16)', () => {
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
 
     await userEvent.clear(monto);
-    await userEvent.click(screen.getByRole('button', { name: 'Usar los gastos sin boleta ($8.000)' }));
+    await userEvent.click(screen.getByLabelText(/Teflón y sellos · \$8\.000 \(sin boleta\)/));
     expect(monto).toHaveValue('8000');
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(screen.getByText(/Se devolverán \$8\.000 al cliente y \$42\.000 se liberarán al prestador/)).toBeInTheDocument();
+    expect(screen.getByText(/Se devolverán \$8\.000 al cliente y \$42\.000 se liberarán al prestador\. Se rechazan 1 gasto/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Sí, devolver esa parte' }));
 
     expect(await screen.findByText('Devuelto al cliente (disputa)')).toBeInTheDocument();
     expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({
-      decision: 'parcial', observacion: 'El teflón y los sellos no tienen boleta', monto_reembolso: 8000,
+      decision: 'parcial', observacion: 'El teflón y los sellos no tienen boleta', monto_reembolso: 8000, gastos_rechazados: ['g2'],
     });
   });
 });

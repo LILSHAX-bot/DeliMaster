@@ -9,6 +9,7 @@ import { calcularComision } from '../pagos/pagos.servicio.js';
 import { expulsarDeSala } from '../../socket.js';
 import { rangoVisita, REGLAS_VISITA } from './visita.js';
 import { avisar } from '../../utils/avisos.js';
+import { notificarCambio } from '../notificaciones/notificaciones.servicio.js';
 
 // ------------------------------------------------------------------ máquina de estados
 // Transiciones permitidas. Dos modalidades de cobro, que el prestador elige al aceptar:
@@ -40,7 +41,8 @@ async function registrarEvento(db, solicitudId, anterior, nuevo, actorId, detall
     `INSERT INTO solicitud_eventos (solicitud_id, estado_anterior, estado_nuevo, actor_id, detalle)
      VALUES ($1, $2, $3, $4, $5)`,
     [solicitudId, anterior, nuevo, actorId, detalle]);
-  // Aviso por correo a la otra parte, solo si el cambio se guarda
+  // Aviso dentro de la app a la otra parte (en la misma transacción) y por correo, si el cambio se guarda
+  await notificarCambio(db, solicitudId, nuevo, anterior, actorId);
   alConfirmar(db, () => avisar(solicitudId, nuevo, anterior));
 }
 
@@ -94,6 +96,7 @@ export async function liberarVencidas(db = pool) {
 const sqlSolicitud = (where, extra = '') => `
   SELECT s.id, s.grupo_id, s.estado, s.descripcion_original AS descripcion, s.comuna,
          s.precio_acordado, s.creado_en, s.creado_en_dispositivo, s.asignada_en, s.confirmada_en,
+         s.direccion, s.referencia, s.latitud::float AS latitud, s.longitud::float AS longitud,
          CASE WHEN s.estado = 'asignada'
               THEN s.asignada_en + make_interval(mins => ${Number(config.plazoRespuestaMin)}) END AS responder_antes_de,
          s.finalizada_en, s.cerrado_en, s.motivo_disputa,
@@ -143,9 +146,18 @@ const sqlSolicitud = (where, extra = '') => `
 
 // Lo que ve cada parte: el código de llegada solo lo ve el cliente (lo dicta cuando llega el prestador),
 // y el prestador recibe el rango permitido para la tarifa de visita mientras decide si acepta.
+// Estados en que el maestro ya ve la dirección exacta: hay un pago asegurado (la visita o el trabajo)
+const ESTADOS_CON_DIRECCION = ['visita_pagada', 'en_diagnostico', 'cotizada', 'pagada', 'finalizada', 'en_disputa'];
+export const direccionVisible = (s) => ESTADOS_CON_DIRECCION.includes(s.estado) || (s.estado === 'confirmada' && s.modalidad === 'visita');
+
 function vistaPara(usuario, s) {
   const { codigo_llegada: codigo, ...resto } = s;
   const vista = { ...resto };
+  if (usuario.rol === 'prestador') {
+    vista.direccion_visible = direccionVisible(s);
+    // Antes de eso, solo la comuna (evita que se acuerde el trabajo por fuera de la plataforma)
+    if (!vista.direccion_visible) Object.assign(vista, { direccion: null, referencia: null, latitud: null, longitud: null });
+  }
   if ((usuario.id === s.cliente?.id || usuario.rol === 'admin') && s.estado === 'visita_pagada') vista.codigo_llegada = codigo;
   if (usuario.rol === 'prestador' && s.estado === 'asignada') vista.rango_visita = rangoVisita(s.comuna);
   return vista;
@@ -246,9 +258,9 @@ export async function crear(usuario, datos) {
       const id = i === 0 ? datos.id : idDerivado(datos.id, cat.slug);
       await db.query(
         `INSERT INTO solicitudes (id, grupo_id, cliente_id, categoria_id, descripcion_original, comuna,
-                                  latitud, longitud, creado_en_dispositivo)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [id, grupoId, usuario.id, cat.id, datos.descripcion, comuna,
+                                  direccion, referencia, latitud, longitud, creado_en_dispositivo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [id, grupoId, usuario.id, cat.id, datos.descripcion, comuna, datos.direccion, datos.referencia || null,
           datos.latitud ?? null, datos.longitud ?? null, datos.creado_en_dispositivo ?? null]);
       await registrarEvento(db, id, null, 'creada', usuario.id);
     }
@@ -580,7 +592,6 @@ export async function reclamarNoLlego(usuario, id) {
 // listo para que el equipo lo transfiera al prestador (HU-13). Se usa en el cierre manual y en el automático.
 async function aplicarCierre(db, s, actorId, detalle = null) {
   await db.query("UPDATE solicitudes SET estado = 'cerrada', cerrado_en = now() WHERE id = $1", [s.id]);
-  await registrarEvento(db, s.id, s.estado, 'cerrada', actorId, detalle);
 
   const { rows } = await db.query(
     `UPDATE ledger_movimientos SET estado = 'liberado', liberado_en = now()
@@ -593,6 +604,8 @@ async function aplicarCierre(db, s, actorId, detalle = null) {
   }
   // Solo los trabajos cerrados en la plataforma cuentan para la reputación (HU-07)
   await db.query('UPDATE prestadores SET trabajos_cerrados = trabajos_cerrados + 1 WHERE usuario_id = $1', [s.prestador_id]);
+  // Al final: el aviso al maestro informa cuánto se le liberó
+  await registrarEvento(db, s.id, s.estado, 'cerrada', actorId, detalle);
 }
 
 // El prestador indica que terminó el trabajo (solo después de que el cliente pagó)
@@ -644,7 +657,7 @@ export async function reportar(usuario, id, { motivo }) {
 //  - liberar: el trabajo se da por bien hecho; se cierra y el pago queda liberado para el prestador.
 //  - reembolsar: se devuelve el pago del trabajo al cliente por Webpay y la solicitud se cancela
 //    (en la modalidad con visita, la visita ya la recibió el prestador por diagnosticar).
-export async function resolverDisputa(admin, id, { decision, observacion, monto_reembolso: devolver }) {
+export async function resolverDisputa(admin, id, { decision, observacion, monto_reembolso: devolver, gastos_rechazados: rechazados = [] }) {
   await enTransaccion(async (db) => {
     const s = await bloquear(db, id);
     if (s.estado !== 'en_disputa') {
@@ -675,6 +688,15 @@ export async function resolverDisputa(admin, id, { decision, observacion, monto_
       } catch {
         throw new AppError('Transbank no aceptó la devolución parcial (algunas tarjetas solo permiten devolver el total); '
           + 'inténtalo más tarde o elige otra decisión', 502, 'REEMBOLSO_FALLIDO');
+      }
+      // Gastos que el maestro no justificó: se devuelven al cliente y dejan de contar como gasto suyo
+      if (rechazados.length) {
+        const { rowCount } = await db.query(
+          `UPDATE gastos SET rechazado_en = now(), rechazo_motivo = $3
+            WHERE solicitud_id = $1 AND id = ANY ($2::uuid[]) AND rechazado_en IS NULL`, [id, rechazados, observacion]);
+        if (rowCount !== rechazados.length) {
+          throw errorDeCampo('Alguno de los gastos elegidos no es de este trabajo', 'gastos_rechazados');
+        }
       }
       const queda = mov.monto_bruto - devolver;
       const comision = calcularComision(queda);

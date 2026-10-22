@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { GastosDelTrabajo } from '../src/components/GastosDelTrabajo';
 import { MaterialesDelTrabajo } from '../src/components/MaterialesDelTrabajo';
@@ -113,15 +113,38 @@ describe('Gastos en materiales (cliente)', () => {
     expect(onApelada).toHaveBeenCalledWith({ id: ID, estado: 'en_disputa' });
   });
 
-  test('antes del pago informa, pero aún no ofrece apelar; sin gastos no se muestra', async () => {
+  test('antes del pago informa, pero aún no ofrece apelar', async () => {
     simularApi({ [`GET /solicitudes/${ID}/materiales`]: materiales(false) });
-    const { unmount } = await render(<MaterialesDelTrabajo solicitudId={ID} maestro="Juan" />);
+    await render(<MaterialesDelTrabajo solicitudId={ID} maestro="Juan" />);
     expect(await screen.findByText('⚠️ Sin boleta')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Apelar gastos sin boleta' })).not.toBeOnTheScreen();
-    unmount();
+  });
 
+  test('sin gastos registrados no se muestra', async () => {
     simularApi({ [`GET /solicitudes/${ID}/materiales`]: { gastos: [], total: 0, sin_boleta: 0, puede_apelar: true } });
     await render(<MaterialesDelTrabajo solicitudId={ID} maestro="Juan" />);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+    await act(async () => {});   // termina de cargar
     expect(screen.queryByText('🧾 Gastos en materiales')).not.toBeOnTheScreen();
+  });
+});
+
+describe('Gastos rechazados por la administración', () => {
+  test('el maestro ve el gasto rechazado: se devolvió al cliente y no cuenta como gasto', async () => {
+    simularApi({ [`GET /solicitudes/${ID}/gastos`]: {
+      resumen: { ...resumen, reembolsado: 8000 }, gastos: [gasto('g1', 8000, false, { rechazado: true })], editable: false,
+    } });
+    await render(<GastosDelTrabajo solicitudId={ID} />);
+    expect(await screen.findByText(/Rechazado por la administración: se devolvió al cliente y no cuenta como gasto/)).toBeOnTheScreen();
+    expect(screen.getByText('Devuelto al cliente')).toBeOnTheScreen();
+  });
+
+  test('el cliente lo ve como devuelto y no le ofrece apelarlo', async () => {
+    simularApi({ [`GET /solicitudes/${ID}/materiales`]: {
+      gastos: [gasto('g1', 8000, false, { descripcion: 'Cuerda', rechazado: true })], total: 0, sin_boleta: 0, puede_apelar: true,
+    } });
+    await render(<MaterialesDelTrabajo solicitudId={ID} maestro="Juan" />);
+    expect(await screen.findByText('✖ Rechazado por el equipo · se te devolvió')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Apelar gastos sin boleta' })).not.toBeOnTheScreen();
   });
 });

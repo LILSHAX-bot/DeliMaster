@@ -45,7 +45,7 @@ describe('Panel de administración (HU-13, HU-14, HU-16)', { skip: !hayBaseDeDat
   // Solicitud pagada de `p`, con el monto retenido en el ledger (como la deja Webpay)
   async function solicitudPagada(p = prestador, precio = 40000) {
     const id = randomUUID();
-    await como(cliente)(request(app).post('/api/solicitudes')).send({ id, descripcion: 'Necesito podar un árbol alto' });
+    await como(cliente)(request(app).post('/api/solicitudes')).send({ direccion: 'Av. Libertad 1234', id, descripcion: 'Necesito podar un árbol alto' });
     await accion(cliente, id, 'asignar', { prestador_id: p.id });
     await accion(p, id, 'responder', { aceptar: true, precio });
     await pool.query("UPDATE solicitudes SET estado = 'pagada' WHERE id = $1", [id]);

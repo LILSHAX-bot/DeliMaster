@@ -100,15 +100,17 @@ export async function materialesParaCliente(usuario, solicitudId, urlApi) {
   const { rows: [s] } = await pool.query('SELECT cliente_id, estado FROM solicitudes WHERE id = $1', [solicitudId]);
   if (!s || s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
   const { rows } = await pool.query(
-    `SELECT id, monto, descripcion, boleta_id, creado_en FROM gastos WHERE solicitud_id = $1 ORDER BY creado_en`,
+    `SELECT id, monto, descripcion, boleta_id, creado_en, rechazado_en IS NOT NULL AS rechazado
+       FROM gastos WHERE solicitud_id = $1 ORDER BY creado_en`,
     [solicitudId]);
   const gastos = rows.map(({ boleta_id: boletaId, ...g }) => ({
     ...g, con_boleta: Boolean(boletaId), imagen_url: boletaId ? almacen.urlFirmada(urlApi, boletaId) : null,
   }));
+  const validos = gastos.filter((g) => !g.rechazado);
   return {
     gastos,
-    total: gastos.reduce((t, g) => t + g.monto, 0),
-    sin_boleta: gastos.filter((g) => !g.con_boleta).length,
+    total: validos.reduce((t, g) => t + g.monto, 0),
+    sin_boleta: validos.filter((g) => !g.con_boleta).length,
     puede_apelar: ['pagada', 'finalizada'].includes(s.estado),
   };
 }
@@ -123,7 +125,8 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
   const s = await trabajoDelPrestador(usuario, solicitudId);
   const [{ rows: gastos }, { rows: ledger }] = await Promise.all([
     pool.query(
-      `SELECT id, monto, origen, confianza_ocr::float AS confianza_ocr, descripcion, boleta_id, creado_en
+      `SELECT id, monto, origen, confianza_ocr::float AS confianza_ocr, descripcion, boleta_id, creado_en,
+              rechazado_en IS NOT NULL AS rechazado, rechazo_motivo
          FROM gastos WHERE solicitud_id = $1 AND prestador_id = $2 ORDER BY creado_en`, [solicitudId, usuario.id]),
     // Suma de los pagos del trabajo (visita y saldo, o el total), sin los devueltos al cliente
     pool.query(
@@ -137,7 +140,9 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
   const pendiente = s.estado === 'confirmada' ? Math.max(0, precio - pagado.bruto) : 0;
   const comisionPendiente = pendiente ? calcularComision(pendiente) : 0;
   const neto = ledger[0]?.pagos ? pagado.monto_neto + pendiente - comisionPendiente : ingresoNeto(precio, null);
-  const totalGastos = gastos.reduce((t, g) => t + g.monto, 0);
+  // Los gastos que el equipo rechazó en una disputa ya se devolvieron al cliente: no se descuentan otra vez
+  const totalGastos = gastos.filter((g) => !g.rechazado).reduce((t, g) => t + g.monto, 0);
+  const totalRechazados = gastos.filter((g) => g.rechazado).reduce((t, g) => t + g.monto, 0);
   return {
     gastos: gastos.map((g) => ({
       ...g, con_boleta: Boolean(g.boleta_id), imagen_url: g.boleta_id ? almacen.urlFirmada(urlApi, g.boleta_id) : null,
@@ -149,6 +154,7 @@ export async function resumenDelTrabajo(usuario, solicitudId, urlApi) {
       reembolsado: ledger[0]?.reembolsado ?? 0,
       ingreso_neto: neto,
       gastos: totalGastos,
+      gastos_rechazados: totalRechazados,
       ganancia_neta: neto - totalGastos,
       ingreso_confirmado: ledger[0]?.pagos > 0 && !pendiente,   // false = aún es una estimación (falta un pago)
     },
@@ -193,7 +199,7 @@ export async function finanzasDelMes(usuario, mes) {
        LEFT JOIN (SELECT solicitud_id, sum(monto_neto)::int AS monto_neto FROM ledger_movimientos
                     WHERE estado <> 'reembolsado' GROUP BY solicitud_id) lm ON lm.solicitud_id = s.id
        LEFT JOIN (SELECT solicitud_id, sum(monto) AS total, count(*) AS cantidad
-                    FROM gastos WHERE prestador_id = $1 GROUP BY solicitud_id) g ON g.solicitud_id = s.id
+                    FROM gastos WHERE prestador_id = $1 AND rechazado_en IS NULL GROUP BY solicitud_id) g ON g.solicitud_id = s.id
       WHERE s.prestador_id = $1
         AND (s.estado IN ('pagada', 'finalizada', 'cerrada', 'en_disputa') OR (s.estado = 'cancelada' AND lm.monto_neto > 0))
         AND COALESCE(s.cerrado_en, s.confirmada_en, s.creado_en) >= $2
@@ -217,4 +223,22 @@ export async function finanzasDelMes(usuario, mes) {
     },
     trabajos,
   };
+}
+
+// ------------------------------------------------------------------ "Mi dinero" del maestro
+// Cuánto tiene retenido (trabajos pagados que aún no se cierran), cuánto está liberado esperando la
+// transferencia y cuánto ya recibió, con el detalle de cada transferencia.
+export async function dineroDelPrestador(usuario) {
+  const [{ rows: [d] }, { rows: transferencias }] = await Promise.all([
+    pool.query(
+      `SELECT COALESCE(sum(monto_neto) FILTER (WHERE estado = 'retenido'), 0)::int AS retenido,
+              COALESCE(sum(monto_neto) FILTER (WHERE estado = 'liberado'), 0)::int AS por_transferir,
+              COALESCE(sum(monto_neto) FILTER (WHERE estado = 'transferido'), 0)::int AS transferido
+         FROM ledger_movimientos WHERE prestador_id = $1`, [usuario.id]),
+    pool.query(
+      `SELECT comprobante, sum(monto_neto)::int AS monto, count(*)::int AS trabajos, max(transferido_en) AS fecha
+         FROM ledger_movimientos WHERE prestador_id = $1 AND estado = 'transferido'
+        GROUP BY comprobante ORDER BY max(transferido_en) DESC LIMIT 20`, [usuario.id]),
+  ]);
+  return { ...d, transferencias };
 }

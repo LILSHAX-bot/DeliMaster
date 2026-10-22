@@ -16,12 +16,14 @@ export default function Finanzas() {
   useTema();   // vuelve a dibujarse al cambiar entre modo claro y oscuro
   const [fecha, setFecha] = useState(() => new Date());
   const [datos, setDatos] = useState(null);
+  const [dinero, setDinero] = useState(null);
   const [error, setError] = useState(null);
 
   const cargar = useCallback(async () => {
     setDatos(null);
     try {
       setDatos(await api.get(`/prestadores/yo/finanzas?mes=${claveMes(fecha)}`));
+      api.get('/prestadores/yo/dinero').then(setDinero).catch(() => {});
       setError(null);
     } catch (e) {
       setError(e.message);
@@ -71,6 +73,32 @@ export default function Finanzas() {
                 Ingresos netos = lo que cobraste menos la comisión de DeliMaster. «Por cobrar» son trabajos pagados que aún
                 no se cierran.
               </Text>
+              {/* Mi dinero: retenido, por transferir y transferencias recibidas */}
+              {dinero ? (
+                <View style={estilos.tarjeta}>
+                  <Text style={estilos.categoria}>💰 Mi dinero</Text>
+                  <View style={[estilos.fila, { marginTop: espacio.s }]}>
+                    <Text style={estilos.suave}>Retenido (trabajos en curso)</Text><Text style={estilos.categoria}>{pesos(dinero.retenido)}</Text>
+                  </View>
+                  <View style={estilos.fila}>
+                    <Text style={estilos.suave}>Por transferir (ya liberado)</Text><Text style={estilos.categoria}>{pesos(dinero.por_transferir)}</Text>
+                  </View>
+                  <View style={estilos.fila}>
+                    <Text style={estilos.suave}>Recibido en tu cuenta</Text><Text style={estilos.ganancia}>{pesos(dinero.transferido)}</Text>
+                  </View>
+                  {dinero.transferencias.length ? (
+                    <>
+                      <Text style={[estilos.suave, { marginTop: espacio.s, fontWeight: '700' }]}>Transferencias recibidas</Text>
+                      {dinero.transferencias.map((tr) => (
+                        <View key={tr.comprobante} style={estilos.fila}>
+                          <Text style={estilos.suave}>{fechaCorta(tr.fecha)} · N.º {tr.comprobante} · {tr.trabajos} {tr.trabajos === 1 ? 'trabajo' : 'trabajos'}</Text>
+                          <Text style={estilos.categoria}>{pesos(tr.monto)}</Text>
+                        </View>
+                      ))}
+                    </>
+                  ) : <Text style={[estilos.suave, { marginTop: espacio.s }]}>Aún no recibes transferencias.</Text>}
+                </View>
+              ) : null}
               {datos.trabajos.length ? <Text style={estilos.subtitulo}>Trabajos</Text> : null}
             </>
           ) : null}

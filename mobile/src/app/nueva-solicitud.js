@@ -9,6 +9,8 @@ import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { BotonesFoto } from '../components/BotonesFoto';
 import { elegirFoto } from '../lib/fotos';
+import { ubicacionActual } from '../lib/ubicacion';
+import { Campo } from '../components/Campo';
 import { SeleccionMultiple } from '../components/SeleccionMultiple';
 import { SelectorComuna } from '../components/SelectorComuna';
 import { colores, crearEstilos, espacio, radio } from '../theme';
@@ -42,6 +44,12 @@ export default function NuevaSolicitud() {
   const [cargando, setCargando] = useState(false);
   const [sinConexion, setSinConexion] = useState(false);
   const [fotos, setFotos] = useState([]);              // { base64, uri }: se suben al publicar
+  // Dónde es el trabajo: dirección exacta (obligatoria), referencia y, si quiere, su ubicación GPS
+  const [direccion, setDireccion] = useState('');
+  const [referencia, setReferencia] = useState('');
+  const [gps, setGps] = useState(null);                 // { latitud, longitud, precision }
+  const [buscandoGps, setBuscandoGps] = useState(false);
+  const [errorDireccion, setErrorDireccion] = useState(null);
   const { encolar } = useCola();
   // El UUID se genera una sola vez: si el envío falla y se reintenta, el servidor no duplica (HU-12)
   const [idSolicitud] = useState(() => Crypto.randomUUID());
@@ -87,6 +95,25 @@ export default function NuevaSolicitud() {
     }
   }
 
+  async function usarMiUbicacion() {
+    setErrorDireccion(null);
+    setBuscandoGps(true);
+    try {
+      setGps(await ubicacionActual());
+    } catch (e) {
+      setErrorDireccion(e.message);
+    } finally {
+      setBuscandoGps(false);
+    }
+  }
+
+  // Los datos del lugar que viajan con la solicitud
+  const lugar = () => ({
+    direccion: direccion.trim(),
+    ...(referencia.trim() ? { referencia: referencia.trim() } : {}),
+    ...(gps ? { latitud: gps.latitud, longitud: gps.longitud } : {}),
+  });
+
   async function agregarFoto(desdeCamara) {
     setError(null);
     try {
@@ -117,6 +144,10 @@ export default function NuevaSolicitud() {
     setError(null);
     if (!elegidas.length) return setError('Elige qué servicio necesitas.');
     if (!comuna) return setError('Elige la comuna donde necesitas el servicio.');
+    if (direccion.trim().length < 5) {
+      setErrorDireccion('Indica la dirección exacta (calle y número, o sector y parcela).');
+      return setError('Falta la dirección exacta del trabajo.');
+    }
     setCargando(true);
     try {
       const r = await api.post('/solicitudes', {
@@ -124,6 +155,7 @@ export default function NuevaSolicitud() {
         descripcion: texto.trim(),
         categorias: elegidas,
         comuna,
+        ...lugar(),
         creado_en_dispositivo: new Date().toISOString(),
       });
       const fallidas = fotos.length ? await subirFotos(r.solicitudes) : 0;
@@ -137,6 +169,7 @@ export default function NuevaSolicitud() {
         await guardarSinConexion({ categorias: elegidas, comuna });
         return;
       }
+      if (e.campos?.direccion || e.campos?.latitud) setErrorDireccion(e.campos.direccion ?? e.campos.latitud);
       setError(e.message);
       setCargando(false);
     }
@@ -151,6 +184,7 @@ export default function NuevaSolicitud() {
       creado_en_dispositivo: new Date().toISOString(),
       ...(comuna ? { comuna } : {}),
       ...(prestador ? { prestador_id: prestador.id } : {}),
+      ...lugar(),
       ...extra,
     };
     if (!datos.categorias?.length) delete datos.categorias;
@@ -229,7 +263,12 @@ export default function NuevaSolicitud() {
               </Text>
             ) : null}
             <View style={{ marginTop: espacio.m }}>
-              <Boton titulo="Guardar y enviar cuando haya señal" onPress={() => guardarSinConexion()} />
+              <Campo etiqueta="Dirección exacta del trabajo" value={direccion} onChangeText={setDireccion}
+                placeholder="Ej.: Av. Libertad 1234, depto 302" maxLength={200} />
+            </View>
+            <View style={{ marginTop: espacio.s }}>
+              <Boton titulo="Guardar y enviar cuando haya señal" onPress={() => guardarSinConexion()}
+                deshabilitado={direccion.trim().length < 5} />
             </View>
           </View>
         ) : null}
@@ -255,13 +294,31 @@ export default function NuevaSolicitud() {
               <Text style={estilos.ayuda}>Crearemos una solicitud por cada servicio.</Text>
             ) : null}
 
-            <Text style={estilos.subtitulo}>¿Dónde?</Text>
+            <Text style={estilos.subtitulo}>¿Dónde es el trabajo?</Text>
             {fueraDeCobertura ? (
               <Text style={estilos.noDisponible}>
                 Por ahora atendemos solo en Chillán y Coihueco (mencionaste {fueraDeCobertura}). Si el trabajo es en una de ellas, elígela.
               </Text>
             ) : null}
             <SelectorComuna comunas={comunas} valor={comuna} onCambio={setComuna} />
+            <Campo etiqueta="Dirección exacta" value={direccion} onChangeText={(t) => { setDireccion(t); setErrorDireccion(null); }}
+              error={errorDireccion} placeholder="Ej.: Av. Libertad 1234, depto 302 · o Parcela 12, camino a Tres Esquinas"
+              maxLength={200} autoComplete="street-address" textContentType="fullStreetAddress" />
+            <Campo etiqueta="Referencia (opcional)" value={referencia} onChangeText={setReferencia}
+              placeholder="Ej.: portón verde, frente a la plaza" maxLength={200} />
+            <View style={estilos.gps}>
+              {gps ? (
+                <Text style={estilos.gpsTexto}>
+                  📍 Ubicación guardada{gps.precision ? ` (±${Math.round(gps.precision)} m)` : ''}.{' '}
+                  <Text style={estilos.gpsQuitar} onPress={() => setGps(null)}>Quitar</Text>
+                </Text>
+              ) : (
+                <Boton titulo="📍 Usar mi ubicación actual" variante="secundario" onPress={usarMiUbicacion} cargando={buscandoGps} />
+              )}
+              <Text style={estilos.gpsAyuda}>
+                El maestro verá la dirección recién cuando pagues: así tus datos quedan protegidos.
+              </Text>
+            </View>
 
             <View style={{ marginTop: espacio.l }}>
               <Boton titulo={prestador ? `Enviar a ${prestador.nombre.split(' ')[0]}` : 'Publicar solicitud'}
@@ -305,5 +362,9 @@ const estilos = crearEstilos((colores) => ({
     justifyContent: 'center', backgroundColor: colores.texto,
   },
   quitarTexto: { color: colores.superficie, fontSize: 12, fontWeight: '800' },
+  gps: { gap: espacio.xs, marginTop: espacio.xs },
+  gpsTexto: { fontSize: 14, color: colores.exitoTexto, fontWeight: '600' },
+  gpsQuitar: { color: colores.primario, fontWeight: '700', textDecorationLine: 'underline' },
+  gpsAyuda: { fontSize: 13, color: colores.textoSuave, lineHeight: 18 },
   contratandoTexto: { color: colores.primarioOscuro, fontSize: 15 },
 }));

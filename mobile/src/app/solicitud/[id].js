@@ -139,7 +139,8 @@ export default function DetalleSolicitud() {
           <EstadoSolicitud estado={s.estado} />
         </View>
         <Text style={estilos.descripcion}>“{s.descripcion}”</Text>
-        <Text style={estilos.suave}>📍 {s.comuna} · {fechaCorta(s.creado_en)}</Text>
+        <Text style={estilos.suave}>📍 {s.direccion ? `${s.direccion}, ` : ''}{s.comuna} · {fechaCorta(s.creado_en)}</Text>
+        {s.referencia ? <Text style={estilos.suave}>Referencia: {s.referencia}</Text> : null}
       </View>
 
       <Aviso mensaje={error} />

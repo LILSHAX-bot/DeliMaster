@@ -178,6 +178,8 @@ input[aria-invalid='true'], textarea[aria-invalid='true'] { border-color: var(--
 .gastos li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .parcial { display: grid; gap: 0.5rem; margin-bottom: 0.8rem; max-width: 420px; }
 .parcial .boton { justify-self: start; }
+.rechazar-gastos { border: 1px solid var(--borde, #e5e7eb); border-radius: 8px; padding: 0.5rem 0.8rem; display: grid; gap: 0.3rem; }
+.rechazar-gastos legend { padding: 0 0.3rem; }
 .fotos { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .fotos img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; }
 .foto { margin: 0; width: 120px; }

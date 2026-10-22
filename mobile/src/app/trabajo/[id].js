@@ -13,6 +13,7 @@ import { GastosDelTrabajo } from '../../components/GastosDelTrabajo';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
 import { SelectorHorario } from '../../components/SelectorHorario';
 import { textoHorario } from '../../lib/horario';
+import { abrirEnMapa } from '../../lib/ubicacion';
 import { ResumenCotizacion } from '../../components/ResumenCotizacion';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
 import { useTema } from '../../context/tema';
@@ -142,6 +143,28 @@ export default function DetalleTrabajo() {
         <Text style={estilos.suave}>Cliente: {s.cliente.nombre} · 📍 {s.comuna}</Text>
         <Text style={estilos.suave}>Publicada: {fechaCorta(s.creado_en)}</Text>
       </View>
+
+      {/* Dónde es el trabajo: la dirección exacta se muestra cuando el pago está asegurado */}
+      {!['cerrada', 'cancelada'].includes(s.estado) ? (
+        <View style={estilos.tarjeta}>
+          <Text style={estilos.titulo}>📍 Dónde es el trabajo</Text>
+          {s.direccion_visible && s.direccion ? (
+            <>
+              <Text style={estilos.texto}>{s.direccion}, {s.comuna}</Text>
+              {s.referencia ? <Text style={estilos.suave}>Referencia: {s.referencia}</Text> : null}
+              <View style={{ marginTop: espacio.s }}>
+                <Boton titulo="🗺️ Abrir en el mapa" variante="secundario" onPress={() => abrirEnMapa(s)} />
+              </View>
+            </>
+          ) : s.direccion_visible ? (
+            <Text style={estilos.texto}>{s.comuna}. El cliente no indicó la dirección exacta: pídesela por el chat.</Text>
+          ) : (
+            <Text style={estilos.texto}>
+              {s.comuna}. Verás la dirección exacta cuando el cliente pague {s.modalidad === 'visita' || !s.modalidad ? 'la visita o el trabajo' : 'el trabajo'}.
+            </Text>
+          )}
+        </View>
+      ) : null}
 
       <Aviso mensaje={error} />
 

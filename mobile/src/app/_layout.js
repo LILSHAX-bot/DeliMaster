@@ -7,6 +7,8 @@ import { TemaProvider, useTema } from '../context/tema';
 import { InstalarEnIphone } from '../components/InstalarEnIphone';
 import { FondoPantalla } from '../components/FondoPantalla';
 import { BotonInicio } from '../components/BotonInicio';
+import { AvisoFlotante } from '../components/AvisoFlotante';
+import { AvisosProvider } from '../context/avisos';
 import { ES_PRO, NOMBRE_APP } from '../lib/variante';
 import { colores, degradado } from '../theme';
 
@@ -89,6 +91,7 @@ function Navegacion() {
         {/* Compartido por ambas apps: chat de una solicitud (HU-04) y la cuenta */}
         <Stack.Protected guard={habilitado}>
           <Stack.Screen name="chat/[id]" options={conInicio({ title: 'Chat' })} />
+          <Stack.Screen name="avisos" options={conInicio({ title: 'Avisos' })} />
           <Stack.Screen name="cuenta" options={conInicio({ title: 'Mi cuenta' })} />
         </Stack.Protected>
 
@@ -107,11 +110,15 @@ export default function RootLayout() {
       <SesionProvider>
         {/* HU-12: la cola sin conexión necesita la sesión para saber de quién son las solicitudes */}
         <ColaProvider>
-          <View style={{ flex: 1 }}>
-            {/* Versión web en iPhone: cómo instalarla en la pantalla de inicio */}
-            <InstalarEnIphone />
-            <Navegacion />
-          </View>
+          {/* Avisos dentro de la app: contador de no leídos y aviso flotante en tiempo real */}
+          <AvisosProvider>
+            <View style={{ flex: 1 }}>
+              {/* Versión web en iPhone: cómo instalarla en la pantalla de inicio */}
+              <InstalarEnIphone />
+              <Navegacion />
+              <AvisoFlotante />
+            </View>
+          </AvisosProvider>
         </ColaProvider>
       </SesionProvider>
     </TemaProvider>

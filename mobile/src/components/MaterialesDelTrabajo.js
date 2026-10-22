@@ -24,7 +24,7 @@ export function MaterialesDelTrabajo({ solicitudId, maestro, onApelada }) {
 
   if (!datos) return error ? <Aviso mensaje={error} /> : null;
   if (!datos.gastos.length) return null;   // el maestro no registró gastos en materiales
-  const sinBoleta = datos.gastos.filter((g) => !g.con_boleta);
+  const sinBoleta = datos.gastos.filter((g) => !g.con_boleta && !g.rechazado);
 
   function abrirApelacion() {
     const detalle = sinBoleta.map((g) => `${g.descripcion ?? 'sin descripción'} (${pesos(g.monto)})`).join(', ');
@@ -56,11 +56,13 @@ export function MaterialesDelTrabajo({ solicitudId, maestro, onApelada }) {
         <View key={g.id} style={estilos.gasto}>
           <View style={{ flex: 1 }}>
             <Text style={estilos.texto} numberOfLines={1}>{g.descripcion ?? 'Sin descripción'}</Text>
-            {g.con_boleta ? (
+            {g.rechazado ? (
+              <Text style={estilos.sinBoleta}>✖ Rechazado por el equipo · se te devolvió</Text>
+            ) : g.con_boleta ? (
               <Text style={estilos.conBoleta} onPress={() => setAmpliada(g)} accessibilityRole="button">✓ Con boleta · Ver</Text>
             ) : <Text style={estilos.sinBoleta}>⚠️ Sin boleta</Text>}
           </View>
-          <Text style={estilos.monto}>{pesos(g.monto)}</Text>
+          <Text style={[estilos.monto, g.rechazado && { textDecorationLine: 'line-through', color: colores.textoSuave }]}>{pesos(g.monto)}</Text>
         </View>
       ))}
       <View style={estilos.total}>
