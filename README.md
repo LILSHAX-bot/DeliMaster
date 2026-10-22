@@ -1,6 +1,6 @@
 # DeliMaster
 
-Plataforma de contratación segura de oficios y trabajos de campo verificables para Chillán y la Región de Ñuble.
+Plataforma de contratación segura de oficios y trabajos de campo verificables en Chillán y Coihueco.
 Proyecto de Título TIHI84 — INACAP Chillán · Mario Quiroga, Vicente Suárez y Nicolás Riffo.
 
 ## Estructura del repositorio
@@ -12,6 +12,23 @@ DeliMaster/
 ├── admin/          Panel Web de Administración (React + Vite)
 └── docs/           Plan de desarrollo, ejemplos de la API (api.http) y diagramas
 ```
+
+## Descargar el proyecto (equipo)
+
+El repositorio es privado: el dueño debe invitar a cada integrante en GitHub
+(**Settings → Collaborators → Add people**) y cada uno acepta la invitación que le llega por correo. Luego:
+
+```bash
+git clone https://github.com/LILSHAX-bot/DeliMaster.git
+cd DeliMaster
+```
+
+Para traer los cambios más recientes más adelante: `git pull`. Sin Git, también se puede bajar desde GitHub con
+**Code → Download ZIP** (pero así no se actualiza solo).
+
+Lo que **no** está en el repositorio, a propósito: los archivos `.env` (claves; cada uno crea el suyo desde
+`.env.example`), las fotos subidas (`backend/uploads/`), las dependencias (`node_modules/`, se instalan con
+`npm.cmd install`) y las versiones compiladas (`dist-lite/`, `dist-pro/`, `admin/dist/`).
 
 ## Requisitos
 
@@ -42,8 +59,8 @@ SMTP configurado (ver `backend/.env.example`), el correo aparece en la consola d
 
 ## Datos de demostración
 
-`npm.cmd run db:demo` (en `backend/`) carga cuentas ficticias de Ñuble con un historial coherente: 36 trabajos
-cerrados con pago, comisión, transferencia, chat, gastos y reseñas. La reputación sale de esas reseñas.
+`npm.cmd run db:demo` (en `backend/`) carga cuentas ficticias de Chillán y Coihueco con un historial coherente:
+trabajos cerrados con pago, comisión, transferencia, chat, gastos y reseñas. La reputación sale de esas reseñas.
 Se puede correr varias veces: no duplica ni borra nada. Contraseña de todas las cuentas: `demo1234`.
 
 | Cuenta | Rol | Para mostrar |
@@ -54,6 +71,9 @@ Se puede correr varias veces: no duplica ni borra nada. Contraseña de todas las
 | `luis.contreras@demo.cl` | Prestador (poda de altura) | Trabajos de campo y finanzas del mes |
 | `contacto@agricolanuble.demo.cl` | Contratista agrícola | Pagos liberados sin datos bancarios (aviso en el panel) |
 | `roberto.cifuentes@demo.cl` | Prestador nuevo | Sin reseñas: visibilidad inicial en el catálogo |
+| `carlos.rivas@demo.cl`, `patricio.lagos@demo.cl` | Gasfiter y cerrajero | Oficios de urgencia (atienden de noche y fines de semana) |
+| `esteban.ruiz@demo.cl` | Instalador de gas (SEC) | Oficio regulado verificado |
+| `sergio.medina@demo.cl`, `andres.toro@demo.cl` | Carpintero y techumbre | Otros oficios del catálogo |
 | `rodrigo.valdes@demo.cl` | Prestador | Verificación SEC por revisar (no aparece en el catálogo) |
 | `admin@demo.cl` | Administración | Panel completo; `jorge.sepulveda@demo.cl` aparece en moderación |
 
@@ -101,16 +121,17 @@ tailscale funnel --https=443 off           # deja de publicarlo
 ```
 
 Antes de publicarlo, cambia la contraseña de `admin@demo.cl` (`npm.cmd run crear-admin -- --email admin@demo.cl
---nombre "Administrador DeliMaster"` en `backend/`). El PC debe quedar encendido y sin suspenderse mientras el equipo lo use. Después de cambiar código de
+--nombre "Administrador DeliMaster"` en `backend/`). Para encender el servidor en modo estable (sin reinicios
+automáticos): `node --env-file=.env src/server.js` en `backend/`. El PC debe quedar encendido y sin suspenderse mientras el equipo lo use. Después de cambiar código de
 las apps o del panel, hay que volver a compilar la versión web (los dos primeros comandos).
 
 ## Pruebas automáticas
 
 | Proyecto | Comando | Qué cubre |
 |---|---|---|
-| `backend/` | `npm.cmd test` | API completa contra la base `delimaster_test`: reglas de negocio, pagos simulados, seguridad (172 pruebas) |
-| `admin/` | `npm.cmd test` | Panel con la API simulada: sesión, verificaciones, disputas, transferencias, moderación (29 pruebas) |
-| `mobile/` | `npm.cmd test` | Apps Lite y Pro con la API simulada: rutas protegidas, cuentas, cola sin conexión, pedir un servicio, fotos (43 pruebas) |
+| `backend/` | `npm.cmd test` | API completa contra la base `delimaster_test`: reglas de negocio, pagos simulados (Webpay y tarjeta guardada), seguridad (218 pruebas) |
+| `admin/` | `npm.cmd test` | Panel con la API simulada: sesión, verificaciones, disputas (también la devolución parcial), transferencias, moderación (31 pruebas) |
+| `mobile/` | `npm.cmd test` | Apps Lite y Pro con la API simulada: rutas protegidas, cuentas, cola sin conexión, pedir un servicio, fotos, chat, pagos, gastos (98 pruebas) |
 
 Las pruebas del panel y de las apps no necesitan el backend ni la base de datos.
 
