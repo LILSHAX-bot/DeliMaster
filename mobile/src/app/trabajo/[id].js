@@ -13,7 +13,7 @@ import { GastosDelTrabajo } from '../../components/GastosDelTrabajo';
 import { FotosEvidencia } from '../../components/FotosEvidencia';
 import { SelectorHorario } from '../../components/SelectorHorario';
 import { textoHorario } from '../../lib/horario';
-import { abrirEnMapa } from '../../lib/ubicacion';
+import { abrirEnMapa, ubicacionActual } from '../../lib/ubicacion';
 import { ResumenCotizacion } from '../../components/ResumenCotizacion';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
 import { useTema } from '../../context/tema';
@@ -247,11 +247,20 @@ export default function DetalleTrabajo() {
           <Text style={estilos.titulo}>🔒 Visita pagada: {diaYHora(s.visita_programada_en)}</Text>
           <Text style={estilos.texto}>
             Cuando llegues, pídele a {s.cliente.nombre} su código de 4 dígitos. Al ingresarlo, la visita ({pesos(s.tarifa_visita)}) pasa a ser tuya.
+            {s.latitud != null ? ' Como dejó el punto en el mapa, también confirmamos que estás en el lugar.' : ''}
           </Text>
           <Campo etiqueta="Código del cliente" value={codigo} onChangeText={(t) => setCodigo(t.replace(/\D/g, '').slice(0, 4))}
-            error={campos.codigo} placeholder="0000" keyboardType="number-pad" maxLength={4} />
+            error={campos.codigo ?? campos.latitud} placeholder="0000" keyboardType="number-pad" maxLength={4} />
           <Boton titulo="Confirmar llegada" cargando={accion === 'llegada'} deshabilitado={codigo.length !== 4 || Boolean(accion)}
-            onPress={() => ejecutar('llegada', () => api.post(`/solicitudes/${id}/llegada`, { codigo }))} />
+            onPress={() => ejecutar('llegada', async () => {
+              const cuerpo = { codigo };
+              if (s.latitud != null) {
+                const gps = await ubicacionActual();
+                cuerpo.latitud = gps.latitud;
+                cuerpo.longitud = gps.longitud;
+              }
+              return api.post(`/solicitudes/${id}/llegada`, cuerpo);
+            })} />
           <Text style={estilos.suave}>Si no llegas, la visita se le devuelve al cliente.</Text>
         </View>
       ) : null}

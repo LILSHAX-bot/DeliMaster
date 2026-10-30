@@ -44,6 +44,18 @@ export default function Solicitud() {
               <a className="bloque" href={`https://www.google.com/maps/search/?api=1&query=${s.latitud},${s.longitud}`}
                 target="_blank" rel="noreferrer">Ver ubicación en el mapa</a>
             ) : null}
+            {s.llegada_en ? (
+              <span className="bloque suave">
+                Llegada confirmada{s.llegada_distancia_m != null ? ` a ${s.llegada_distancia_m.toLocaleString('es-CL')} m del lugar` : ''}
+                {s.llegada_latitud != null ? (
+                  <>
+                    {' · '}
+                    <a href={`https://www.google.com/maps/search/?api=1&query=${s.llegada_latitud},${s.llegada_longitud}`}
+                      target="_blank" rel="noreferrer">punto del prestador</a>
+                  </>
+                ) : null}
+              </span>
+            ) : null}
           </p>
           {s.motivo_disputa ? (
             <>

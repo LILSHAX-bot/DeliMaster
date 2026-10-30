@@ -7,7 +7,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 - [x] Base del backend: servidor Express, configuración, manejo de errores, endpoint de salud
 - [x] Modelo de datos inicial (migración 001), incluido el ledger de garantía
 - [ ] Prototipos de interfaz (Figma) de DeliMaster Lite y Pro
-- [ ] Diagramas: entidad-relación y casos de uso (para el informe técnico)
+- [x] Diagramas: entidad-relación y casos de uso (para el informe técnico) — ver [diagramas.md](diagramas.md)
 
 ## Sprint 2 · Base (semanas 5–6) — OE3
 - [x] HU-10 Registro e inicio de sesión (JWT + Bcrypt)
@@ -61,6 +61,7 @@ Alineado con el cronograma del Informe de Formulación (Tabla 9). Se marca cada 
 | Mensajes por REST y avisos por Socket.io | La API valida y filtra cada mensaje; el socket solo entrega en tiempo real. Así no hay dos caminos para enviar que mantener seguros. |
 | Mensajes bloqueados se guardan pero no se entregan | Sirven para medir la tasa de fuga (KPI) y quien escribe entiende por qué no se envió. |
 | Cierre automático a las 72 h | El dinero no puede quedar retenido para siempre si el cliente no responde; protege al prestador. |
+| Reloj de plazos en el servidor | La respuesta de 30 min, el cierre de 72 h y la devolución de la visita corren cada minuto aunque nadie abra la app. |
 | Reputación recalculada desde la tabla de reseñas | Evita errores acumulados; el promedio siempre corresponde a reseñas reales. |
 | Pasarela de pago intercambiable (pasarela.js) | Las pruebas automáticas simulan a Transbank; el resto del código no depende del SDK. |
 | El monto del pago lo fija el servidor y se valida al confirmar | Evita que una app alterada pague menos; la confirmación debe coincidir en monto y orden de compra. |

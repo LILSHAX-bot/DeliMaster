@@ -146,7 +146,11 @@ export default function Verificaciones() {
           error={errores.numero_registro}
           placeholder={seleccionada?.organismo === 'SEC' ? 'Ej.: número de licencia SEC' : 'Número de registro'}
           autoCapitalize="characters"
-          ayuda="Lo revisamos en el buscador público del organismo."
+          ayuda={seleccionada?.organismo === 'CONAF'
+            ? 'Lo revisamos en CONAF: plan de manejo o permiso de corta.'
+            : seleccionada?.organismo === 'SAG'
+              ? 'Lo revisamos en el registro de aplicadores del SAG.'
+              : 'Lo revisamos en el buscador público del organismo.'}
         />
         {esSec ? (
           <Campo
@@ -177,7 +181,9 @@ export default function Verificaciones() {
           {v.estado === 'aprobada' && v.vence_en && !v.renovada ? (
             <Text style={[estilos.suave, diasHasta(v.vence_en) <= 15 && estilos.motivo]}>
               {diasHasta(v.vence_en) <= 15
-                ? `Tu certificado vence el ${fechaDia(v.vence_en)}: descarga uno nuevo en sec.cl y envíalo arriba para seguir apareciendo en el catálogo.`
+                ? (v.organismo === 'SEC'
+                  ? `Tu certificado vence el ${fechaDia(v.vence_en)}: descarga uno nuevo en sec.cl y envíalo arriba para seguir apareciendo en el catálogo.`
+                  : `Tu verificación vence el ${fechaDia(v.vence_en)}. Envía el documento nuevo arriba para seguir en el catálogo.`)
                 : `Vigente hasta el ${fechaDia(v.vence_en)}`}
             </Text>
           ) : null}

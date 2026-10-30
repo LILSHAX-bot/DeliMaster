@@ -14,14 +14,15 @@ Cada app acepta solo su tipo de cuenta: si un cliente entra a Pro (o un prestado
 | App | Ruta | Pantalla | Historia |
 |---|---|---|---|
 | Ambas | `/login`, `/registro` | Inicio de sesión y registro | HU-10 |
-| Lite | `/` | Catálogo filtrable por categoría y comuna | HU-01, HU-07 |
+| Lite | `/` | Inicio con las solicitudes del cliente | HU-05 |
+| Lite | `/maestros` | Catálogo filtrable por categoría y comuna | HU-01, HU-07 |
 | Lite | `/prestador/[id]` | Perfil del prestador y botón Contratar | HU-02 |
 | Lite | `/nueva-solicitud` | Pedir un servicio en lenguaje natural, con vista previa | HU-08 |
-| Lite | `/solicitudes`, `/solicitud/[id]` | Mis solicitudes; elegir prestador, esperar respuesta, historial | HU-05 |
+| Lite | `/solicitud/[id]` | Elegir prestador, pagar, esperar la llegada y ver el historial | HU-05 |
 | Pro | `/panel` | Disponibilidad, visibilidad en el catálogo, reputación y ficha | — |
 | Pro | `/ficha` | Editar servicios, comunas y descripción | — |
 | Pro | `/verificaciones` | Solicitar verificación SEC/SAG y ver su estado | HU-11 |
-| Pro | `/recibidas`, `/trabajo/[id]` | Solicitudes asignadas con cuenta regresiva; aceptar con precio o rechazar | HU-05 |
+| Pro | `/recibidas`, `/trabajo/[id]` | Solicitudes asignadas con cuenta regresiva; aceptar con precio o rechazar. Si el cliente marcó el lugar, la llegada pide el GPS del maestro | HU-05 |
 | Ambas | `/chat/[id]` | Chat en tiempo real con filtro anti-fuga | HU-04 |
 | Lite | `/solicitud/[id]` | Pagar con Webpay, confirmar cierre, reportar problema y calificar | HU-03, HU-06 |
 | Pro | `/trabajo/[id]` | Marcar terminado, ver monto a recibir y calificación | HU-06 |
@@ -48,6 +49,10 @@ Abrir la dirección en Safari o Chrome del celular.
 - **Android:** escanear el QR con Expo Go.
 - **iPhone (SDK 57):** Expo Go exige iniciar sesión con la misma cuenta de Expo en el computador
   (`npx.cmd expo login`) y en la app.
+
+Los avisos con la app cerrada usan `expo-notifications` (módulo nativo). Expo Go y la versión web no los entregan:
+ahí siguen el aviso dentro de la app y el correo. Para el celular del equipo hay que volver a compilar la APK
+(`npm.cmd run apk:lite` y `npm.cmd run apk:pro`). La versión de la app pasó a 0.2.0.
 
 ## Instalar la versión web en el iPhone
 

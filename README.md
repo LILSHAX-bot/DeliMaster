@@ -129,7 +129,7 @@ las apps o del panel, hay que volver a compilar la versión web (los dos primero
 
 | Proyecto | Comando | Qué cubre |
 |---|---|---|
-| `backend/` | `npm.cmd test` | API completa contra la base `delimaster_test`: reglas de negocio, pagos simulados (Webpay y tarjeta guardada), seguridad (223 pruebas) |
+| `backend/` | `npm.cmd test` | API completa contra la base `delimaster_test`: reglas de negocio, pagos simulados (Webpay y tarjeta guardada), plazos, llegada con GPS, avisos push, seguridad |
 | `admin/` | `npm.cmd test` | Panel con la API simulada: sesión, verificaciones, disputas (también la devolución parcial), transferencias, moderación (31 pruebas) |
 | `mobile/` | `npm.cmd test` | Apps Lite y Pro con la API simulada: rutas protegidas, cuentas, cola sin conexión, pedir un servicio, fotos, chat, pagos, gastos, avisos (107 pruebas) |
 

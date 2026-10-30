@@ -4,6 +4,7 @@ import AceptarTerminos from '../src/app/aceptar-terminos';
 import {
   abrirApp, simularApi, errorApi, usarVariante, sesionGuardada, tokenGuardado, cliente, prestador,
 } from './ayudas';
+import { VERSION_TERMINOS } from '../src/legal/textos';
 
 // Rutas protegidas del _layout: cada app muestra solo lo que corresponde a la sesión y al rol
 describe('Navegación según la sesión', () => {
@@ -54,7 +55,7 @@ describe('Navegación según la sesión', () => {
     await user.press(aceptar);
 
     expect(await screen.findByText('Pantalla index')).toBeOnTheScreen();
-    expect(llamadas.find((l) => l.ruta === '/auth/terminos').cuerpo).toEqual({ version: '1.3' });
+    expect(llamadas.find((l) => l.ruta === '/auth/terminos').cuerpo).toEqual({ version: VERSION_TERMINOS });
   });
 
   test('DeliMaster Pro abre el panel del prestador', async () => {

@@ -27,7 +27,7 @@ export default function Recibidas() {
 
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
-  // Revisa nuevas asignaciones cada 15 segundos (las notificaciones push llegan más adelante)
+  // Respaldo del aviso push: si el teléfono no tiene el permiso, igual aparece al tener esta pantalla abierta
   useEffect(() => {
     const t = setInterval(cargar, 15000);
     return () => clearInterval(t);

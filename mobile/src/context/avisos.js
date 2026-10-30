@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api';
 import { obtenerSocket } from '../lib/socket';
+import { registrarAvisosPush } from '../lib/push';
 import { useSesion } from './sesion';
 
 // Avisos dentro de la app (ambas apps): cuántos hay sin leer y el último que llegó en tiempo real
@@ -31,6 +32,7 @@ export function AvisosProvider({ children }) {
   useEffect(() => {
     if (!usuario || usuario.terminos_pendientes) return undefined;
     recargar();
+    registrarAvisosPush();
     const t = setInterval(recargar, CADA);
     const socket = obtenerSocket();
     const alLlegar = (n) => {

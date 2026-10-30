@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { pool, enTransaccion, alConfirmar } from '../../db/pool.js';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
+import { distanciaMetros, RADIO_LLEGADA_M } from '../../utils/geo.js';
 import { interpretar } from './interprete.js';
 import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
 import { reembolsarPago } from '../pagos/pasarela.js';
@@ -104,6 +105,7 @@ const sqlSolicitud = (where, extra = '') => `
               THEN s.finalizada_en + make_interval(hours => ${Number(config.plazoCierreHoras)}) END AS cierre_automatico_en,
          -- Modalidad "visita + cotización"
          s.modalidad, s.tarifa_visita, s.visita_programada_en, s.llegada_en, s.codigo_llegada,
+         s.llegada_latitud::float AS llegada_latitud, s.llegada_longitud::float AS llegada_longitud, s.llegada_distancia_m,
          CASE WHEN s.estado = 'visita_pagada'
               THEN s.visita_programada_en + make_interval(mins => ${Number(REGLAS_VISITA.toleranciaMin)}) END AS reclamo_no_llego_desde,
          -- Lo que el cliente paga al confirmar: el total, o el saldo (total − visita) si ya pagó la visita
@@ -458,9 +460,10 @@ async function devolverVisita(db, s, actorId, detalle) {
   await registrarEvento(db, s.id, s.estado, 'cancelada', actorId, detalle);
 }
 
-// El prestador llegó: ingresa el código que le dicta el cliente. Así se comprueba que fue,
-// sin pedir la ubicación. Con el código correcto la visita se le libera.
-export async function confirmarLlegada(usuario, id, { codigo }) {
+// El prestador llegó: ingresa el código que le dicta el cliente. Si el cliente marcó el lugar
+// en el mapa, además tiene que estar a menos de RADIO_LLEGADA_M metros. Con el código correcto
+// (y dentro de esa zona, cuando hay punto) la visita se le libera.
+export async function confirmarLlegada(usuario, id, { codigo, latitud, longitud }) {
   const resultado = await enTransaccion(async (db) => {
     const s = await bloquear(db, id);
     if (s.prestador_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
@@ -476,8 +479,27 @@ export async function confirmarLlegada(usuario, id, { codigo }) {
         'UPDATE solicitudes SET intentos_codigo = intentos_codigo + 1 WHERE id = $1 RETURNING intentos_codigo', [id]);
       return { incorrecto: true, quedan: REGLAS_VISITA.maxIntentosCodigo - r.intentos_codigo };
     }
-    await db.query("UPDATE solicitudes SET estado = 'en_diagnostico', llegada_en = now() WHERE id = $1", [id]);
-    await registrarEvento(db, id, 'visita_pagada', 'en_diagnostico', usuario.id, 'Llegada confirmada con el código del cliente');
+    // El código ya es el correcto: un error de ubicación no gasta intentos (la transacción se revierte).
+    let distancia = null;
+    if (s.latitud != null && s.longitud != null) {
+      if (latitud == null || longitud == null) {
+        throw errorDeCampo('Comparte tu ubicación para confirmar que llegaste al lugar del trabajo', 'latitud', 'UBICACION_REQUERIDA');
+      }
+      distancia = distanciaMetros(Number(s.latitud), Number(s.longitud), latitud, longitud);
+      if (distancia > RADIO_LLEGADA_M) {
+        throw errorDeCampo(
+          `Estás a ${distancia.toLocaleString('es-CL')} m del lugar. Acércate: la llegada se confirma dentro de ${RADIO_LLEGADA_M.toLocaleString('es-CL')} m.`,
+          'latitud', 'FUERA_DE_ZONA');
+      }
+    }
+    await db.query(
+      `UPDATE solicitudes
+          SET estado = 'en_diagnostico', llegada_en = now(),
+              llegada_latitud = $2, llegada_longitud = $3, llegada_distancia_m = $4
+        WHERE id = $1`,
+      [id, latitud ?? null, longitud ?? null, distancia]);
+    const donde = distancia == null ? '' : ` a ${distancia.toLocaleString('es-CL')} m del lugar`;
+    await registrarEvento(db, id, 'visita_pagada', 'en_diagnostico', usuario.id, `Llegada confirmada con el código del cliente${donde}`);
     await liberarVisita(db, id, usuario.id);
     return { incorrecto: false };
   });

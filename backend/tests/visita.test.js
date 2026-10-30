@@ -156,6 +156,27 @@ describe('Visita de diagnóstico y cotización en la app', { skip: !hayBaseDeDat
     assert.equal((await ledger())[0].estado, 'liberado');
   });
 
+  test('si el cliente marcó el lugar, la llegada exige estar a menos de 1.500 m', async () => {
+    await aceptarConVisita();
+    await pagar();
+    await pool.query('UPDATE solicitudes SET latitud = $2, longitud = $3 WHERE id = $1', [solicitudId, -36.6066, -72.1034]);
+    const { codigo_llegada: codigo } = await ver();
+
+    const sinGps = await post(prestador, '/llegada', { codigo });
+    assert.equal(sinGps.status, 422);
+    assert.match(sinGps.body.error.campos.latitud, /Comparte tu ubicación/);
+
+    const lejos = await post(prestador, '/llegada', { codigo, latitud: -36.63, longitud: -72.1034 });
+    assert.equal(lejos.status, 422);
+    assert.match(lejos.body.error.campos.latitud, /1\.500 m/);
+    assert.equal((await ver()).estado, 'visita_pagada');
+
+    const cerca = await post(prestador, '/llegada', { codigo, latitud: -36.6066, longitud: -72.1034 });
+    assert.equal(cerca.status, 200, JSON.stringify(cerca.body));
+    assert.equal(cerca.body.solicitud.llegada_distancia_m, 0);
+    assert.equal(cerca.body.solicitud.estado, 'en_diagnostico');
+  });
+
   test('tras 5 códigos incorrectos ya no se puede confirmar la llegada', async () => {
     await aceptarConVisita();
     await pagar();

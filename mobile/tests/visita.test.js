@@ -1,4 +1,10 @@
 import { screen, userEvent } from 'expo-router/testing-library';
+
+jest.mock('expo-location', () => ({
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: -36.6066, longitude: -72.1034, accuracy: 12 } })),
+  Accuracy: { High: 4 },
+}));
 import DetalleSolicitud from '../src/app/solicitud/[id]';
 import DetalleTrabajo from '../src/app/trabajo/[id]';
 import { abrirApp, simularApi, errorApi, sesionGuardada, usarVariante, cliente, prestador } from './ayudas';
@@ -147,6 +153,21 @@ describe('Prestador (Pro)', () => {
     await user.press(screen.getByRole('button', { name: 'Confirmar llegada' }));
     expect(await screen.findByText(/la visita \(\$25\.000\) ya es tuya/)).toBeOnTheScreen();
     expect(llamadas.filter((l) => l.metodo === 'POST').map((l) => l.cuerpo)).toEqual([{ codigo: '1234' }, { codigo: '1234' }]);
+  });
+
+  test('si el cliente dejó el punto, la llegada envía la ubicación del maestro', async () => {
+    const llamadas = await abrirComoPrestador(
+      { ...base, estado: 'visita_pagada', latitud: -36.6066, longitud: -72.1034 },
+      { [`POST /solicitudes/${ID}/llegada`]: { solicitud: { ...base, estado: 'en_diagnostico', tarifa_visita: 25_000 } } },
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Código del cliente'), '4821');
+    expect(screen.getByText(/confirmamos que estás en el lugar/)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Confirmar llegada' }));
+    expect(await screen.findByText(/ya es tuya/)).toBeOnTheScreen();
+    expect(llamadas.find((l) => l.metodo === 'POST').cuerpo).toEqual({
+      codigo: '4821', latitud: -36.6066, longitud: -72.1034,
+    });
   });
 
   test('arma la cotización viendo el saldo que pagará el cliente y la envía', async () => {

@@ -54,9 +54,19 @@ export const esquemaResponder = z.object({
   }
 });
 
-// El prestador llegó: ingresa el código de 4 dígitos que le dicta el cliente
+// Misma caja que al crear la solicitud: Chillán y Coihueco, con margen rural
+const latitudZona = z.number().min(-37.1, 'La ubicación está fuera de Chillán y Coihueco').max(-36.2, 'La ubicación está fuera de Chillán y Coihueco');
+const longitudZona = z.number().min(-72.6, 'La ubicación está fuera de Chillán y Coihueco').max(-71.2, 'La ubicación está fuera de Chillán y Coihueco');
+
+// El prestador llegó: el código de 4 dígitos y, si el cliente marcó el lugar, su propia ubicación
 export const esquemaLlegada = z.object({
   codigo: z.string({ error: 'Ingresa el código' }).trim().regex(/^[0-9]{4}$/, 'El código tiene 4 dígitos'),
+  latitud: latitudZona.optional(),
+  longitud: longitudZona.optional(),
+}).superRefine((r, ctx) => {
+  if ((r.latitud == null) !== (r.longitud == null)) {
+    ctx.addIssue({ code: 'custom', path: ['latitud'], message: 'Indica la latitud y la longitud' });
+  }
 });
 
 // Cotización después del diagnóstico (el total = mano de obra + materiales, e incluye la visita)

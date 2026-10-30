@@ -2,6 +2,7 @@ import { describe, test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { hayBaseDeDatos, motivoOmision, prepararBase, limpiarBase } from './helpers/db.js';
+import { VERSION_TERMINOS } from '../src/modules/auth/auth.servicio.js';
 
 describe('Cuentas · términos, perfil y contraseña', { skip: !hayBaseDeDatos && motivoOmision }, () => {
   let app, pool, usarTransporteCorreo;
@@ -38,7 +39,7 @@ describe('Cuentas · términos, perfil y contraseña', { skip: !hayBaseDeDatos &
     assert.equal(falso.status, 422);
 
     const { rows: [u] } = await pool.query('SELECT terminos_version, terminos_aceptados_en FROM usuarios WHERE id = $1', [ana.id]);
-    assert.equal(u.terminos_version, '1.3');
+    assert.equal(u.terminos_version, VERSION_TERMINOS);
     assert.ok(u.terminos_aceptados_en);
     const yo = await como(ana.token)(request(app).get('/api/auth/yo'));
     assert.equal(yo.body.usuario.terminos_pendientes, false);
@@ -50,7 +51,7 @@ describe('Cuentas · términos, perfil y contraseña', { skip: !hayBaseDeDatos &
 
     const vieja = await como(ana.token)(request(app).post('/api/auth/terminos')).send({ version: '0.9' });
     assert.equal(vieja.status, 409);
-    const res = await como(ana.token)(request(app).post('/api/auth/terminos')).send({ version: '1.3' });
+    const res = await como(ana.token)(request(app).post('/api/auth/terminos')).send({ version: VERSION_TERMINOS });
     assert.equal(res.status, 200);
     assert.equal(res.body.usuario.terminos_pendientes, false);
   });

@@ -4,6 +4,7 @@
 // tiempo real a quien tenga la app abierta. Nunca incluyen teléfonos, correos ni direcciones.
 import { pool, alConfirmar } from '../../db/pool.js';
 import { emitirNotificacion } from '../../socket.js';
+import { enviarPush } from '../../utils/push.js';
 
 const pesos = (n) => `$${Number(n).toLocaleString('es-CL')}`;
 const fecha = (f) => new Date(f).toLocaleString('es-CL', {
@@ -16,7 +17,12 @@ export async function crearNotificacion(db, usuarioId, { titulo, texto, solicitu
     `INSERT INTO notificaciones (usuario_id, titulo, texto, solicitud_id, tipo) VALUES ($1, $2, $3, $4, $5)
      RETURNING id, titulo, texto, solicitud_id, tipo, leida_en, creado_en`,
     [usuarioId, titulo, texto, solicitudId, tipo]);
-  alConfirmar(db, () => emitirNotificacion(usuarioId, n));
+  alConfirmar(db, () => {
+    emitirNotificacion(usuarioId, n);
+    enviarPush(usuarioId, { titulo, texto, solicitudId }).catch((err) => {
+      console.error(JSON.stringify({ evento: 'push', error: err.message }));
+    });
+  });
   return n;
 }
 

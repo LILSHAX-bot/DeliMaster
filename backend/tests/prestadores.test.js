@@ -52,6 +52,10 @@ describe('HU-01 / HU-02 / HU-07 · Catálogo y perfil de prestadores', { skip: !
     assert.equal(res.body.categorias.at(-1).tipo, 'campo');
     // Las instalaciones de gas, como la electricidad, exigen verificación SEC
     assert.deepEqual(res.body.categorias.find((c) => c.slug === 'gas').organismo, 'SEC');
+    // La tala exige revisión en CONAF (plan de manejo o permiso de corta)
+    const tala = res.body.categorias.find((c) => c.slug === 'tala');
+    assert.equal(tala.requiere_verificacion, true);
+    assert.equal(tala.organismo, 'CONAF');
   });
 
   test('DeliMaster atiende en Chillán y Coihueco', async () => {

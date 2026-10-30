@@ -2,7 +2,7 @@
   "expo": {
     "name": "DeliMaster",
     "slug": "delimaster",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "scheme": "delimaster",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -38,9 +38,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "DeliMaster usa tu ubicación para que el maestro llegue a la dirección exacta del trabajo."
+          "locationWhenInUsePermission": "DeliMaster usa tu ubicación para marcar el trabajo y para confirmar que el maestro llegó al lugar."
         }
-      ]
+      ],
+      "expo-notifications"
     ]
   }
 }

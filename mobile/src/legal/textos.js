@@ -1,7 +1,7 @@
 // Términos de uso y Política de privacidad de DeliMaster.
 // VERSION_TERMINOS debe coincidir con la del backend (auth.servicio.js): si se publica una versión
 // nueva, la app vuelve a pedir la aceptación a cada persona.
-export const VERSION_TERMINOS = '1.3';
+export const VERSION_TERMINOS = '1.4';
 export const FECHA_TERMINOS = 'octubre de 2026';
 
 export const AVISO_PROYECTO = 'DeliMaster es un proyecto en desarrollo (Proyecto de Título, INACAP Chillán). '
@@ -9,7 +9,7 @@ export const AVISO_PROYECTO = 'DeliMaster es un proyecto en desarrollo (Proyecto
 
 export const TERMINOS = [
   ['Qué es DeliMaster', [
-    'DeliMaster conecta a clientes con prestadores independientes de oficios y trabajos de campo en Chillán. Intermedia la contratación, el pago y la comunicación, pero no ejecuta los trabajos: cada prestador es responsable del servicio que presta.',
+    'DeliMaster conecta a clientes con prestadores independientes de oficios y trabajos de campo en Chillán y Coihueco. Intermedia la contratación, el pago y la comunicación, pero no ejecuta los trabajos: cada prestador es responsable del servicio que presta.',
   ]],
   ['Tu cuenta', [
     'Para usar DeliMaster debes ser mayor de 18 años y entregar datos verdaderos. Cada persona tiene una sola cuenta y es responsable de cuidar su contraseña, que puede cambiar o recuperar desde la aplicación.',
@@ -19,7 +19,7 @@ export const TERMINOS = [
   ]],
   ['Visita de diagnóstico y cotización', [
     'El prestador fija la tarifa de la visita dentro del rango que DeliMaster define para cada comuna, e indica el día y la hora. El cliente paga la visita en la aplicación y recibe un código de 4 dígitos.',
-    'Al llegar, el prestador ingresa ese código: así se confirma la visita y su pago pasa al prestador. El cliente no debe entregar el código antes de que el prestador llegue.',
+    'Al llegar, el prestador ingresa ese código: así se confirma la visita y su pago pasa al prestador. Si el cliente compartió la ubicación del trabajo, el prestador también debe estar a menos de 1.500 metros de ese punto. El cliente no debe entregar el código antes de que el prestador llegue.',
     'Después del diagnóstico, el prestador envía la cotización por la aplicación, con el detalle del trabajo; mientras el cliente no responda, puede corregirla y el cliente ve el monto anterior. Si el cliente la acepta, paga el saldo (el total menos la visita ya pagada), que queda protegido igual que cualquier pago. Si la rechaza, la solicitud termina y la visita queda para el prestador por el diagnóstico realizado.',
     'El trabajo cotizado se paga en la aplicación. Si el cliente y el prestador lo acuerdan por fuera, pierden la garantía de pago, la revisión de reclamos y la reseña.',
   ]],
@@ -47,7 +47,7 @@ export const TERMINOS = [
     'Solo el cliente de un trabajo cerrado en DeliMaster puede calificarlo, una vez. El catálogo ordena a los prestadores con un promedio ponderado que considera sus calificaciones y cuántas tiene; quien recién comienza parte con una puntuación inicial para tener visibilidad. DeliMaster no vende posiciones en el catálogo.',
   ]],
   ['Verificación de oficios regulados', [
-    'Los oficios que exigen habilitación legal, como la electricidad (SEC), solo se muestran con un certificado vigente revisado por el equipo. El certificado de la SEC dura tres meses y debe renovarse. La verificación confirma el registro oficial, pero no garantiza la calidad de un trabajo.',
+    'Los oficios que exigen habilitación legal solo se muestran con un registro vigente revisado por el equipo: electricidad e instalaciones de gas (SEC), aplicación de agroquímicos (SAG) y tala (CONAF, plan de manejo o permiso de corta). El certificado de la SEC dura tres meses y debe renovarse. La verificación confirma el registro oficial, pero no garantiza la calidad de un trabajo.',
   ]],
   ['Lo que no está permitido', [
     'Acordar pagos fuera de la plataforma, entregar datos falsos, hacerse pasar por otra persona, ofrecer servicios regulados sin la habilitación correspondiente y publicar contenido ofensivo o fraudulento. DeliMaster puede suspender o desactivar las cuentas que lo hagan, registrando el motivo.',
@@ -66,7 +66,7 @@ export const PRIVACIDAD = [
   ]],
   ['Qué datos usamos', [
     'Cuenta: nombre, correo, celular (opcional), comuna y tu contraseña, que se guarda cifrada y nadie puede leer.',
-    'Uso del servicio: tus solicitudes, los mensajes del chat (incluidos los bloqueados), los pagos (monto, orden y código de autorización), la tarjeta guardada si decides guardarla (solo un identificador cifrado de Transbank, el tipo y los últimos 4 dígitos) y las reseñas.',
+    'Uso del servicio: tus solicitudes, la dirección y, si la compartes, la ubicación del trabajo, la ubicación del prestador al confirmar que llegó, los mensajes del chat (incluidos los bloqueados), los pagos (monto, orden y código de autorización), la tarjeta guardada si decides guardarla (solo un identificador cifrado de Transbank, el tipo y los últimos 4 dígitos), las reseñas y, si aceptas los avisos del celular, el identificador de ese teléfono.',
     'Prestadores: ficha, certificados (número y código), datos bancarios para recibir pagos, fotos de boletas y gastos del panel contable.',
     'Seguridad: registros de intentos de inicio de sesión fallidos y de acciones bloqueadas.',
   ]],

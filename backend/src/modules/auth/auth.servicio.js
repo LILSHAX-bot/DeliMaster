@@ -16,7 +16,7 @@ const HASH_FICTICIO = bcrypt.hashSync('contraseña-ficticia-para-tiempos', COSTO
 
 // Versión vigente de los Términos de uso y la Política de privacidad. Al publicar una nueva,
 // las apps vuelven a pedir la aceptación a cada persona.
-export const VERSION_TERMINOS = '1.3';
+export const VERSION_TERMINOS = '1.4';
 
 // Recuperación de contraseña: código de 6 dígitos, 15 minutos de vigencia y 5 intentos
 const MINUTOS_CODIGO = 15;
