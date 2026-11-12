@@ -40,13 +40,19 @@ const REGLAS = [
   {
     // Intención de cerrar el trato por fuera, aunque no se comparta ningún dato
     motivo: 'pago_externo',
-    probar: (t) => /\b((sin|fuera\s+de|por\s+fuera\s+de)\s+(la\s+|esta\s+)?(app|aplicacion|plataforma|delimaster)|pag\w*\s+(en\s+|al\s+)?(efectivo|contado|mano)|en\s+efectivo|ahorr\w*\s+(la\s+)?comision|sin\s+(la\s+)?comision)\b/.test(t),
+    probar: (t) => /\b((sin|fuera\s+de|por\s+fuera\s+de)\s+(la\s+|esta\s+)?(app|aplicacion|plataforma|delimaster)|pag\w*\s+(en\s+|al\s+)?(efectivo|contado|mano)|en\s+efectivo|ahorr\w*\s+(la\s+)?comision|sin\s+(la\s+)?comision)\b/.test(t) || esPagoDividido(t),
   },
   {
     motivo: 'enlace',
     probar: (t) => /(https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|cl|net|org|me|ly)\b)/.test(t),
   },
 ];
+
+// "Le cobro 500 por la plataforma y en persona me paga los 24.500": una parte por la app y el resto por fuera
+const MENCIONA_PLATAFORMA = /\b(plataforma|app|aplicacion|delimaster|pagina)\b/;
+const MENCIONA_COBRO = /\b(cobr\w*|pag\w*|cancel\w*|pas\w*)\b/;
+const RESTO_POR_FUERA = /\b(en\s+persona|en\s+mano|aparte|el\s+resto|la\s+diferencia|lo\s+demas|lo\s+que\s+falta|en\s+efectivo|cuando\s+llegue|al\s+llegar|directo|directamente)\b/;
+const esPagoDividido = (t) => MENCIONA_PLATAFORMA.test(t) && MENCIONA_COBRO.test(t) && RESTO_POR_FUERA.test(t);
 
 const MENSAJES = {
   telefono: 'números de teléfono o de cuenta',

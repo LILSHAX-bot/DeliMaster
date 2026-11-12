@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { esquemaComuna } from '../../utils/comunas.js';
+import { config } from '../../config/env.js';
 
 const descripcion = z.string().trim()
   .min(8, 'Cuéntanos un poco más de lo que necesitas')
@@ -31,13 +32,15 @@ export const esquemaAsignar = z.object({
 });
 
 const pesosEnteros = (mensaje) => z.number({ error: mensaje }).int('Debe ser un número entero de pesos');
+const MINIMO = config.montoMinimo;
+const textoMinimo = `El monto mínimo de un trabajo es $${MINIMO.toLocaleString('es-CL')}`;
 
 export const esquemaResponder = z.object({
   aceptar: z.boolean({ error: 'Indica si aceptas o rechazas el trabajo' }),
   // precio_cerrado: el cliente paga el total al contratar · visita: paga la visita y luego el saldo cotizado
   modalidad: z.enum(['precio_cerrado', 'visita'], { error: 'Modalidad no válida' }).default('precio_cerrado'),
   // Precio en pesos chilenos (enteros) que el prestador propone al aceptar con precio cerrado
-  precio: pesosEnteros('Indica el precio').min(1000, 'El precio mínimo es $1.000').max(10_000_000, 'El precio es demasiado alto').optional(),
+  precio: pesosEnteros('Indica el precio').min(MINIMO, textoMinimo).max(10_000_000, 'El precio es demasiado alto').optional(),
   // Visita de diagnóstico: tarifa (el rango de la comuna se valida en el servicio) y fecha y hora
   tarifa_visita: pesosEnteros('Indica la tarifa de visita').min(1000).max(200_000).optional(),
   visita_programada_en: z.iso.datetime({ offset: true, error: 'Indica la fecha y hora de la visita' }).optional(),
@@ -75,7 +78,7 @@ export const esquemaCotizacion = z.object({
   materiales: pesosEnteros('Indica el valor de los materiales').min(0).max(20_000_000, 'El monto es demasiado alto').default(0),
   detalle: z.string({ error: 'Describe el trabajo' }).trim()
     .min(10, 'Describe qué incluye el trabajo (al menos 10 caracteres)').max(1000, 'Máximo 1000 caracteres'),
-});
+}).refine((c) => c.mano_obra + c.materiales >= MINIMO, { path: ['mano_obra'], message: textoMinimo });
 
 export const esquemaRespuestaCotizacion = z.object({
   aceptar: z.boolean({ error: 'Indica si aceptas o rechazas la cotización' }),

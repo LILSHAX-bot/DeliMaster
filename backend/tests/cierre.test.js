@@ -113,9 +113,9 @@ describe('Cierre del trabajo y reseñas (HU-06, HU-07)', { skip: !hayBaseDeDatos
 
   // ------------------------------------------------------------------ HU-06 / HU-07
   test('solo se puede calificar un trabajo cerrado, una vez', async () => {
-    const pagada = await solicitudPagada();
-    assert.equal((await accion(cliente, pagada, 'resena', { estrellas: 5 })).status, 409);
     const id = await solicitudCerrada();
+    const pagada = await solicitudPagada();   // una sola activa por tipo: se crea después de cerrar la anterior
+    assert.equal((await accion(cliente, pagada, 'resena', { estrellas: 5 })).status, 409);
     const res = await accion(cliente, id, 'resena', { estrellas: 5, comentario: 'Excelente, muy prolijo' });
     assert.equal(res.status, 201);
     assert.deepEqual({ ...res.body.solicitud.resena, creado_en: undefined }, { estrellas: 5, comentario: 'Excelente, muy prolijo', creado_en: undefined });

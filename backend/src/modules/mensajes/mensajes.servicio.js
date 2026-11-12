@@ -3,6 +3,12 @@ import { AppError } from '../../utils/AppError.js';
 import { emitirMensaje } from '../../socket.js';
 import { analizarConContexto } from './filtro.js';
 import { guardarFoto, urlFoto } from '../evidencias/evidencias.servicio.js';
+import { crearNotificacion } from '../notificaciones/notificaciones.servicio.js';
+
+// Con esta cantidad de mensajes bloqueados en 30 días se advierte que la cuenta puede bloquearse
+// (con 3, la persona aparece en la moderación del panel)
+export const AVISO_POR_BLOQUEOS = 2;
+const ADVERTENCIA = 'Si sigues intentando acordar datos o pagos por fuera de DeliMaster, el equipo puede bloquear tu cuenta.';
 
 // Estados en los que se puede escribir (hay prestador asignado y la solicitud sigue viva)
 const ESTADOS_CON_CHAT = [
@@ -78,7 +84,18 @@ export async function enviar(usuario, solicitudId, contenido, urlApi) {
 
   // Un mensaje bloqueado no llega a la otra persona
   if (!mensaje.bloqueado) emitirMensaje(solicitudId, mensaje);
-  return { mensaje: conFoto(urlApi)(mensaje), aviso: analisis.aviso };
+  let aviso = analisis.aviso;
+  if (mensaje.bloqueado) {
+    const { rows: [{ n }] } = await pool.query(
+      `SELECT count(*)::int AS n FROM mensajes WHERE emisor_id = $1 AND bloqueado AND creado_en > now() - interval '30 days'`,
+      [usuario.id]);
+    if (n >= AVISO_POR_BLOQUEOS) aviso = `${aviso} ${ADVERTENCIA}`;
+    // El aviso queda también en sus notificaciones, una sola vez al llegar al límite
+    if (n === AVISO_POR_BLOQUEOS) {
+      await crearNotificacion(pool, usuario.id, { titulo: '⚠ Tu cuenta podría ser bloqueada', texto: ADVERTENCIA, solicitudId });
+    }
+  }
+  return { mensaje: conFoto(urlApi)(mensaje), aviso };
 }
 
 // Enviar una foto por el chat (por ejemplo, del árbol o de la falla) para cotizar con más exactitud.

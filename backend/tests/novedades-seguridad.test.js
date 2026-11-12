@@ -146,13 +146,14 @@ describe('Privacidad de la dirección, calificación bilateral y vencimientos SE
   });
 
   test('la calificación al cliente exige trabajo cerrado, al prestador del trabajo y una sola vez', async () => {
+    const id = await solicitudPagada();
+    await accion(prestador, id, 'finalizar');
+    await accion(cliente, id, 'cerrar');
+    // una sola activa por tipo: la que sigue en curso se crea después de cerrar la anterior
     const confirmada = await solicitudConfirmada();
     const antes = await accion(prestador, confirmada, 'resena-cliente', { estrellas: 4 });
     assert.equal(antes.status, 409);   // aún no cierra
 
-    const id = await solicitudPagada();
-    await accion(prestador, id, 'finalizar');
-    await accion(cliente, id, 'cerrar');
     assert.equal((await accion(cliente, id, 'resena-cliente', { estrellas: 4 })).status, 403);   // el cliente no se califica a sí mismo
     assert.equal((await accion(prestador, id, 'resena-cliente', { estrellas: 4 })).status, 201);
     const repetida = await accion(prestador, id, 'resena-cliente', { estrellas: 3 });

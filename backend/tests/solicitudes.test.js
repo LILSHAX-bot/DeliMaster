@@ -189,7 +189,7 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
 
   test('otro prestador no puede responder una solicitud ajena', async () => {
     const id = await solicitudConfirmable();
-    const res = await como(electricista)(request(app).post(`/api/solicitudes/${id}/responder`)).send({ aceptar: true, precio: 1000 });
+    const res = await como(electricista)(request(app).post(`/api/solicitudes/${id}/responder`)).send({ aceptar: true, precio: 15000 });
     assert.equal(res.status, 409);
   });
 
@@ -205,8 +205,8 @@ describe('HU-05 / HU-08 / HU-12 · Solicitudes de servicio', { skip: !hayBaseDeD
 
   test('si el prestador no responde a tiempo, la solicitud se libera', async () => {
     const id = await solicitudConfirmable();
-    await pool.query("UPDATE solicitudes SET asignada_en = now() - interval '31 minutes' WHERE id = $1", [id]);
-    const tarde = await como(podador)(request(app).post(`/api/solicitudes/${id}/responder`)).send({ aceptar: true, precio: 5000 });
+    await pool.query("UPDATE solicitudes SET asignada_en = now() - interval '5 days' WHERE id = $1", [id]);
+    const tarde = await como(podador)(request(app).post(`/api/solicitudes/${id}/responder`)).send({ aceptar: true, precio: 15000 });
     assert.equal(tarde.status, 409);
     assert.equal(tarde.body.error.codigo, 'NO_ASIGNADA');
     const detalle = await como(cliente)(request(app).get(`/api/solicitudes/${id}`));

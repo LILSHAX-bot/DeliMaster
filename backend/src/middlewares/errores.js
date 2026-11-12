@@ -10,6 +10,7 @@ export function manejadorErrores(err, _req, res, _next) {
   if (err instanceof AppError) {
     const error = { codigo: err.codigo, mensaje: err.message };
     if (err.campos) error.campos = err.campos;
+    if (err.datos) Object.assign(error, err.datos);
     return res.status(err.status).json({ error });
   }
   // JSON mal formado en el cuerpo de la petición

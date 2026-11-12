@@ -57,7 +57,8 @@ export const config = {
   urlPublicaApi: process.env.URL_PUBLICA_API?.replace(/\/$/, '') || null,
   comisionPorcentaje: Number(process.env.COMISION_PORCENTAJE ?? 12),
   // HU-05: minutos que tiene el prestador para aceptar o rechazar una asignación
-  plazoRespuestaMin: Number(process.env.PLAZO_RESPUESTA_MIN ?? 30),
+  // Monto mínimo de un trabajo, para no procesar cobros extremadamente bajos
+  montoMinimo: Number(process.env.MONTO_MINIMO ?? 10_000),
   // Horas que tiene el cliente para confirmar el cierre; después se cierra solo (protege al prestador)
   plazoCierreHoras: Number(process.env.PLAZO_CIERRE_HORAS ?? 72),
 };

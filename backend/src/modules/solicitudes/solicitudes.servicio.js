@@ -52,9 +52,8 @@ async function registrarEvento(db, solicitudId, anterior, nuevo, actorId, detall
 export async function liberarVencidas(db = pool) {
   const { rows } = await db.query(
     `UPDATE solicitudes SET estado = 'creada', prestador_id = NULL, asignada_en = NULL
-      WHERE estado = 'asignada' AND asignada_en < now() - make_interval(mins => $1)
-      RETURNING id`,
-    [config.plazoRespuestaMin]);
+      WHERE estado = 'asignada' AND plazo_respuesta(asignada_en) < now()
+      RETURNING id`);
   for (const { id } of rows) {
     await registrarEvento(db, id, 'asignada', 'creada', null, 'El maestro no respondió dentro del plazo');
     expulsarDeSala(id);   // el prestador anterior deja de recibir el chat
@@ -99,8 +98,7 @@ const sqlSolicitud = (where, extra = '') => `
          s.precio_acordado, s.creado_en, s.creado_en_dispositivo, s.asignada_en, s.confirmada_en,
          s.direccion, s.referencia, s.latitud::float AS latitud, s.longitud::float AS longitud,
          s.direccion_compartida_en,
-         CASE WHEN s.estado = 'asignada'
-              THEN s.asignada_en + make_interval(mins => ${Number(config.plazoRespuestaMin)}) END AS responder_antes_de,
+         CASE WHEN s.estado = 'asignada' THEN plazo_respuesta(s.asignada_en) END AS responder_antes_de,
          s.finalizada_en, s.cerrado_en, s.motivo_disputa,
          CASE WHEN s.estado = 'finalizada'
               THEN s.finalizada_en + make_interval(hours => ${Number(config.plazoCierreHoras)}) END AS cierre_automatico_en,
@@ -277,9 +275,27 @@ export async function crear(usuario, datos) {
     throw err;
   }
 
+  // Una solicitud activa por tipo de trabajo: si ya hay una en curso, se le muestra en vez de duplicarla.
+  // Los demás servicios de la misma frase sí se crean.
+  const { rows: activas } = await pool.query(
+    `SELECT s.id, s.estado, c.id AS categoria_id, c.nombre AS categoria
+       FROM solicitudes s JOIN categorias c ON c.id = s.categoria_id
+      WHERE s.cliente_id = $1 AND s.categoria_id = ANY ($2::int[]) AND s.estado NOT IN ('cerrada', 'cancelada')
+      ORDER BY s.creado_en DESC`,
+    [usuario.id, elegidas.map((c) => c.id)]);
+  const nuevas = elegidas.filter((c) => !activas.some((a) => a.categoria_id === c.id));
+  const yaActivas = activas.map(({ id, estado, categoria }) => ({ id, estado, categoria }));
+  if (!nuevas.length) {
+    const err = new AppError(
+      `Ya tienes una solicitud de ${activas[0].categoria} en curso. Revísala en Tus solicitudes antes de pedir otra.`,
+      409, 'SOLICITUD_ACTIVA');
+    err.datos = { solicitudes_activas: yaActivas };
+    throw err;
+  }
+
   const grupoId = datos.id;
   await enTransaccion(async (db) => {
-    for (const [i, cat] of elegidas.entries()) {
+    for (const [i, cat] of nuevas.entries()) {
       const id = i === 0 ? datos.id : idDerivado(datos.id, cat.slug);
       await db.query(
         `INSERT INTO solicitudes (id, grupo_id, cliente_id, categoria_id, descripcion_original, comuna,
@@ -292,7 +308,7 @@ export async function crear(usuario, datos) {
   });
 
   const { rows } = await pool.query(sqlSolicitud('WHERE s.grupo_id = $1', 'ORDER BY s.creado_en'), [grupoId]);
-  return { creada: true, grupo_id: grupoId, solicitudes: rows, no_disponibles: interpretacion.no_disponibles };
+  return { creada: true, grupo_id: grupoId, solicitudes: rows, no_disponibles: interpretacion.no_disponibles, ya_activas: yaActivas };
 }
 
 // ------------------------------------------------------------------ transiciones
@@ -405,6 +421,26 @@ export async function responder(usuario, id, { aceptar, modalidad = 'precio_cerr
   });
   if (!aceptar) expulsarDeSala(id);   // quien rechazó deja de recibir el chat en tiempo real
   return aceptar ? obtener(usuario, id) : { id, estado: 'creada' };
+}
+
+// El maestro tiene un día hábil para responder, pero el cliente no tiene por qué esperarlo:
+// mientras no haya respuesta puede retirarle la solicitud y elegir a otro.
+export async function cambiarMaestro(usuario, id) {
+  await enTransaccion(async (db) => {
+    const s = await bloquear(db, id);
+    if (s.cliente_id !== usuario.id) throw new AppError('Solicitud no encontrada', 404, 'SOLICITUD_NO_ENCONTRADA');
+    if (s.estado !== 'asignada') {
+      throw new AppError('Solo puedes cambiar de maestro mientras esperas su respuesta', 409, 'ESTADO_INVALIDO');
+    }
+    await db.query(`UPDATE solicitudes SET estado = 'creada', prestador_id = NULL, asignada_en = NULL WHERE id = $1`, [id]);
+    await registrarEvento(db, id, 'asignada', 'creada', usuario.id, 'El cliente eligió a otro maestro');
+    const resumen = s.descripcion_original.length > 50 ? `${s.descripcion_original.slice(0, 47).trimEnd()}…` : s.descripcion_original;
+    await crearNotificacion(db, s.prestador_id, {
+      titulo: 'El cliente eligió a otro maestro', texto: `"${resumen}" ya no está asignada a ti.`, solicitudId: id,
+    });
+  });
+  expulsarDeSala(id);   // el maestro anterior deja de recibir el chat
+  return obtener(usuario, id);
 }
 
 // El cliente cancela antes de pagar el trabajo (después del pago se usa el flujo de disputa).
