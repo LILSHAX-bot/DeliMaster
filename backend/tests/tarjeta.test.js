@@ -134,6 +134,12 @@ describe('Pago con tarjeta guardada (Webpay Oneclick)', { skip: !hayBaseDeDatos 
     assert.equal(p.estado, 'rechazado');
   });
 
+  test('si Transbank vuelve sin datos del registro, el cliente ve una explicación', async () => {
+    const res = await request(app).get('/api/pagos/oneclick/retorno');
+    assert.equal(res.status, 200);
+    assert.match(res.text, /no se hizo ningún cargo/);
+  });
+
   test('si el cliente anula el registro de la tarjeta, no se guarda ni se cobra', async () => {
     tb.rechazarInscripcion = true;
     assert.equal(await volverDeInscripcion((await pagar('guardar_tarjeta')).body.url_pago), 'cancelado');

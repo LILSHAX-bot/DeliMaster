@@ -76,9 +76,24 @@ rutasWebpay.get('/ir/:token', async (req, res) => {
   paginaRedireccion(res, { url, token, campo: 'token_ws', texto: 'Te estamos llevando a <strong>Webpay</strong> para pagar de forma segura…' });
 });
 
+// Transbank a veces devuelve al cliente sin ningún dato (por ejemplo, tras un rechazo y «Intentar nuevamente»).
+// Sin token no se sabe qué pago era, pero nada se confirmó y no hubo cobro: se le explica en vez de mostrar
+// un error técnico. El intento queda pendiente y se anula solo al volver a pagar.
+function volverSinDatos(res) {
+  res.type('html').send(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pago no completado · DeliMaster</title></head>
+<body style="font-family:system-ui;text-align:center;padding:48px 16px;color:#1F2937">
+  <p><strong>El pago no se completó</strong> y no se hizo ningún cargo a tu tarjeta.</p>
+  <p>Vuelve a DeliMaster e inténtalo de nuevo.</p>
+  <p><a href="/" style="display:inline-block;padding:12px 24px;font-size:16px">Volver a DeliMaster</a></p>
+</body></html>`);
+}
+
 // Retorno desde Webpay: en integración llega por POST (formulario) y en producción puede llegar por GET
 async function retorno(req, res) {
   const params = { ...req.query, ...(req.body ?? {}) };
+  if (!params.token_ws && !params.TBK_TOKEN && !params.TBK_ORDEN_COMPRA) return volverSinDatos(res);
   const { destino, resultado } = await servicio.procesarRetorno(params);
   if (!destino) {
     return res.type('html').send(`<p style="font-family:system-ui;padding:32px">Pago ${resultado}. Ya puedes volver a DeliMaster.</p>`);
@@ -98,7 +113,9 @@ rutasOneclick.get('/ir/:token', async (req, res) => {
   paginaRedireccion(res, { url, token, campo: 'TBK_TOKEN', texto: 'Te estamos llevando a <strong>Webpay</strong> para guardar tu tarjeta de forma segura…' });
 });
 async function retornoOneclick(req, res) {
-  const { destino, resultado } = await servicio.procesarRetornoInscripcion({ ...req.query, ...(req.body ?? {}) });
+  const params = { ...req.query, ...(req.body ?? {}) };
+  if (!params.TBK_TOKEN) return volverSinDatos(res);
+  const { destino, resultado } = await servicio.procesarRetornoInscripcion(params);
   const u = new URL(destino);
   u.searchParams.set('pago', resultado);
   res.redirect(303, u.toString());

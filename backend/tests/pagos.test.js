@@ -100,6 +100,16 @@ describe('HU-03 · Pago en garantía con Webpay', { skip: !hayBaseDeDatos && mot
     assert.deepEqual(eventos.rows, [{ estado_nuevo: 'retenido', monto: 45000 }]);
   });
 
+  test('si Transbank devuelve al cliente sin datos, ve una explicación y no un error técnico', async () => {
+    await iniciar();
+    for (const res of [await request(app).get('/api/pagos/webpay/retorno'), await request(app).post('/api/pagos/webpay/retorno').type('form').send({})]) {
+      assert.equal(res.status, 200);
+      assert.match(res.headers['content-type'], /html/);
+      assert.match(res.text, /no se hizo ningún cargo/);
+    }
+    assert.deepEqual((await consultar('SELECT estado FROM pagos WHERE solicitud_id = $1')).map((p) => p.estado), ['iniciado']);
+  });
+
   test('si el navegador repite el retorno, no se duplica el pago ni el ledger', async () => {
     const token = tokenDe(await iniciar());
     simulada.respuesta = aprobado();
