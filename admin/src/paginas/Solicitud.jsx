@@ -6,6 +6,17 @@ import { avisarCambio } from '../componentes/Marco.jsx';
 import { pesos, fechaHora, ESTADOS, ESTADOS_PAGO, MOTIVOS } from '../formato.js';
 
 // Evidencia completa de una solicitud y resolución de la disputa (HU-16)
+// Señales de que una foto podría no ser real o no ser del lugar (datos de cámara revisados al subirla)
+function alertasDeFoto(revision) {
+  const textos = {
+    sin_datos_de_camara: 'Sin datos de cámara (¿captura o imagen descargada?)',
+    foto_antigua: `Tomada hace más de 30 días${revision?.tomada_en ? ` (${fechaHora(revision.tomada_en)})` : ''}`,
+    lejos_del_lugar: `Tomada a ${((revision?.distancia_m ?? 0) / 1000).toFixed(1).replace('.', ',')} km del lugar`,
+    editada: 'Pasó por un programa de edición',
+  };
+  return (revision?.alertas ?? []).map((a) => textos[a]).filter(Boolean);
+}
+
 export default function Solicitud() {
   const { id } = useParams();
   const { datos, error, recargar } = useDatos(`/admin/solicitudes/${id}`);
@@ -152,18 +163,27 @@ export default function Solicitud() {
           {s.fotos?.length ? (
             <div className="fotos">
               {s.fotos.map((f) => (
-                <figure key={f.id} className="foto">
+                <figure key={f.id} className={`foto${alertasDeFoto(f.revision).length ? ' con-alertas' : ''}`}>
                   <a href={f.url} target="_blank" rel="noreferrer">
                     <img src={f.url} alt={`Foto subida por el ${f.rol}`} />
                   </a>
                   <figcaption className="pequeno suave">
                     {f.rol === 'cliente' ? 'Cliente' : 'Prestador'} · {fechaHora(f.creado_en)}
                     {f.descripcion ? <span className="bloque">{f.descripcion}</span> : null}
+                    {f.revision?.camara ? <span className="bloque">📷 {f.revision.camara}</span> : null}
+                    {alertasDeFoto(f.revision).length ? (
+                      <ul className="alertas-foto">{alertasDeFoto(f.revision).map((x) => <li key={x}>{x}</li>)}</ul>
+                    ) : null}
                   </figcaption>
                 </figure>
               ))}
             </div>
           ) : <p className="suave pequeno">Ninguna de las partes subió fotos.</p>}
+          {s.fotos?.some((f) => alertasDeFoto(f.revision).length) ? (
+            <p className="suave pequeno">
+              Las alertas salen de los datos de cámara de cada foto: son una señal para revisar con más cuidado, no una prueba.
+            </p>
+          ) : null}
         </div>
       </section>
     </>

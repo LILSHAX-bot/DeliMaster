@@ -112,12 +112,30 @@ for (const nombre of Object.keys(paletas.claro)) {
   Object.defineProperty(colores, nombre, { get: () => vigente[nombre], enumerable: true });
 }
 
+// Tipografía: cada tamaño de letra de las pantallas sube un escalón para que se lea mejor en el celular
+// (texto normal de 16-17 px, secundario de 15 y nada bajo 13). Se aplica a todos los estilos de crearEstilos.
+const ESCALA_LETRA = { 10: 12, 11: 13, 12: 13, 13: 15, 14: 16, 15: 17, 16: 18, 17: 19, 18: 20 };
+export const tamanoLetra = (n) => ESCALA_LETRA[n] ?? (n > 18 ? Math.round(n * 1.1) : n);
+
+function agrandarLetra(estilos) {
+  const salida = {};
+  for (const [nombre, e] of Object.entries(estilos)) {
+    if (!e || typeof e !== 'object' || typeof e.fontSize !== 'number') { salida[nombre] = e; continue; }
+    const fontSize = tamanoLetra(e.fontSize);
+    // El interlineado crece en la misma proporción (salvo en insignias de alto fijo, donde centra el texto)
+    const lineHeight = typeof e.lineHeight === 'number' && typeof e.height !== 'number'
+      ? Math.round(e.lineHeight * (fontSize / e.fontSize)) : e.lineHeight;
+    salida[nombre] = { ...e, fontSize, ...(lineHeight !== undefined ? { lineHeight } : {}) };
+  }
+  return salida;
+}
+
 // Estilos que dependen de la paleta: se calculan una vez por paleta y se entregan los de la vigente.
 //   const estilos = crearEstilos((colores) => ({ caja: { backgroundColor: colores.superficie } }));
 export function crearEstilos(fabrica) {
   const calculados = new Map();
   const actuales = () => {
-    if (!calculados.has(vigente)) calculados.set(vigente, StyleSheet.create(fabrica(vigente)));
+    if (!calculados.has(vigente)) calculados.set(vigente, StyleSheet.create(agrandarLetra(fabrica(vigente))));
     return calculados.get(vigente);
   };
   return new Proxy({}, { get: (_objeto, nombre) => actuales()[nombre] });

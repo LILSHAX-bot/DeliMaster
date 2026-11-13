@@ -19,7 +19,7 @@ export function Chip({ texto, activo, onPress }) {
 const estilos = crearEstilos((colores) => ({
   chip: {
     paddingHorizontal: espacio.m,
-    height: 38,
+    height: 42,
     justifyContent: 'center',
     borderRadius: radio.pildora,
     borderWidth: 1,

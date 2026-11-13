@@ -14,6 +14,8 @@ function sitio(nombre) {
   fs.mkdirSync(path.join(carpeta, '_expo'), { recursive: true });
   fs.writeFileSync(path.join(carpeta, 'index.html'), `<!doctype html><title>${nombre}</title>`);
   fs.writeFileSync(path.join(carpeta, '_expo', 'app-abc123.js'), `console.log('${nombre}')`);
+  fs.mkdirSync(path.join(carpeta, '_expo', 'static', 'js', 'web'), { recursive: true });
+  fs.writeFileSync(path.join(carpeta, '_expo', 'static', 'js', 'web', 'entry-abc123.js'), `console.log('${nombre}');`.repeat(200));
   return carpeta;
 }
 
@@ -46,6 +48,13 @@ test('los archivos de cada app se sirven con caché y desde su propia carpeta', 
   assert.equal(res.status, 200);
   assert.match(res.text, /'pro'/);
   assert.match(res.headers['cache-control'], /max-age=604800/);
+});
+
+test('el código de la app (con hash en el nombre) viaja comprimido y se guarda un año en el navegador', async () => {
+  const res = await request(app).get('/_expo/static/js/web/entry-abc123.js').set('Accept-Encoding', 'gzip');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers['content-encoding'], 'gzip');
+  assert.equal(res.headers['cache-control'], 'public, max-age=31536000, immutable');
 });
 
 test('la API sigue respondiendo en JSON, incluso en rutas que no existen', async () => {

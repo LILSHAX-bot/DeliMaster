@@ -127,7 +127,7 @@ describe('Pedir un servicio', () => {
       'POST /solicitudes/interpretar': { categorias: [{ slug: 'poda-altura' }], no_disponibles: [], comuna: null },
       'POST /solicitudes': (cuerpo) => {
         // Las fotos se suben a la solicitud recién creada (su id lo genera el celular)
-        rutas[`POST /solicitudes/${cuerpo.id}/fotos`] = { fotos: [], puede_subir: true, maximo_por_persona: 12 };
+        rutas[`POST /solicitudes/${cuerpo.id}/fotos`] = { fotos: [], puede_subir: true, maximo_por_persona: 2 };
         return { solicitudes: [{ id: cuerpo.id, estado: 'creada' }] };
       },
     };
@@ -139,10 +139,14 @@ describe('Pedir un servicio', () => {
     const app = await abrirApp({ ruta: '/nueva-solicitud', pantallas: { 'nueva-solicitud': NuevaSolicitud } });
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Describe lo que necesitas'), 'Necesito podar un árbol alto');
-    for (let i = 0; i < 3; i++) await user.press(screen.getByRole('button', { name: '🖼️ Galería' }));
-    expect(await screen.findByLabelText('Foto 3')).toBeOnTheScreen();
+    for (let i = 0; i < 2; i++) await user.press(screen.getByRole('button', { name: '🖼️ Galería' }));
+    expect(await screen.findByLabelText('Foto 2')).toBeOnTheScreen();
+    // Al pedir el trabajo se adjuntan hasta 2 fotos
+    expect(screen.queryByRole('button', { name: '🖼️ Galería' })).not.toBeOnTheScreen();
+    expect(screen.getByText(/hasta 2 fotos/)).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Quitar foto 2' }));
-    expect(screen.queryByLabelText('Foto 3')).not.toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: '🖼️ Galería' }));
+    expect(await screen.findByLabelText('Foto 2')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Continuar' }));
     await completarDireccion(user);

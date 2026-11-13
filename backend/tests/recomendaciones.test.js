@@ -144,6 +144,27 @@ describe('Plazo, cambio de maestro, límites y cobros (recomendaciones docentes)
     const lista = await avisos(cliente);
     assert.equal(lista.filter((a) => /podría ser bloqueada/.test(a.titulo)).length, 1);
   });
+
+  // ---------------------------------------------------------- apartado de maestros nuevos
+  test('el catálogo marca a los maestros nuevos y tiene un apartado solo para ellos', async () => {
+    await pool.query("UPDATE usuarios SET creado_en = now() - interval '1 year' WHERE id = $1", [otroPodador.id]);
+    const todos = (await request(app).get('/api/prestadores?categoria=poda-altura')).body.prestadores;
+    assert.equal(todos.length, 2);
+    assert.equal(todos.find((p) => p.id === podador.id).es_nuevo, true);
+    assert.equal(todos.find((p) => p.id === otroPodador.id).es_nuevo, false);
+    const nuevos = (await request(app).get('/api/prestadores?categoria=poda-altura&nuevos=true')).body.prestadores;
+    assert.deepEqual(nuevos.map((p) => p.id), [podador.id]);
+    // Con 5 trabajos cerrados deja de ser nuevo aunque su cuenta sea reciente
+    await pool.query('UPDATE prestadores SET trabajos_cerrados = 5 WHERE usuario_id = $1', [podador.id]);
+    assert.equal((await request(app).get('/api/prestadores?nuevos=true')).body.prestadores.length, 0);
+    assert.equal((await request(app).get(`/api/prestadores/${podador.id}`)).body.prestador.es_nuevo, false);
+  });
+
+  // ---------------------------------------------------------- carga rápida
+  test('las respuestas viajan comprimidas', async () => {
+    const res = await request(app).get('/api/categorias').set('Accept-Encoding', 'gzip');
+    assert.equal(res.headers['content-encoding'], 'gzip');
+  });
 });
 
 describe('Filtro: cobro dividido entre la plataforma y por fuera', () => {

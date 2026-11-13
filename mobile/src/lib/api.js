@@ -2,11 +2,12 @@ import { API_URL } from './config';
 
 // Error con el formato de la API: { codigo, mensaje, campos }
 export class ApiError extends Error {
-  constructor(status, { codigo, mensaje, campos } = {}) {
+  constructor(status, { codigo, mensaje, campos, ...datos } = {}) {
     super(mensaje ?? 'Ocurrió un error inesperado');
     this.status = status;
     this.codigo = codigo ?? 'ERROR';
     this.campos = campos ?? {};
+    this.datos = datos;   // datos extra del error (por ejemplo, la solicitud que ya está en curso)
   }
 }
 

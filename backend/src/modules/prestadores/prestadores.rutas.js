@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { validar, validarConsulta } from '../../middlewares/validar.js';
 import { autenticar, autorizar } from '../../middlewares/autenticacion.js';
 import { AppError } from '../../utils/AppError.js';
+import { urlApi } from '../../utils/seguridad.js';
 import { esquemaCatalogo, esquemaFicha, esquemaDatosPago } from './prestadores.esquemas.js';
 import * as servicio from './prestadores.servicio.js';
 
@@ -40,5 +41,5 @@ rutasPrestadores.put('/yo/datos-pago', autenticar, autorizar('prestador'), valid
 // HU-02: perfil público de un prestador
 rutasPrestadores.get('/:id', async (req, res) => {
   if (!UUID.test(req.params.id)) throw new AppError('Prestador no encontrado', 404, 'PRESTADOR_NO_ENCONTRADO');
-  res.json({ prestador: await servicio.perfilPublico(req.params.id) });
+  res.json({ prestador: await servicio.perfilPublico(req.params.id, urlApi(req)) });
 });

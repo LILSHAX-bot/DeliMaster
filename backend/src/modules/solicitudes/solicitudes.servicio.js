@@ -44,7 +44,7 @@ async function registrarEvento(db, solicitudId, anterior, nuevo, actorId, detall
     [solicitudId, anterior, nuevo, actorId, detalle]);
   // Aviso dentro de la app a la otra parte (en la misma transacción) y por correo, si el cambio se guarda
   await notificarCambio(db, solicitudId, nuevo, anterior, actorId);
-  alConfirmar(db, () => avisar(solicitudId, nuevo, anterior));
+  alConfirmar(db, () => avisar(solicitudId, nuevo, anterior, actorId));
 }
 
 // HU-05: si el prestador no responde a tiempo, la solicitud vuelve a estar disponible

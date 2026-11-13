@@ -9,6 +9,13 @@ import { urlApi } from '../../utils/seguridad.js';
 import * as servicio from './evidencias.servicio.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Datos de cámara que la app leyó de la foto antes de comprimirla (todos opcionales)
+const texto = (max) => z.string().max(max).nullish();
+export const esquemaMetadatos = z.object({
+  marca: texto(60), modelo: texto(60), fecha: texto(40), software: texto(80),
+  latitud: z.number().min(-90).max(90).nullish(), longitud: z.number().min(-180).max(180).nullish(),
+}).nullish();
 const id = (valor, mensaje, codigo) => {
   if (!UUID.test(valor)) throw new AppError(mensaje, 404, codigo);
   return valor;
@@ -29,6 +36,7 @@ rutasFotosSolicitud.post('/',
   validar(z.object({
     imagen_base64: z.string().min(100, 'Falta la foto'),
     descripcion: z.string().trim().max(200, 'La descripción no puede superar 200 caracteres').optional(),
+    metadatos: esquemaMetadatos,
   })),
   async (req, res) => {
     const solicitudId = id(req.params.id, 'Solicitud no encontrada', 'SOLICITUD_NO_ENCONTRADA');

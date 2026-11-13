@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
 import { obtenerSocket } from '../../lib/socket';
 import { hora } from '../../lib/formato';
-import { CAMARA_DIRECTA, elegirFoto } from '../../lib/fotos';
+import { CAMARA_DIRECTA, cuerpoFoto, elegirFoto } from '../../lib/fotos';
 import { useSesion } from '../../context/sesion';
 import { Aviso } from '../../components/Aviso';
 import { colores, crearEstilos, degradado, espacio, radio } from '../../theme';
@@ -85,7 +85,7 @@ export default function Chat() {
       const foto = await elegirFoto(desdeCamara);
       if (!foto) return;
       setSubiendoFoto(true);
-      const r = await api.post(`/solicitudes/${id}/mensajes/foto`, { imagen_base64: foto.base64 });
+      const r = await api.post(`/solicitudes/${id}/mensajes/foto`, cuerpoFoto(foto));
       agregar(r.mensaje);
     } catch (e) {
       setError(e.message);

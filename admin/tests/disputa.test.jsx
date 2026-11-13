@@ -39,6 +39,25 @@ describe('Disputa: evidencia y resolución (HU-16)', () => {
     expect(screen.getByText('Llave instalada')).toBeInTheDocument();
   });
 
+  test('marca las fotos con señales de no ser reales o del lugar (datos de cámara)', async () => {
+    const conRevision = {
+      ...enDisputa,
+      fotos: [
+        { ...enDisputa.fotos[0], revision: { fuente: 'archivo', camara: 'samsung SM-A146M', alertas: [] } },
+        { ...enDisputa.fotos[1], revision: { fuente: null, alertas: ['sin_datos_de_camara'] } },
+        { id: 'f3', rol: 'cliente', url: 'http://localhost:3000/api/evidencias/f3/imagen', creado_en: '2026-10-03T12:00:00Z',
+          revision: { fuente: 'dispositivo', camara: 'motorola', distancia_m: 312400, alertas: ['lejos_del_lugar', 'editada'] } },
+      ],
+    };
+    simularApi({ [`GET /admin/solicitudes/${ID}`]: { solicitud: conRevision } });
+    abrir();
+    expect(await screen.findByText('📷 samsung SM-A146M')).toBeInTheDocument();
+    expect(screen.getByText('Sin datos de cámara (¿captura o imagen descargada?)')).toBeInTheDocument();
+    expect(screen.getByText('Tomada a 312,4 km del lugar')).toBeInTheDocument();
+    expect(screen.getByText('Pasó por un programa de edición')).toBeInTheDocument();
+    expect(screen.getByText(/son una señal para revisar con más cuidado, no una prueba/)).toBeInTheDocument();
+  });
+
   test('no se puede continuar sin elegir una decisión y fundamentarla', async () => {
     simularApi({ [`GET /admin/solicitudes/${ID}`]: { solicitud: enDisputa } });
     abrir();

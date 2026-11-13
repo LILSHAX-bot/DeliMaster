@@ -210,10 +210,16 @@ export default function DetalleSolicitud() {
         <View style={[estilos.tarjeta, estilos.esperando]}>
           <Text style={estilos.nombre}>Esperando que {s.prestador.nombre} responda</Text>
           <Text style={estilos.texto}>
-            Tiene hasta las {hora(s.responder_antes_de)} para aceptar. Quedan{' '}
+            Tiene hasta el {diaYHora(s.responder_antes_de)} para aceptar (un día hábil). Quedan{' '}
             <CuentaRegresiva hasta={s.responder_antes_de} alVencer={cargar} />
           </Text>
-          <Text style={estilos.suave}>Si no responde a tiempo, podrás elegir a otro prestador.</Text>
+          <Text style={estilos.suave}>
+            Si no quieres esperar tanto, puedes elegir a otro maestro ahora. Si no responde a tiempo, la solicitud vuelve a quedar libre.
+          </Text>
+          <View style={{ marginTop: espacio.s }}>
+            <Boton titulo="Elegir otro maestro" variante="secundario" cargando={accion === 'cambiar'} deshabilitado={Boolean(accion)}
+              onPress={() => ejecutar('cambiar', () => api.post(`/solicitudes/${id}/cambiar-maestro`, {}))} />
+          </View>
         </View>
       ) : null}
 

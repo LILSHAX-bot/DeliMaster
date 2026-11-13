@@ -93,7 +93,7 @@ async function datosDe(solicitudId) {
   const { rows: [s] } = await pool.query(
     `SELECT s.id, s.descripcion_original AS descripcion, s.comuna, s.precio_acordado, s.tarifa_visita,
             s.visita_programada_en, split_part(cu.nombre, ' ', 1) AS cliente, cu.email AS email_cliente,
-            pu.nombre AS prestador, pu.email AS email_prestador,
+            pu.nombre AS prestador, pu.email AS email_prestador, s.cliente_id, s.prestador_id,
             (SELECT detalle FROM solicitud_eventos e WHERE e.solicitud_id = s.id ORDER BY e.creado_en DESC LIMIT 1) AS detalle
        FROM solicitudes s
        JOIN usuarios cu ON cu.id = s.cliente_id
@@ -104,13 +104,15 @@ async function datosDe(solicitudId) {
 
 // Envía el aviso que corresponde al estado nuevo (si hay uno). Devuelve la promesa para las pruebas,
 // pero quien lo llama no la espera.
-export function avisar(solicitudId, nuevo, anterior = null) {
+// Nunca se le escribe a quien hizo el cambio (por ejemplo, al cliente que eligió a otro maestro).
+export function avisar(solicitudId, nuevo, anterior = null, actorId = null) {
   const aviso = AVISOS[nuevo];
   if (!activos || !aviso || (aviso.solo && !aviso.solo(anterior))) return Promise.resolve();
   return (async () => {
     const s = await datosDe(solicitudId);
     const para = aviso.para === 'cliente' ? s?.email_cliente : s?.email_prestador;
-    if (!para) return;
+    const destinatario = aviso.para === 'cliente' ? s?.cliente_id : s?.prestador_id;
+    if (!para || (actorId && destinatario === actorId)) return;
     const nombre = aviso.para === 'cliente' ? s.cliente : s.prestador.split(' ')[0];
     const datos = { ...s, anterior };
     await enviarCorreo({

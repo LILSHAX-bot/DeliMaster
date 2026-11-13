@@ -27,6 +27,7 @@ export default function Panel() {
   const [porResponder, setPorResponder] = useState(0);
   const [datosPagoCompletos, setDatosPagoCompletos] = useState(true);
   const [dinero, setDinero] = useState(null);
+  const [fotosPortafolio, setFotosPortafolio] = useState(null);
 
   // Se recarga cada vez que se vuelve a esta pantalla (por ejemplo, después de editar la ficha)
   useFocusEffect(useCallback(() => {
@@ -34,6 +35,7 @@ export default function Panel() {
     api.get('/solicitudes?estado=asignada').then((r) => setPorResponder(r.solicitudes.length)).catch(() => {});
     api.get('/prestadores/yo/datos-pago').then((r) => setDatosPagoCompletos(r.datos_pago.completos)).catch(() => {});
     api.get('/prestadores/yo/dinero').then(setDinero).catch(() => {});
+    api.get('/prestadores/yo/portafolio').then((r) => setFotosPortafolio(r.portafolio.length)).catch(() => {});
   }, []));
 
   async function cambiarDisponible(valor) {
@@ -71,6 +73,17 @@ export default function Panel() {
   const visibles = ficha.categorias.filter(esVisible);
   const porVerificar = ficha.categorias.filter((c) => !esVisible(c));
   const enCatalogo = ficha.disponible && visibles.length > 0 && ficha.comunas_atendidas.length > 0;
+  // Primeros pasos de un maestro recién registrado, hasta que estén todos hechos
+  const pasos = [
+    { hecho: !incompleta, titulo: 'Completa tu ficha', texto: 'Servicios que ofreces y comunas donde trabajas', ruta: '/ficha' },
+    ...(ficha.categorias.some((c) => c.requiere_verificacion) ? [{
+      hecho: !porVerificar.length, titulo: 'Verifícate', ruta: '/verificaciones',
+      texto: porVerificar.some((c) => c.verificacion === 'pendiente') ? 'Tu verificación está en revisión' : 'Tu oficio requiere certificación oficial (SEC)',
+    }] : []),
+    { hecho: datosPagoCompletos, titulo: 'Agrega tus datos de pago', texto: 'Para transferirte lo que cobres', ruta: '/datos-pago' },
+    { hecho: (fotosPortafolio ?? 1) > 0, titulo: 'Sube fotos de tus trabajos', texto: 'Generan confianza en tu perfil', ruta: '/portafolio' },
+  ];
+  const pendientesDeInicio = pasos.filter((p) => !p.hecho).length;
 
   return (
     <ScrollView contentContainerStyle={estilos.contenido}>
@@ -104,6 +117,26 @@ export default function Panel() {
       </View>
       <Aviso mensaje={error} />
 
+      {pendientesDeInicio ? (
+        <View style={[estilos.tarjeta, estilos.pasos]}>
+          <Text style={estilos.tarjetaTitulo}>🚀 Primeros pasos</Text>
+          <Text style={[estilos.suave, { marginBottom: espacio.s }]}>
+            {pendientesDeInicio === 1 ? 'Te falta 1 paso' : `Te faltan ${pendientesDeInicio} pasos`} para recibir trabajos con confianza.
+          </Text>
+          {pasos.map((p) => (
+            <Pressable key={p.ruta} onPress={() => router.push(p.ruta)} disabled={p.hecho} style={estilos.paso}
+              accessibilityRole="button" accessibilityState={{ disabled: p.hecho }} accessibilityLabel={`${p.titulo}${p.hecho ? ', listo' : ''}`}>
+              <Text style={[estilos.pasoMarca, p.hecho && estilos.pasoHecho]}>{p.hecho ? '✓' : '○'}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[estilos.pasoTitulo, p.hecho && { color: colores.textoSuave, textDecorationLine: 'line-through' }]}>{p.titulo}</Text>
+                {!p.hecho ? <Text style={estilos.suave}>{p.texto}</Text> : null}
+              </View>
+              {!p.hecho ? <Text style={estilos.enlace}>→</Text> : null}
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       {/* HU-05: solicitudes que esperan respuesta */}
       <Pressable style={[estilos.tarjeta, estilos.fila, porResponder > 0 && [estilos.pendientes, degradado(colores.degradadoBoton)]]}
         onPress={() => router.push('/recibidas')} accessibilityRole="button">
@@ -114,7 +147,7 @@ export default function Panel() {
               : 'Solicitudes y trabajos'}
           </Text>
           <Text style={[estilos.suave, porResponder > 0 && { color: colores.primarioSuave }]}>
-            {porResponder > 0 ? 'Tienes 30 minutos para responder cada una.' : 'Revisa tus trabajos aceptados.'}
+            {porResponder > 0 ? 'Tienes hasta un día hábil para responder cada una.' : 'Revisa tus trabajos aceptados.'}
           </Text>
         </View>
         <Text style={[estilos.enlace, porResponder > 0 && { color: colores.sobrePrimario }]}>Ver →</Text>
@@ -164,16 +197,6 @@ export default function Panel() {
         />
       </View>
 
-      {incompleta ? (
-        <View style={[estilos.tarjeta, estilos.alerta]}>
-          <Text style={estilos.alertaTitulo}>Completa tu ficha para aparecer en el catálogo</Text>
-          <Text style={estilos.alertaTexto}>Indica qué servicios ofreces y en qué comunas trabajas.</Text>
-          <View style={{ marginTop: espacio.m }}>
-            <Boton titulo="Completar mi ficha" onPress={() => router.push('/ficha')} />
-          </View>
-        </View>
-      ) : null}
-
       {porVerificar.length ? (
         <View style={[estilos.tarjeta, estilos.alerta]}>
           <Text style={estilos.alertaTitulo}>Servicios que aún no se muestran</Text>
@@ -189,37 +212,18 @@ export default function Panel() {
         </View>
       ) : null}
 
-      {/* HU-13: sin datos bancarios, DeliMaster no puede transferirle sus pagos */}
-      <Pressable style={[estilos.tarjeta, estilos.fila, !datosPagoCompletos && estilos.alerta]}
-        onPress={() => router.push('/datos-pago')} accessibilityRole="button">
-        <View style={{ flex: 1 }}>
-          <Text style={[estilos.tarjetaTitulo, !datosPagoCompletos && { color: colores.avisoTexto }]}>💳 Datos para recibir pagos</Text>
-          <Text style={[estilos.suave, !datosPagoCompletos && { color: colores.avisoTexto }]}>
-            {datosPagoCompletos
-              ? 'Tu cuenta para las transferencias de DeliMaster.'
-              : 'Complétalos para que podamos transferirte lo que cobres.'}
-          </Text>
-        </View>
-        <Text style={estilos.enlace}>{datosPagoCompletos ? 'Ver →' : 'Completar →'}</Text>
-      </Pressable>
-
-      {/* CU-16: agenda de visitas programadas */}
-      <Pressable style={[estilos.tarjeta, estilos.fila]} onPress={() => router.push('/agenda')} accessibilityRole="button">
-        <View style={{ flex: 1 }}>
-          <Text style={estilos.tarjetaTitulo}>📅 Mi agenda</Text>
-          <Text style={estilos.suave}>Tus próximas visitas programadas, en orden de fecha.</Text>
-        </View>
-        <Text style={estilos.enlace}>Ver →</Text>
-      </Pressable>
-
-      {/* HU-09: acceso al panel contable */}
-      <Pressable style={[estilos.tarjeta, estilos.fila]} onPress={() => router.push('/finanzas')} accessibilityRole="button">
-        <View style={{ flex: 1 }}>
-          <Text style={estilos.tarjetaTitulo}>💰 Mis finanzas</Text>
-          <Text style={estilos.suave}>Ingresos, gastos en materiales y tu ganancia neta del mes.</Text>
-        </View>
-        <Text style={estilos.enlace}>Ver →</Text>
-      </Pressable>
+      {/* Accesos rápidos en mosaico: tarjetas grandes, fáciles de tocar y de leer */}
+      <Text style={estilos.seccion}>Accesos rápidos</Text>
+      <View style={estilos.mosaico}>
+        <Acceso icono="📅" titulo="Mi agenda" texto="Tus próximas visitas" onPress={() => router.push('/agenda')} />
+        <Acceso icono="💰" titulo="Mis finanzas" texto="Ingresos, gastos y ganancia del mes" onPress={() => router.push('/finanzas')} />
+        <Acceso icono="📸" titulo="Mis trabajos" texto="Fotos de tu trabajo para tu perfil" onPress={() => router.push('/portafolio')} />
+        <Acceso icono="✅" titulo="Verificación" texto="SEC y otros organismos" onPress={() => router.push('/verificaciones')} />
+        {/* HU-13: sin datos bancarios, DeliMaster no puede transferirle sus pagos */}
+        <Acceso icono="💳" titulo="Datos de pago" alerta={!datosPagoCompletos} onPress={() => router.push('/datos-pago')}
+          texto={datosPagoCompletos ? 'Tu cuenta para las transferencias' : 'Complétalos para recibir lo que cobres'} />
+        <Acceso icono="📝" titulo="Mi ficha" texto="Servicios, comunas y horario" onPress={() => router.push('/ficha')} />
+      </View>
 
       <View style={estilos.tarjeta}>
         <Text style={estilos.tarjetaTitulo}>Mi reputación</Text>
@@ -252,8 +256,19 @@ export default function Panel() {
         <Text style={estilos.texto}>{ficha.descripcion || 'Sin descripción'}</Text>
       </View>
 
-      <Boton titulo="Mis verificaciones" variante="secundario" onPress={() => router.push('/verificaciones')} />
     </ScrollView>
+  );
+}
+
+// Tarjeta grande del mosaico de accesos
+function Acceso({ icono, titulo, texto, onPress, alerta = false }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${titulo}. ${texto}`}
+      style={({ pressed }) => [estilos.acceso, alerta && estilos.alerta, pressed && { transform: [{ scale: 0.97 }] }]}>
+      <Text style={estilos.accesoIcono}>{icono}</Text>
+      <Text style={[estilos.accesoTitulo, alerta && { color: colores.avisoTexto }]}>{titulo}</Text>
+      <Text style={[estilos.accesoTexto, alerta && { color: colores.avisoTexto }]}>{texto}</Text>
+    </Pressable>
   );
 }
 
@@ -270,25 +285,39 @@ const estilos = crearEstilos((colores) => ({
   estadoPunto: { width: 9, height: 9, borderRadius: 5 },
   estadoTexto: { color: colores.sobreHeroeSuave, fontSize: 14, fontWeight: '600' },
   metricas: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.m },
-  metrica: { flex: 1, backgroundColor: 'rgba(255, 255, 255, 0.12)', borderRadius: radio.s, paddingVertical: 10, paddingHorizontal: espacio.s },
+  metrica: { flex: 1, backgroundColor: 'rgba(255, 255, 255, 0.12)', borderRadius: radio.m, paddingVertical: espacio.m, paddingHorizontal: espacio.s },
   metricaValor: { color: colores.sobreHeroe, fontSize: 18, fontWeight: '900' },
   metricaNombre: { color: colores.sobreHeroeSuave, fontSize: 12, marginTop: 2 },
   tarjeta: {
-    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.m, padding: espacio.m,
+    backgroundColor: colores.superficie, boxShadow: colores.sombra, borderRadius: radio.l, padding: espacio.l,
     marginBottom: espacio.m, borderWidth: 1, borderColor: colores.bordeTarjeta,
   },
   fila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s },
-  tarjetaTitulo: { fontSize: 16, fontWeight: '800', color: colores.texto },
+  tarjetaTitulo: { fontSize: 18, fontWeight: '800', color: colores.texto },
+  seccion: { fontSize: 18, fontWeight: '800', color: colores.texto, marginTop: espacio.s, marginBottom: espacio.s },
+  mosaico: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.m, marginBottom: espacio.m },
+  acceso: {
+    flexGrow: 1, flexBasis: '45%', minHeight: 150, backgroundColor: colores.superficie, boxShadow: colores.sombra,
+    borderRadius: radio.l, padding: espacio.m, paddingVertical: espacio.l, borderWidth: 1, borderColor: colores.bordeTarjeta, gap: 4,
+  },
+  accesoIcono: { fontSize: 30, marginBottom: espacio.xs },
+  accesoTitulo: { fontSize: 16, fontWeight: '800', color: colores.texto },
+  accesoTexto: { fontSize: 14, color: colores.textoSuave, lineHeight: 19 },
   suave: { fontSize: 14, color: colores.textoSuave },
   texto: { fontSize: 15, color: colores.texto },
   etiqueta: { fontSize: 13, fontWeight: '700', color: colores.textoSuave, marginTop: espacio.m, marginBottom: espacio.xs },
   enlace: { color: colores.primario, fontWeight: '700', fontSize: 15 },
   alerta: { backgroundColor: colores.avisoFondo, borderColor: colores.avisoBorde },
+  pasos: { borderColor: colores.primario, borderWidth: 1.5 },
+  paso: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s, borderTopWidth: 1, borderTopColor: colores.borde },
+  pasoMarca: { fontSize: 20, fontWeight: '900', color: colores.primario, width: 24, textAlign: 'center' },
+  pasoHecho: { color: colores.verificado },
+  pasoTitulo: { fontSize: 16, fontWeight: '700', color: colores.texto },
   pendientes: { backgroundColor: colores.primario, borderColor: 'transparent', boxShadow: colores.sombraFuerte },
   alertaTitulo: { fontSize: 15, fontWeight: '700', color: colores.avisoTexto, marginBottom: espacio.xs },
   alertaTexto: { fontSize: 14, color: colores.avisoTexto, marginTop: 2 },
   dinero: { flexDirection: 'row', gap: espacio.s, marginVertical: espacio.s },
-  dineroCifra: { flex: 1, backgroundColor: colores.fondo, borderRadius: radio.s, padding: espacio.s, alignItems: 'center' },
-  dineroValor: { fontSize: 16, fontWeight: '800', color: colores.texto },
+  dineroCifra: { flex: 1, backgroundColor: colores.fondo, borderRadius: radio.m, paddingVertical: espacio.m, paddingHorizontal: espacio.s, alignItems: 'center' },
+  dineroValor: { fontSize: 18, fontWeight: '800', color: colores.texto },
   dineroNombre: { fontSize: 12, color: colores.textoSuave, marginTop: 2 },
 }));

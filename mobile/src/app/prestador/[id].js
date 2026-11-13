@@ -6,6 +6,7 @@ import { Estrellas } from '../../components/Estrellas';
 import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
 import { Avatar } from '../../components/Avatar';
+import { GaleriaTrabajos } from '../../components/GaleriaTrabajos';
 import { colores, crearEstilos, espacio, radio } from '../../theme';
 import { textoHorario } from '../../lib/horario';
 import { useTema } from '../../context/tema';
@@ -32,6 +33,7 @@ export default function PerfilPrestador() {
         <View style={estilos.avatar}><Avatar nombre={p.nombre} tamano={92} /></View>
         <Text style={estilos.nombre}>{p.nombre}</Text>
         <Estrellas promedio={p.calificacion_promedio} total={p.total_resenas} tamano={16} />
+        {p.es_nuevo ? <Text style={estilos.nuevo}>🌱 Nuevo en DeliMaster</Text> : null}
         <Text style={estilos.meta}>
           {p.trabajos_cerrados} trabajos cerrados en DeliMaster · Miembro desde {fecha(p.miembro_desde)}
         </Text>
@@ -53,6 +55,12 @@ export default function PerfilPrestador() {
 
       {p.descripcion ? (
         <Seccion titulo="Sobre mí"><Text style={estilos.texto}>{p.descripcion}</Text></Seccion>
+      ) : null}
+
+      {p.portafolio?.length ? (
+        <Seccion titulo="Trabajos realizados">
+          <GaleriaTrabajos fotos={p.portafolio} />
+        </Seccion>
       ) : null}
 
       <Seccion titulo="Atiende en">
@@ -103,6 +111,10 @@ const estilos = crearEstilos((colores) => ({
   avatar: { marginBottom: espacio.s, borderRadius: 999, padding: 4, backgroundColor: colores.superficie, boxShadow: colores.sombra },
   nombre: { fontSize: 24, fontWeight: '900', color: colores.texto, letterSpacing: -0.3 },
   meta: { fontSize: 13, color: colores.textoSuave, textAlign: 'center', marginTop: espacio.xs },
+  nuevo: {
+    fontSize: 13, fontWeight: '700', color: colores.primarioOscuro, backgroundColor: colores.primarioSuave,
+    borderRadius: radio.pildora, paddingHorizontal: 10, paddingVertical: 3, overflow: 'hidden',
+  },
   verificado: { backgroundColor: colores.exitoSuave, borderRadius: radio.s, padding: espacio.m, gap: espacio.xs },
   verificadoTexto: { color: colores.verificado, fontWeight: '600', fontSize: 14 },
   seccion: {

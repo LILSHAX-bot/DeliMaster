@@ -72,6 +72,7 @@ function Navegacion() {
         <Stack.Protected guard={habilitado && ES_PRO}>
           <Stack.Screen name="panel" options={{ title: NOMBRE_APP }} />
           <Stack.Screen name="ficha" options={conInicio({ title: 'Editar mi ficha' })} />
+          <Stack.Screen name="portafolio" options={conInicio({ title: 'Mis trabajos realizados' })} />
           <Stack.Screen name="verificaciones" options={conInicio({ title: 'Verificaciones' })} />
           <Stack.Screen name="recibidas" options={conInicio({ title: 'Solicitudes recibidas' })} />
           <Stack.Screen name="agenda" options={conInicio({ title: 'Mi agenda' })} />

@@ -19,6 +19,8 @@ const sitios = () => [
 // index.html nunca se guarda en caché (apunta a los archivos de la versión vigente);
 // los demás llevan un hash en el nombre y pueden guardarse.
 const sinCache = (res) => res.set('Cache-Control', 'no-cache');
+// Archivos con hash en el nombre: nunca cambian, el navegador los guarda un año y no vuelve a preguntar
+const CON_HASH = /[\\/](_expo[\\/]static|assets)[\\/]/;
 
 export function servirWeb(app) {
   const publicados = [];
@@ -29,7 +31,10 @@ export function servirWeb(app) {
     app.use(prefijo, express.static(carpeta, {
       maxAge: '7d',
       redirect: false,          // /pro y /pro/ muestran lo mismo (sin redirigir)
-      setHeaders: (res, archivo) => { if (archivo.endsWith('.html')) sinCache(res); },
+      setHeaders: (res, archivo) => {
+        if (archivo.endsWith('.html')) sinCache(res);
+        else if (CON_HASH.test(archivo)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+      },
     }));
     // Rutas de la app (por ejemplo /solicitud/123 al recargar): se entrega index.html y el
     // enrutador de la app muestra la pantalla. La API y Socket.io siguen su propio camino.

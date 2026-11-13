@@ -108,9 +108,9 @@ describe('Fotos de una solicitud y evidencia del trabajo (HU-16)', { skip: !hayB
     await assert.rejects(pool.query('DELETE FROM evidencias'), /no se pueden eliminar/);
   });
 
-  test('máximo 12 fotos por persona y solo imágenes reales', async () => {
+  test('máximo 6 fotos por persona y solo imágenes reales', async () => {
     await estado('finalizada');
-    for (let i = 0; i < 12; i++) assert.equal((await subir(prestador)).status, 201);
+    for (let i = 0; i < 6; i++) assert.equal((await subir(prestador)).status, 201);
     const otra = await subir(prestador);
     assert.equal(otra.status, 409);
     assert.equal(otra.body.error.codigo, 'LIMITE_FOTOS');

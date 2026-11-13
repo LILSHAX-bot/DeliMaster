@@ -1,5 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
+import compression from 'compression';
 import cors from 'cors';
 import { rutasSalud } from './routes/salud.js';
 import { rutasAuth } from './modules/auth/auth.rutas.js';
@@ -15,6 +16,7 @@ import {
 } from './modules/gastos/gastos.rutas.js';
 import { rutasAdmin } from './modules/admin/admin.rutas.js';
 import { rutasFotosSolicitud, rutasImagenEvidencia } from './modules/evidencias/evidencias.rutas.js';
+import { rutasPortafolio, rutasImagenPortafolio } from './modules/portafolio/portafolio.rutas.js';
 import { rutaNoEncontrada, manejadorErrores } from './middlewares/errores.js';
 import { limiteGeneral } from './middlewares/limites.js';
 import { config } from './config/env.js';
@@ -39,10 +41,14 @@ export function crearApp() {
   // La API usa tokens en el encabezado, no cookies, por lo que no es vulnerable a CSRF.
   app.use(cors(config.corsOrigenes.length ? { origin: config.corsOrigenes } : {}));
   app.use(limiteGeneral);
+  // Comprime las respuestas (la app web pesa ~1,5 MB sin comprimir y ~0,4 MB comprimida):
+  // el catálogo carga mucho más rápido con datos móviles. Las fotos ya van comprimidas.
+  app.use(compression());
   // Las fotos de boletas (HU-09) se aceptan más grandes; esta ruta va antes del lector JSON general
   app.use('/api/solicitudes/:id/boletas', rutasBoletas);
   app.use('/api/solicitudes/:id/fotos', rutasFotosSolicitud);
   app.use('/api/solicitudes/:id/mensajes/foto', rutasFotoChat);
+  app.use('/api/prestadores/yo/portafolio', rutasPortafolio);
   app.use(express.json({ limit: '1mb' }));
 
   // Índice de la API: útil en desarrollo; en producción no se publica el inventario de rutas (OWASP API9)
@@ -142,6 +148,7 @@ export function crearApp() {
   app.use('/api/gastos', rutasGastos);
   app.use('/api/boletas', rutasImagenBoleta);
   app.use('/api/evidencias', rutasImagenEvidencia);
+  app.use('/api/portafolio', rutasImagenPortafolio);
   app.use('/api/solicitudes', rutasSolicitudes);
 
   // Versión web de Lite y Pro y panel de administración, si están compilados

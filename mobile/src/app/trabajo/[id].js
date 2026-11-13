@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '../../lib/api';
-import { pesos, fechaCorta, hora, diaYHora } from '../../lib/formato';
+import { pesos, fechaCorta, diaYHora } from '../../lib/formato';
 import { Aviso } from '../../components/Aviso';
 import { Boton } from '../../components/Boton';
 import { Campo } from '../../components/Campo';
@@ -183,7 +183,7 @@ export default function DetalleTrabajo() {
         <View style={[estilos.tarjeta, estilos.responder]}>
           <Text style={estilos.titulo}>{s.cliente.nombre} te eligió para este trabajo</Text>
           <Text style={estilos.texto}>
-            Responde antes de las {hora(s.responder_antes_de)} · quedan{' '}
+            Responde antes del {diaYHora(s.responder_antes_de)} · quedan{' '}
             <CuentaRegresiva hasta={s.responder_antes_de} alVencer={cargar} />
           </Text>
           <Text style={[estilos.titulo, { marginTop: espacio.m }]}>¿Cómo quieres cobrar?</Text>
@@ -225,9 +225,9 @@ export default function DetalleTrabajo() {
                 value={precio}
                 onChangeText={setPrecio}
                 error={errorPrecio}
-                placeholder="Ej.: 45000"
+                placeholder="Ej.: 45000 (mínimo 10000)"
                 keyboardType="number-pad"
-                ayuda="El cliente paga este monto en la app y queda retenido hasta el cierre del trabajo."
+                ayuda="El monto mínimo de un trabajo es $10.000. El cliente lo paga en la app y queda retenido hasta el cierre del trabajo."
               />
             </View>
           )}

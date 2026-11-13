@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
+import { aWebp } from '../../utils/imagenes.js';
 
 const SUBIDAS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'uploads');
 const MAX_BYTES = 6 * 1024 * 1024;
@@ -38,10 +39,12 @@ export function crearAlmacen({ carpeta, prefijo, ruta }) {
   const dir = () => carpeta();
   const firmar = (id, vence) => createHmac('sha256', config.jwtSecret).update(`${prefijo}:${id}:${vence}`).digest('hex');
   return {
+    // Toda foto se guarda como WebP reducido (sin metadatos); si no se puede convertir, se guarda la original
     async guardar({ buffer, ext }) {
+      const webp = await aWebp(buffer);
       await mkdir(dir(), { recursive: true });
-      const archivo = `${randomUUID()}.${ext}`;
-      await writeFile(path.join(dir(), archivo), buffer);
+      const archivo = `${randomUUID()}.${webp ? webp.ext : ext}`;
+      await writeFile(path.join(dir(), archivo), webp ? webp.buffer : buffer);
       return archivo;
     },
     leer: (archivo) => readFile(path.join(dir(), path.basename(archivo))),
@@ -65,6 +68,10 @@ export const boletas = crearAlmacen({
 });
 export const evidencias = crearAlmacen({
   carpeta: () => process.env.CARPETA_EVIDENCIAS ?? path.join(SUBIDAS, 'evidencias'), prefijo: 'evidencia', ruta: 'evidencias',
+});
+// Portafolio del maestro: fotos públicas de trabajos que ya hizo
+export const portafolio = crearAlmacen({
+  carpeta: () => process.env.CARPETA_PORTAFOLIO ?? path.join(SUBIDAS, 'portafolio'), prefijo: 'portafolio', ruta: 'portafolio',
 });
 
 // Boletas (HU-09): se mantienen las funciones que ya usa el panel contable

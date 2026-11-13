@@ -29,11 +29,14 @@ export function SeleccionMultiple({ opciones, seleccion, onCambio }) {
 
 const estilos = crearEstilos((colores) => ({
   contenedor: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
+  // Alto mínimo (no fijo) y ancho máximo de la pantalla: las opciones largas pasan a dos líneas
   opcion: {
     paddingHorizontal: 14,
-    height: 40,
+    paddingVertical: 8,
+    minHeight: 44,
+    maxWidth: '100%',
     justifyContent: 'center',
-    borderRadius: radio.pildora,
+    borderRadius: radio.l,
     borderWidth: 1.5,
     borderColor: colores.bordeTarjeta,
     backgroundColor: colores.superficie,

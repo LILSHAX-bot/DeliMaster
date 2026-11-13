@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, Text, View } from 'react-native';
 import { api } from '../lib/api';
-import { elegirFoto } from '../lib/fotos';
+import { cuerpoFoto, elegirFoto } from '../lib/fotos';
+import { alertasDeFoto, fotoConfiable } from '../lib/revisionFoto';
 import { fechaCorta } from '../lib/formato';
 import { Aviso } from './Aviso';
 import { BotonesFoto } from './BotonesFoto';
@@ -33,7 +34,7 @@ export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
       const foto = await elegirFoto(desdeCamara);
       if (!foto) return;
       setSubiendo(true);
-      setDatos(await api.post(`/solicitudes/${solicitudId}/fotos`, { imagen_base64: foto.base64 }));
+      setDatos(await api.post(`/solicitudes/${solicitudId}/fotos`, cuerpoFoto(foto)));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -58,6 +59,10 @@ export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
             <Pressable key={f.id} onPress={() => setAmpliada(f)} accessibilityRole="imagebutton"
               accessibilityLabel={`Foto de ${f.propia ? 'ti' : AUTOR[f.rol].toLowerCase()}`}>
               <Image source={{ uri: f.url }} style={estilos.miniatura} />
+              {/* Fotos de la otra parte con señales de que podrían no ser reales o del lugar */}
+              {alertasDeFoto(f.revision).length ? (
+                <Text style={estilos.marca} accessibilityLabel="Foto con avisos">⚠</Text>
+              ) : null}
               <Text style={estilos.autor}>{f.propia ? 'Tú' : AUTOR[f.rol]}</Text>
             </Pressable>
           ))}
@@ -82,6 +87,10 @@ export function FotosEvidencia({ solicitudId, titulo, ayuda }) {
                 {ampliada.propia ? 'Tu foto' : `Foto del ${AUTOR[ampliada.rol].toLowerCase()}`} · {fechaCorta(ampliada.creado_en)}
                 {ampliada.descripcion ? ` · ${ampliada.descripcion}` : ''}
               </Text>
+              {alertasDeFoto(ampliada.revision).map((a) => <Text key={a} style={estilos.alertaModal}>⚠ {a}</Text>)}
+              {fotoConfiable(ampliada.revision) ? (
+                <Text style={estilos.pieModal}>✓ Foto de cámara{ampliada.revision.camara ? ` (${ampliada.revision.camara})` : ''}</Text>
+              ) : null}
               <Text style={estilos.pieModal}>Toca para cerrar</Text>
             </>
           ) : null}
@@ -102,6 +111,11 @@ const estilos = crearEstilos((colores) => ({
   grilla: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginVertical: espacio.s },
   miniatura: { width: 88, height: 88, borderRadius: radio.s, backgroundColor: colores.fondo },
   autor: { fontSize: 12, color: colores.textoSuave, textAlign: 'center', marginTop: 2 },
+  marca: {
+    position: 'absolute', top: 4, right: 4, backgroundColor: '#B45309', color: '#FFFFFF', fontSize: 12, fontWeight: '700',
+    borderRadius: 10, width: 20, height: 20, textAlign: 'center', lineHeight: 20, overflow: 'hidden',
+  },
+  alertaModal: { color: '#FCD34D', fontSize: 14, marginTop: espacio.xs, textAlign: 'center' },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginTop: espacio.s },
   fondoModal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', alignItems: 'center', justifyContent: 'center', padding: espacio.m },
   ampliada: { width: '100%', height: '75%' },

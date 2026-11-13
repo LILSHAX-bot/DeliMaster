@@ -1,12 +1,12 @@
 import { Text, View } from 'react-native';
 import { colores, crearEstilos } from '../theme';
 
-// Muestra la reputación: "★ 4,8 (32)" o "Nuevo" si aún no tiene reseñas.
+// Muestra la reputación: "★ 4,8 (32)" o "Sin reseñas" si aún no tiene.
 export function Estrellas({ promedio, total, tamano = 14 }) {
   if (!total) {
     return (
       <View style={estilos.nuevo}>
-        <Text style={[estilos.textoNuevo, { fontSize: tamano - 2 }]}>Nuevo</Text>
+        <Text style={[estilos.textoNuevo, { fontSize: tamano - 2 }]}>Sin reseñas</Text>
       </View>
     );
   }

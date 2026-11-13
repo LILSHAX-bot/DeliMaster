@@ -2,6 +2,7 @@ import { pool, enTransaccion } from '../../db/pool.js';
 import { sqlHorario } from './horario.js';
 import { AppError } from '../../utils/AppError.js';
 import { sqlVigente } from '../verificaciones/verificaciones.servicio.js';
+import { urlPortafolio } from '../portafolio/portafolio.servicio.js';
 
 // ------------------------------------------------------------------ reputación (HU-07)
 // Promedio bayesiano: cada prestador parte con PESO_PREVIO reseñas "virtuales" de
@@ -32,6 +33,13 @@ const CTE_HABILITADAS = `
 const SQL_PUNTAJE = `(${PESO_PREVIO} * ${CALIFICACION_PREVIA} + p.calificacion_promedio * p.total_resenas)
                      / (${PESO_PREVIO} + p.total_resenas)`;
 
+// Maestros nuevos: cuenta con menos de 60 días y menos de 5 trabajos cerrados. Tienen un apartado
+// propio en el catálogo para que puedan conseguir sus primeros clientes (aún sin reseñas).
+export const DIAS_MAESTRO_NUEVO = 60;
+export const TRABAJOS_MAESTRO_NUEVO = 5;
+const SQL_ES_NUEVO = `(u.creado_en > now() - make_interval(days => ${DIAS_MAESTRO_NUEVO})
+                       AND p.trabajos_cerrados < ${TRABAJOS_MAESTRO_NUEVO})`;
+
 // ------------------------------------------------------------------ catálogo (HU-01)
 // Órdenes que el cliente puede elegir en el catálogo (CU-05); la reputación es el orden por defecto
 const ORDENES_CATALOGO = {
@@ -48,13 +56,14 @@ const SQL_EN_HORARIO = `(
   AND (now() AT TIME ZONE 'America/Santiago')::time < p.hora_fin
 )`;
 
-export async function listarCatalogo({ categoria, comuna, pagina, limite, orden = 'reputacion', disponible_ahora = false }) {
-  const ordenSql = ORDENES_CATALOGO[orden] ?? ORDENES_CATALOGO.reputacion;
+export async function listarCatalogo({ categoria, comuna, pagina, limite, orden = 'reputacion', disponible_ahora = false, nuevos = false }) {
+  // En el apartado de nuevos se muestran primero los que llegaron más recientemente
+  const ordenSql = nuevos ? 'u.creado_en DESC' : ORDENES_CATALOGO[orden] ?? ORDENES_CATALOGO.reputacion;
   const { rows } = await pool.query(
     `WITH ${CTE_HABILITADAS}
      SELECT u.id, u.nombre, p.descripcion, p.comunas_atendidas, ${sqlHorario('p')} AS horario,
             p.calificacion_promedio::float AS calificacion_promedio,
-            p.total_resenas, p.trabajos_cerrados,
+            p.total_resenas, p.trabajos_cerrados, ${SQL_ES_NUEVO} AS es_nuevo,
             json_agg(json_build_object('slug', h.slug, 'nombre', h.nombre, 'verificada', h.verificada)
                      ORDER BY h.nombre) AS categorias,
             count(*) OVER () AS total
@@ -64,11 +73,12 @@ export async function listarCatalogo({ categoria, comuna, pagina, limite, orden 
       WHERE u.activo AND p.disponible
         AND ($2::text IS NULL OR $2 = ANY (p.comunas_atendidas))
         AND (NOT $5::boolean OR ${SQL_EN_HORARIO})
+        AND (NOT $6::boolean OR ${SQL_ES_NUEVO})
       GROUP BY u.id, p.usuario_id
      HAVING ($1::text IS NULL OR bool_or(h.slug = $1))
       ORDER BY ${ordenSql}
       LIMIT $3 OFFSET $4`,
-    [categoria ?? null, comuna ?? null, limite, (pagina - 1) * limite, disponible_ahora],
+    [categoria ?? null, comuna ?? null, limite, (pagina - 1) * limite, disponible_ahora, nuevos],
   );
   const total = rows.length ? Number(rows[0].total) : 0;
   return {
@@ -79,12 +89,12 @@ export async function listarCatalogo({ categoria, comuna, pagina, limite, orden 
 
 // ------------------------------------------------------------------ perfil público (HU-02)
 // Nunca incluye teléfono, correo ni datos bancarios (enmascaramiento de datos).
-export async function perfilPublico(id) {
+export async function perfilPublico(id, urlApi = '') {
   const { rows } = await pool.query(
     `WITH ${CTE_HABILITADAS}
      SELECT u.id, u.nombre, p.descripcion, p.comunas_atendidas, p.disponible, ${sqlHorario('p')} AS horario,
             p.calificacion_promedio::float AS calificacion_promedio,
-            p.total_resenas, p.trabajos_cerrados, u.creado_en AS miembro_desde,
+            p.total_resenas, p.trabajos_cerrados, u.creado_en AS miembro_desde, ${SQL_ES_NUEVO} AS es_nuevo,
             COALESCE((SELECT json_agg(json_build_object('slug', h.slug, 'nombre', h.nombre, 'verificada', h.verificada)
                                       ORDER BY h.nombre)
                         FROM habilitadas h WHERE h.prestador_id = p.usuario_id), '[]') AS categorias
@@ -102,14 +112,18 @@ export async function perfilPublico(id) {
          FROM resenas r JOIN usuarios u ON u.id = r.cliente_id
         WHERE r.prestador_id = $1 ORDER BY r.creado_en DESC LIMIT 5`, [id]),
     pool.query(
-      `SELECT url, creado_en FROM fotos_trabajo WHERE prestador_id = $1 ORDER BY creado_en DESC LIMIT 12`, [id]),
+      `SELECT id, descripcion, creado_en FROM portafolio WHERE prestador_id = $1 ORDER BY creado_en DESC, id LIMIT 12`, [id]),
     pool.query(
       `SELECT v.organismo, c.nombre AS categoria, v.revisado_en, to_char(v.vence_en, 'YYYY-MM-DD') AS vence_en
          FROM verificaciones v JOIN categorias c ON c.id = v.categoria_id
         WHERE v.prestador_id = $1 AND ${sqlVigente('v')} ORDER BY v.revisado_en DESC`, [id]),
   ]);
 
-  return { ...rows[0], resenas: resenas.rows, fotos: fotos.rows, verificaciones: verificaciones.rows };
+  return {
+    ...rows[0], resenas: resenas.rows, verificaciones: verificaciones.rows,
+    // Fotos de trabajos que el maestro ya hizo (su currículum visual)
+    portafolio: fotos.rows.map((f) => ({ ...f, url: urlPortafolio(urlApi, f.id) })),
+  };
 }
 
 // ------------------------------------------------------------------ ficha propia del prestador

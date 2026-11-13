@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { CuentaRegresiva } from '../src/components/CuentaRegresiva';
+import { CuentaRegresiva, textoRestante } from '../src/components/CuentaRegresiva';
 import { api, consulta } from '../src/lib/api';
 import { pesos } from '../src/lib/formato';
 import { colores } from '../src/theme';
@@ -8,19 +8,25 @@ describe('Cuenta regresiva del plazo de respuesta (HU-05)', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  test('muestra minutos y segundos, se pone roja en los últimos 5 minutos y avisa una sola vez al vencer', async () => {
+  test('con más de una hora muestra días u horas; en la última hora, minutos y segundos en rojo; avisa una sola vez al vencer', async () => {
     const alVencer = jest.fn();
-    await render(<CuentaRegresiva hasta={new Date(Date.now() + 6 * 60_000).toISOString()} alVencer={alVencer} />);
-    expect(screen.getByText('6:00')).toBeOnTheScreen();
-    expect(screen.getByText('6:00')).toHaveStyle({ color: colores.texto });
+    await render(<CuentaRegresiva hasta={new Date(Date.now() + 2 * 3600_000).toISOString()} alVencer={alVencer} />);
+    expect(screen.getByText('2 h 0 min')).toHaveStyle({ color: colores.texto });
 
-    await act(() => jest.advanceTimersByTimeAsync(61_000));
-    expect(screen.getByText('4:59')).toHaveStyle({ color: colores.error });
+    await act(() => jest.advanceTimersByTimeAsync(61 * 60_000));
+    expect(screen.getByText('59:00')).toHaveStyle({ color: colores.error });
 
-    await act(() => jest.advanceTimersByTimeAsync(5 * 60_000));
+    await act(() => jest.advanceTimersByTimeAsync(60 * 60_000));
     expect(screen.getByText('Plazo vencido')).toBeOnTheScreen();
     await act(() => jest.advanceTimersByTimeAsync(10_000));
     expect(alVencer).toHaveBeenCalledTimes(1);
+  });
+
+  test('el plazo de un día hábil se lee en días y horas', () => {
+    expect(textoRestante(3 * 86_400_000 + 5 * 3600_000)).toBe('3 d 5 h');
+    expect(textoRestante(23 * 3600_000 + 59 * 60_000)).toBe('23 h 59 min');
+    expect(textoRestante(65_000)).toBe('1:05');
+    expect(textoRestante(0)).toBe('Plazo vencido');
   });
 });
 

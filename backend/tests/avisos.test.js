@@ -94,6 +94,14 @@ describe('Avisos por correo de cada etapa de una solicitud', { skip: !hayBaseDeD
     assert.match(aviso.texto, /El maestro rechazó el trabajo/);
   });
 
+  test('si el cliente elige a otro maestro, no se le escribe a él mismo', async () => {
+    await post(cliente, '/asignar', { prestador_id: prestador.id });
+    await esperarCorreos(1);   // al maestro, cuando lo eligen
+    assert.equal((await post(cliente, '/cambiar-maestro')).status, 200);
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(correos.length, 1, JSON.stringify(correos.map((c) => `${c.para}: ${c.asunto}`)));
+  });
+
   test('pagos y término: el maestro sabe que le pagaron y el cliente que el trabajo terminó', async () => {
     await post(cliente, '/asignar', { prestador_id: prestador.id });
     await post(prestador, '/responder', { aceptar: true, precio: 45000 });

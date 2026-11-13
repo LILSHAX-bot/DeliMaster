@@ -24,6 +24,7 @@ export function TarjetaPrestador({ prestador, onPress }) {
             </View>
           ) : <Estrellas promedio={prestador.calificacion_promedio} total={prestador.total_resenas} />}
         </View>
+        {prestador.es_nuevo ? <Text style={estilos.nuevo}>🌱 Nuevo en DeliMaster</Text> : null}
         <Text style={estilos.categorias} numberOfLines={1}>
           {prestador.categorias.map((c, i) => (
             <Text key={c.slug}>
@@ -61,6 +62,10 @@ const estilos = crearEstilos((colores) => ({
   nota: { backgroundColor: colores.avisoFondo, borderRadius: radio.pildora, paddingHorizontal: 8, paddingVertical: 2 },
   categorias: { color: colores.texto, fontSize: 13, marginTop: 4, fontWeight: '600' },
   verificado: { color: colores.verificado },
+  nuevo: {
+    alignSelf: 'flex-start', marginTop: 4, fontSize: 12, fontWeight: '700', color: colores.primarioOscuro,
+    backgroundColor: colores.primarioSuave, borderRadius: radio.pildora, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden',
+  },
   descripcion: { color: colores.textoSuave, fontSize: 14, marginTop: espacio.xs, lineHeight: 20 },
   comunas: { color: colores.textoSuave, fontSize: 13, marginTop: espacio.xs },
 }));

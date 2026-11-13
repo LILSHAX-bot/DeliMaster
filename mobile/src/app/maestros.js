@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api, consulta } from '../lib/api';
 import { useSesion } from '../context/sesion';
@@ -7,7 +7,8 @@ import { Chip } from '../components/Chip';
 import { SelectorComuna } from '../components/SelectorComuna';
 import { TarjetaPrestador } from '../components/TarjetaPrestador';
 import { Aviso } from '../components/Aviso';
-import { colores, crearEstilos, espacio } from '../theme';
+import { Avatar } from '../components/Avatar';
+import { colores, crearEstilos, espacio, radio } from '../theme';
 import { useTema } from '../context/tema';
 
 const POR_PAGINA = 20;
@@ -29,6 +30,8 @@ export default function Maestros() {
   const [comuna, setComuna] = useState(usuario?.comuna ?? null);
   const [soloEnHorario, setSoloEnHorario] = useState(false);
   const [orden, setOrden] = useState('reputacion');
+  const [soloNuevos, setSoloNuevos] = useState(false);
+  const [nuevos, setNuevos] = useState([]);              // apartado «Nuevos en DeliMaster»
   const [prestadores, setPrestadores] = useState([]);
   const [paginacion, setPaginacion] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -46,7 +49,8 @@ export default function Maestros() {
     setError(null);
     try {
       const res = await api.get(`/prestadores${consulta({
-        categoria, comuna, orden, disponible_ahora: soloEnHorario ? true : undefined, pagina, limite: POR_PAGINA,
+        categoria, comuna, orden, disponible_ahora: soloEnHorario ? true : undefined,
+        nuevos: soloNuevos ? true : undefined, pagina, limite: POR_PAGINA,
       })}`);
       setPrestadores((prev) => (pagina === 1 ? res.prestadores : [...prev, ...res.prestadores]));
       setPaginacion(res.paginacion);
@@ -55,10 +59,17 @@ export default function Maestros() {
     } finally {
       setCargando(false);
     }
-  }, [categoria, comuna, orden, soloEnHorario]);
+  }, [categoria, comuna, orden, soloEnHorario, soloNuevos]);
 
   // Cada cambio de filtro recarga desde la primera página
   useEffect(() => { cargar(1); }, [cargar]);
+
+  // Maestros que recién llegaron (sin reseñas todavía): un apartado propio para darles su primera oportunidad
+  useEffect(() => {
+    if (soloNuevos) return;
+    api.get(`/prestadores${consulta({ categoria, comuna, nuevos: true, limite: 10 })}`)
+      .then((r) => setNuevos(r.prestadores)).catch(() => setNuevos([]));
+  }, [categoria, comuna, soloNuevos]);
 
   const hayMas = paginacion && paginacion.pagina < paginacion.paginas;
 
@@ -82,7 +93,30 @@ export default function Maestros() {
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.chips} contentContainerStyle={estilos.chipsContenido}>
               <Chip texto="🕒 Solo en horario ahora" activo={soloEnHorario} onPress={() => setSoloEnHorario((v) => !v)} />
+              <Chip texto="🌱 Solo nuevos" activo={soloNuevos} onPress={() => setSoloNuevos((v) => !v)} />
             </ScrollView>
+
+            {!soloNuevos && nuevos.length ? (
+              <View style={estilos.nuevos}>
+                <View style={estilos.nuevosCabecera}>
+                  <Text style={estilos.nuevosTitulo}>🌱 Nuevos en DeliMaster</Text>
+                  <Pressable onPress={() => setSoloNuevos(true)} accessibilityRole="button" hitSlop={8}>
+                    <Text style={estilos.verTodos}>Ver todos</Text>
+                  </Pressable>
+                </View>
+                <Text style={estilos.nuevosAyuda}>Recién llegaron y aún no tienen reseñas. ¡Dales su primera oportunidad!</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={estilos.nuevosLista}>
+                  {nuevos.map((p) => (
+                    <Pressable key={p.id} onPress={() => router.push(`/prestador/${p.id}`)} style={estilos.nuevo}
+                      accessibilityRole="button" accessibilityLabel={`Ver perfil de ${p.nombre}, nuevo en DeliMaster`}>
+                      <Avatar nombre={p.nombre} tamano={52} />
+                      <Text style={estilos.nuevoNombre} numberOfLines={1}>{p.nombre.split(' ')[0]}</Text>
+                      <Text style={estilos.nuevoServicio} numberOfLines={1}>{p.categorias[0]?.nombre}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
 
             <Text style={estilos.ordenEtiqueta}>Ordenar por</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.chips} contentContainerStyle={estilos.chipsContenido}>
@@ -93,7 +127,9 @@ export default function Maestros() {
 
             {paginacion ? (
               <Text style={estilos.resultado}>
-                {paginacion.total === 1 ? '1 maestro disponible' : `${paginacion.total} maestros disponibles`}
+                {soloNuevos
+                  ? (paginacion.total === 1 ? '1 maestro nuevo' : `${paginacion.total} maestros nuevos`)
+                  : (paginacion.total === 1 ? '1 maestro disponible' : `${paginacion.total} maestros disponibles`)}
               </Text>
             ) : null}
             <Aviso mensaje={error} />
@@ -128,6 +164,20 @@ const estilos = crearEstilos((colores) => ({
   chipsContenido: { paddingVertical: 10, paddingHorizontal: espacio.m },
   resultado: { color: colores.textoSuave, fontSize: 14, marginVertical: espacio.m },
   ordenEtiqueta: { color: colores.textoSuave, fontSize: 13, fontWeight: '700', marginTop: espacio.xs },
+  nuevos: {
+    backgroundColor: colores.primarioSuave, borderRadius: radio.l, padding: espacio.m, marginTop: espacio.s, marginBottom: espacio.s,
+  },
+  nuevosCabecera: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nuevosTitulo: { fontSize: 17, fontWeight: '800', color: colores.texto },
+  verTodos: { fontSize: 15, fontWeight: '700', color: colores.primarioOscuro },
+  nuevosAyuda: { fontSize: 14, color: colores.textoSuave, marginTop: 2, marginBottom: espacio.s },
+  nuevosLista: { gap: espacio.s, paddingRight: espacio.s },
+  nuevo: {
+    width: 104, alignItems: 'center', backgroundColor: colores.superficie, borderRadius: radio.m, padding: espacio.s,
+    borderWidth: 1, borderColor: colores.bordeTarjeta,
+  },
+  nuevoNombre: { fontSize: 15, fontWeight: '700', color: colores.texto, marginTop: espacio.xs },
+  nuevoServicio: { fontSize: 12, color: colores.textoSuave },
   vacio: { alignItems: 'center', padding: espacio.xl },
   vacioTitulo: { fontSize: 17, fontWeight: '700', color: colores.texto },
   vacioTexto: { fontSize: 15, color: colores.textoSuave, marginTop: espacio.xs },

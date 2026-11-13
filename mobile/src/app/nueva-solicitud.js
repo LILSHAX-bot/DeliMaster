@@ -8,7 +8,7 @@ import { useCola } from '../context/cola';
 import { Aviso } from '../components/Aviso';
 import { Boton } from '../components/Boton';
 import { BotonesFoto } from '../components/BotonesFoto';
-import { elegirFoto } from '../lib/fotos';
+import { cuerpoFoto, elegirFoto } from '../lib/fotos';
 import { ubicacionActual } from '../lib/ubicacion';
 import { Campo } from '../components/Campo';
 import { SeleccionMultiple } from '../components/SeleccionMultiple';
@@ -21,7 +21,8 @@ const EJEMPLOS = [
   'Se me quedaron las llaves adentro de la casa',
   'Se me quemó un enchufe y saltó el automático',
 ];
-const MAX_FOTOS = 4;
+// Al pedir el trabajo se adjuntan hasta 2 fotos; cuando el maestro acepta se le pueden enviar más por el chat
+const MAX_FOTOS = 2;
 
 // HU-08: el cliente describe su necesidad con sus palabras; la app muestra lo que entendió
 // para confirmarlo o corregirlo antes de publicar la solicitud. Puede agregar fotos (cámara o galería)
@@ -41,6 +42,7 @@ export default function NuevaSolicitud() {
   const [noDisponibles, setNoDisponibles] = useState([]);
   const [fueraDeCobertura, setFueraDeCobertura] = useState(null);   // comuna mencionada donde aún no operamos
   const [error, setError] = useState(null);
+  const [yaActiva, setYaActiva] = useState(null);       // solicitud del mismo tipo que ya está en curso
   const [cargando, setCargando] = useState(false);
   const [sinConexion, setSinConexion] = useState(false);
   const [fotos, setFotos] = useState([]);              // { base64, uri }: se suben al publicar
@@ -131,7 +133,7 @@ export default function NuevaSolicitud() {
     for (const s of solicitudes) {
       for (const f of fotos) {
         try {
-          await api.post(`/solicitudes/${s.id}/fotos`, { imagen_base64: f.base64, descripcion: 'Foto de la solicitud' });
+          await api.post(`/solicitudes/${s.id}/fotos`, cuerpoFoto(f, { descripcion: 'Foto de la solicitud' }));
         } catch {
           fallidas++;
         }
@@ -142,6 +144,7 @@ export default function NuevaSolicitud() {
 
   async function publicar() {
     setError(null);
+    setYaActiva(null);
     if (!elegidas.length) return setError('Elige qué servicio necesitas.');
     if (!comuna) return setError('Elige la comuna donde necesitas el servicio.');
     if (direccion.trim().length < 5) {
@@ -170,6 +173,8 @@ export default function NuevaSolicitud() {
         return;
       }
       if (e.campos?.direccion || e.campos?.latitud) setErrorDireccion(e.campos.direccion ?? e.campos.latitud);
+      // Ya tiene una solicitud de ese tipo en curso: se le ofrece verla en vez de duplicarla
+      if (e.codigo === 'SOLICITUD_ACTIVA') setYaActiva(e.datos?.solicitudes_activas?.[0] ?? null);
       setError(e.message);
       setCargando(false);
     }
@@ -245,11 +250,16 @@ export default function NuevaSolicitud() {
             </View>
           ) : null}
           {fotos.length < MAX_FOTOS ? <BotonesFoto onElegir={agregarFoto} /> : (
-            <Text style={estilos.fotosAyuda}>Puedes agregar hasta {MAX_FOTOS} fotos aquí; después podrás sumar más en la solicitud o por el chat.</Text>
+            <Text style={estilos.fotosAyuda}>Puedes adjuntar hasta {MAX_FOTOS} fotos. Cuando el maestro acepte podrás enviarle más por el chat.</Text>
           )}
         </View>
 
         <Aviso mensaje={error} />
+        {yaActiva ? (
+          <View style={{ marginBottom: espacio.m }}>
+            <Boton titulo="Ver mi solicitud en curso" variante="secundario" onPress={() => router.replace(`/solicitud/${yaActiva.id}`)} />
+          </View>
+        ) : null}
 
         {sinConexion && paso === 'escribir' ? (
           <View style={estilos.sinSenal}>

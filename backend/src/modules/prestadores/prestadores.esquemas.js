@@ -15,6 +15,8 @@ export const esquemaCatalogo = z.object({
   orden: z.enum(['reputacion', 'trabajos', 'resenas']).default('reputacion'),
   // Solo maestros atendiendo ahora según su horario (CU-05: «verificados y en horario»)
   disponible_ahora: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // Solo maestros nuevos (apartado especial del catálogo)
+  nuevos: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 
 // Ficha que edita el propio prestador
